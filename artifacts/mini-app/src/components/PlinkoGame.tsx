@@ -1,5 +1,5 @@
 /**
- * Plinko — multi-ball parallel drop + reduced multipliers + CasinoBetBar
+ * Plinko — sequential multi-ball, autoplay, curved multipliers
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import CasinoBetBar from "@/components/CasinoBetBar";
@@ -13,41 +13,44 @@ const BALL_COLORS = ["#fbbf24", "#a78bfa", "#34d399", "#f472b6", "#38bdf8", "#fb
 type Risk = "low" | "med" | "high";
 type BallState = { x: number; y: number; visible: boolean; color: string };
 
-/** Reduced house-favored tables (must match API) */
+/**
+ * House-favored curve: center low (0.3–0.7), edges rise with rows.
+ * Must match API tables.
+ */
 function buildTable(rows: number, risk: Risk): number[] {
   const TABLES: Record<Risk, Record<number, number[]>> = {
     low: {
-      8: [1.5, 1.2, 1.1, 1.0, 0.5, 1.0, 1.1, 1.2, 1.5],
-      9: [1.6, 1.3, 1.1, 1.0, 0.6, 0.6, 1.0, 1.1, 1.3, 1.6],
-      10: [1.8, 1.4, 1.2, 1.0, 0.7, 0.4, 0.7, 1.0, 1.2, 1.4, 1.8],
-      11: [2.0, 1.5, 1.2, 1.0, 0.8, 0.5, 0.5, 0.8, 1.0, 1.2, 1.5, 2.0],
-      12: [2.2, 1.6, 1.3, 1.1, 0.9, 0.6, 0.4, 0.6, 0.9, 1.1, 1.3, 1.6, 2.2],
-      13: [2.4, 1.7, 1.3, 1.1, 0.9, 0.7, 0.5, 0.5, 0.7, 0.9, 1.1, 1.3, 1.7, 2.4],
-      14: [2.6, 1.8, 1.4, 1.1, 0.9, 0.7, 0.5, 0.4, 0.5, 0.7, 0.9, 1.1, 1.4, 1.8, 2.6],
-      15: [2.8, 1.9, 1.5, 1.2, 1.0, 0.8, 0.6, 0.4, 0.4, 0.6, 0.8, 1.0, 1.2, 1.5, 1.9, 2.8],
-      16: [3.0, 2.0, 1.5, 1.2, 1.0, 0.8, 0.6, 0.5, 0.3, 0.5, 0.6, 0.8, 1.0, 1.2, 1.5, 2.0, 3.0],
+      8: [1.8, 1.3, 1.1, 0.9, 0.5, 0.9, 1.1, 1.3, 1.8],
+      9: [2.0, 1.4, 1.1, 0.9, 0.6, 0.6, 0.9, 1.1, 1.4, 2.0],
+      10: [2.2, 1.5, 1.2, 0.95, 0.7, 0.45, 0.7, 0.95, 1.2, 1.5, 2.2],
+      11: [2.5, 1.6, 1.2, 1.0, 0.75, 0.5, 0.5, 0.75, 1.0, 1.2, 1.6, 2.5],
+      12: [2.8, 1.7, 1.3, 1.0, 0.8, 0.55, 0.4, 0.55, 0.8, 1.0, 1.3, 1.7, 2.8],
+      13: [3.2, 1.9, 1.35, 1.05, 0.85, 0.6, 0.45, 0.45, 0.6, 0.85, 1.05, 1.35, 1.9, 3.2],
+      14: [3.6, 2.1, 1.4, 1.1, 0.85, 0.65, 0.5, 0.35, 0.5, 0.65, 0.85, 1.1, 1.4, 2.1, 3.6],
+      15: [4.0, 2.3, 1.5, 1.15, 0.9, 0.7, 0.5, 0.35, 0.35, 0.5, 0.7, 0.9, 1.15, 1.5, 2.3, 4.0],
+      16: [4.5, 2.5, 1.6, 1.2, 0.95, 0.7, 0.55, 0.4, 0.3, 0.4, 0.55, 0.7, 0.95, 1.2, 1.6, 2.5, 4.5],
     },
     med: {
-      8: [3.0, 1.5, 1.0, 0.7, 0.4, 0.7, 1.0, 1.5, 3.0],
-      9: [3.5, 1.7, 1.1, 0.8, 0.4, 0.4, 0.8, 1.1, 1.7, 3.5],
-      10: [4.0, 2.0, 1.2, 0.9, 0.5, 0.3, 0.5, 0.9, 1.2, 2.0, 4.0],
-      11: [5.0, 2.2, 1.3, 0.9, 0.5, 0.3, 0.3, 0.5, 0.9, 1.3, 2.2, 5.0],
-      12: [6.0, 2.5, 1.4, 1.0, 0.6, 0.3, 0.2, 0.3, 0.6, 1.0, 1.4, 2.5, 6.0],
-      13: [7.0, 2.8, 1.5, 1.0, 0.6, 0.4, 0.2, 0.2, 0.4, 0.6, 1.0, 1.5, 2.8, 7.0],
-      14: [8.0, 3.0, 1.6, 1.1, 0.7, 0.4, 0.2, 0.15, 0.2, 0.4, 0.7, 1.1, 1.6, 3.0, 8.0],
-      15: [9.0, 3.5, 1.8, 1.2, 0.7, 0.4, 0.25, 0.15, 0.15, 0.25, 0.4, 0.7, 1.2, 1.8, 3.5, 9.0],
-      16: [10, 4.0, 2.0, 1.3, 0.8, 0.5, 0.3, 0.15, 0.1, 0.15, 0.3, 0.5, 0.8, 1.3, 2.0, 4.0, 10],
+      8: [3.5, 1.6, 1.0, 0.6, 0.35, 0.6, 1.0, 1.6, 3.5],
+      9: [4.2, 1.8, 1.1, 0.7, 0.4, 0.4, 0.7, 1.1, 1.8, 4.2],
+      10: [5.0, 2.1, 1.2, 0.75, 0.45, 0.3, 0.45, 0.75, 1.2, 2.1, 5.0],
+      11: [6.0, 2.4, 1.3, 0.8, 0.5, 0.3, 0.3, 0.5, 0.8, 1.3, 2.4, 6.0],
+      12: [7.5, 2.8, 1.4, 0.9, 0.55, 0.3, 0.2, 0.3, 0.55, 0.9, 1.4, 2.8, 7.5],
+      13: [9.0, 3.2, 1.5, 0.95, 0.6, 0.35, 0.2, 0.2, 0.35, 0.6, 0.95, 1.5, 3.2, 9.0],
+      14: [11, 3.6, 1.7, 1.0, 0.65, 0.4, 0.25, 0.15, 0.25, 0.4, 0.65, 1.0, 1.7, 3.6, 11],
+      15: [13, 4.0, 1.9, 1.1, 0.7, 0.4, 0.25, 0.15, 0.15, 0.25, 0.4, 0.7, 1.1, 1.9, 4.0, 13],
+      16: [16, 4.5, 2.1, 1.2, 0.75, 0.45, 0.3, 0.15, 0.1, 0.15, 0.3, 0.45, 0.75, 1.2, 2.1, 4.5, 16],
     },
     high: {
-      8: [8.0, 2.5, 1.1, 0.5, 0.2, 0.5, 1.1, 2.5, 8.0],
-      9: [10, 3.0, 1.2, 0.5, 0.2, 0.2, 0.5, 1.2, 3.0, 10],
-      10: [12, 3.5, 1.3, 0.6, 0.25, 0.15, 0.25, 0.6, 1.3, 3.5, 12],
-      11: [15, 4.0, 1.4, 0.6, 0.25, 0.15, 0.15, 0.25, 0.6, 1.4, 4.0, 15],
-      12: [18, 4.5, 1.5, 0.7, 0.3, 0.15, 0.1, 0.15, 0.3, 0.7, 1.5, 4.5, 18],
-      13: [22, 5.0, 1.7, 0.8, 0.3, 0.15, 0.1, 0.1, 0.15, 0.3, 0.8, 1.7, 5.0, 22],
-      14: [26, 6.0, 2.0, 0.9, 0.35, 0.2, 0.1, 0.08, 0.1, 0.2, 0.35, 0.9, 2.0, 6.0, 26],
-      15: [30, 7.0, 2.2, 1.0, 0.4, 0.2, 0.1, 0.08, 0.08, 0.1, 0.2, 0.4, 1.0, 2.2, 7.0, 30],
-      16: [35, 8.0, 2.5, 1.1, 0.4, 0.2, 0.12, 0.08, 0.05, 0.08, 0.12, 0.2, 0.4, 1.1, 2.5, 8.0, 35],
+      8: [10, 2.8, 1.1, 0.45, 0.2, 0.45, 1.1, 2.8, 10],
+      9: [13, 3.2, 1.2, 0.5, 0.2, 0.2, 0.5, 1.2, 3.2, 13],
+      10: [16, 3.8, 1.3, 0.55, 0.25, 0.15, 0.25, 0.55, 1.3, 3.8, 16],
+      11: [20, 4.5, 1.4, 0.6, 0.25, 0.15, 0.15, 0.25, 0.6, 1.4, 4.5, 20],
+      12: [25, 5.0, 1.6, 0.65, 0.3, 0.15, 0.1, 0.15, 0.3, 0.65, 1.6, 5.0, 25],
+      13: [30, 5.5, 1.8, 0.7, 0.3, 0.15, 0.1, 0.1, 0.15, 0.3, 0.7, 1.8, 5.5, 30],
+      14: [38, 6.5, 2.0, 0.8, 0.35, 0.2, 0.1, 0.08, 0.1, 0.2, 0.35, 0.8, 2.0, 6.5, 38],
+      15: [45, 7.5, 2.2, 0.9, 0.4, 0.2, 0.1, 0.08, 0.08, 0.1, 0.2, 0.4, 0.9, 2.2, 7.5, 45],
+      16: [55, 9.0, 2.5, 1.0, 0.4, 0.2, 0.12, 0.08, 0.05, 0.08, 0.12, 0.2, 0.4, 1.0, 2.5, 9.0, 55],
     },
   };
   return TABLES[risk][rows] ?? TABLES.med[12];
@@ -106,15 +109,33 @@ export default function PlinkoGame({
   const [rows, setRows] = useState(12);
   const [balls, setBalls] = useState(1);
   const [busy, setBusy] = useState(false);
-  const [hit, setHit] = useState<number | null>(null);
+  const [autoPlay, setAutoPlay] = useState(false);
+  const [autoInfinite, setAutoInfinite] = useState(false);
+  const [autoLeft, setAutoLeft] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [last, setLast] = useState<null | { mult: number; profit: number; count: number }>(null);
+  const [sessionProfit, setSessionProfit] = useState(0);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const ballsRef = useRef<BallState[]>([]);
   const animRef = useRef(0);
   const pegsRef = useRef<{ x: number; y: number }[][]>([]);
   const highlightRef = useRef<number | null>(null);
+  const stopAutoRef = useRef(false);
+  const balanceRef = useRef(balance);
+  const stakeRef = useRef(stake);
+  const riskRef = useRef(risk);
+  const rowsRef = useRef(rows);
+  const ballsRefN = useRef(balls);
+  const autoInfiniteRef = useRef(false);
+  const nextBallId = useRef(0);
+
+  balanceRef.current = balance;
+  stakeRef.current = stake;
+  riskRef.current = risk;
+  rowsRef.current = rows;
+  ballsRefN.current = balls;
+  autoInfiniteRef.current = autoInfinite;
 
   const table = useMemo(() => buildTable(rows, risk), [rows, risk]);
   const maxM = useMemo(() => Math.max(...table, 1), [table]);
@@ -122,7 +143,7 @@ export default function PlinkoGame({
 
   const flash = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 2400);
+    setTimeout(() => setToast(null), 2200);
   };
 
   const draw = useCallback(
@@ -219,7 +240,8 @@ export default function PlinkoGame({
         ctx.font = `bold ${Math.max(9, Math.min(12, bw * 0.38))}px system-ui`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(`×${m}`, x + bw / 2, y + (bucketH - 4) / 2);
+        const label = m < 1 ? `×${m}` : m % 1 === 0 ? `×${m}` : `×${m}`;
+        ctx.fillText(label, x + bw / 2, y + (bucketH - 4) / 2);
       }
 
       for (const b of ballsRef.current) {
@@ -248,197 +270,234 @@ export default function PlinkoGame({
     return () => {
       window.removeEventListener("resize", onResize);
       cancelAnimationFrame(animRef.current);
+      stopAutoRef.current = true;
     };
   }, [draw]);
 
-  const animateMany = (items: { path: number[]; slot: number }[]) =>
-    new Promise<void>((resolve) => {
-      const pegs = pegsRef.current;
-      const c = canvasRef.current;
-      if (!c || !pegs.length) {
-        resolve();
-        return;
-      }
-      const W = c.clientWidth;
-      const H = c.clientHeight;
-      const topY = 36;
-      const startX = W / 2;
-      const startY = 22;
-
-      ballsRef.current = items.map((_, i) => ({
-        x: startX + (i - (items.length - 1) / 2) * 6,
-        y: startY,
-        visible: true,
-        color: BALL_COLORS[i % BALL_COLORS.length],
-      }));
-
-      type Track = {
-        idx: number;
-        step: number;
-        path: number[];
-        slot: number;
-        fromX: number;
-        fromY: number;
-        toX: number;
-        toY: number;
-        t0: number;
-        dur: number;
-        done: boolean;
-        started: boolean;
-        delay: number;
-      };
-
-      const tracks: Track[] = items.map((it, idx) => ({
-        idx,
-        step: 0,
-        path: it.path,
-        slot: it.slot,
-        fromX: startX,
-        fromY: startY,
-        toX: startX,
-        toY: startY,
-        t0: 0,
-        dur: 90,
-        done: false,
-        started: false,
-        delay: idx * 70,
-      }));
-
-      const setupStep = (tr: Track) => {
-        const pegRow = pegs[tr.step];
-        if (!pegRow) {
-          const pad = 12;
-          const slots = table.length;
-          const bw = (W - pad * 2) / slots;
-          tr.fromX = ballsRef.current[tr.idx]?.x ?? startX;
-          tr.fromY = ballsRef.current[tr.idx]?.y ?? startY;
-          tr.toX = pad + tr.slot * bw + bw / 2;
-          tr.toY = H - 18;
-          tr.t0 = performance.now();
-          tr.dur = 140;
+  const animateOne = useCallback(
+    (path: number[], slot: number, color: string) =>
+      new Promise<void>((resolve) => {
+        const pegs = pegsRef.current;
+        const c = canvasRef.current;
+        if (!c || !pegs.length) {
+          resolve();
           return;
         }
-        const rights = tr.path.slice(0, tr.step + 1).reduce((a, b) => a + b, 0);
-        const peg = pegRow[Math.min(rights, pegRow.length - 1)];
-        tr.fromX = ballsRef.current[tr.idx]?.x ?? startX;
-        tr.fromY = ballsRef.current[tr.idx]?.y ?? (tr.step === 0 ? startY : topY);
-        tr.toX = peg?.x ?? startX;
-        tr.toY = peg?.y ?? topY;
-        tr.t0 = performance.now();
-        tr.dur = 85 + Math.random() * 25;
-      };
+        const W = c.clientWidth;
+        const H = c.clientHeight;
+        const topY = 36;
+        const startX = W / 2;
+        const startY = 22;
+        const idx = ballsRef.current.length;
+        ballsRef.current.push({ x: startX, y: startY, visible: true, color });
 
-      const startMs = performance.now();
+        let step = 0;
+        let fromX = startX;
+        let fromY = startY;
+        let toX = startX;
+        let toY = startY;
+        let t0 = performance.now();
+        let dur = 90;
 
-      const tick = (now: number) => {
-        let allDone = true;
-        for (const tr of tracks) {
-          if (tr.done) continue;
-          allDone = false;
-          if (!tr.started) {
-            if (now - startMs < tr.delay) continue;
-            tr.started = true;
-            setupStep(tr);
+        const setupStep = () => {
+          const pegRow = pegs[step];
+          if (!pegRow) {
+            const pad = 12;
+            const slots = table.length;
+            const bw = (W - pad * 2) / slots;
+            fromX = ballsRef.current[idx]?.x ?? startX;
+            fromY = ballsRef.current[idx]?.y ?? startY;
+            toX = pad + slot * bw + bw / 2;
+            toY = H - 18;
+            t0 = performance.now();
+            dur = 130;
+            return;
           }
-          const p = Math.min(1, (now - tr.t0) / tr.dur);
+          const rights = path.slice(0, step + 1).reduce((a, b) => a + b, 0);
+          const peg = pegRow[Math.min(rights, pegRow.length - 1)];
+          fromX = ballsRef.current[idx]?.x ?? startX;
+          fromY = ballsRef.current[idx]?.y ?? (step === 0 ? startY : topY);
+          toX = peg?.x ?? startX;
+          toY = peg?.y ?? topY;
+          t0 = performance.now();
+          dur = 80 + Math.random() * 20;
+        };
+        setupStep();
+
+        const tick = (now: number) => {
+          const p = Math.min(1, (now - t0) / dur);
           const arc = Math.sin(p * Math.PI) * 10;
-          const b = ballsRef.current[tr.idx];
+          const b = ballsRef.current[idx];
           if (b) {
-            b.x = tr.fromX + (tr.toX - tr.fromX) * p;
-            b.y = tr.fromY + (tr.toY - tr.fromY) * p - arc;
+            b.x = fromX + (toX - fromX) * p;
+            b.y = fromY + (toY - fromY) * p - arc;
             b.visible = true;
           }
-          if (p >= 1) {
-            if (tr.step < tr.path.length) {
-              tr.step += 1;
-              setupStep(tr);
-            } else {
-              tr.done = true;
-              if (b) {
-                b.x = tr.toX;
-                b.y = tr.toY;
-              }
-            }
+          draw(null);
+          if (p < 1) {
+            requestAnimationFrame(tick);
+            return;
           }
-        }
-        draw(null);
-        if (allDone) {
+          if (step < path.length) {
+            step += 1;
+            setupStep();
+            requestAnimationFrame(tick);
+            return;
+          }
+          if (b) {
+            b.x = toX;
+            b.y = toY;
+          }
+          highlightRef.current = slot;
+          draw(slot);
           setTimeout(() => {
-            for (const b of ballsRef.current) b.visible = false;
-            const lastSlot = items[items.length - 1]?.slot ?? null;
-            draw(lastSlot);
-            haptic("medium");
+            if (b) b.visible = false;
+            draw(slot);
             resolve();
-          }, 180);
-          return;
-        }
-        animRef.current = requestAnimationFrame(tick);
-      };
-      animRef.current = requestAnimationFrame(tick);
+          }, 120);
+        };
+        requestAnimationFrame(tick);
+      }),
+    [draw, table.length],
+  );
+
+  const playOneApi = async (): Promise<{
+    path: number[];
+    slot: number;
+    profit: number;
+    mult: number;
+  } | null> => {
+    const s = stakeRef.current;
+    if (s > balanceRef.current + 1e-9) return null;
+    const res = await fetch("/api/mini/games/plinko/play", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        telegramId,
+        stake: s,
+        risk: riskRef.current,
+        rows: rowsRef.current,
+      }),
     });
+    const d = await res.json();
+    if (!res.ok) {
+      flash(d.error ?? "Ошибка");
+      return null;
+    }
+    return {
+      path: Array.isArray(d.path) ? d.path : [],
+      slot: Number(d.slot) || 0,
+      profit: Number(d.profit) || 0,
+      mult: Number(d.multiplier) || 0,
+    };
+  };
+
+  const dropBatch = async (n: number) => {
+    const count = Math.max(1, Math.min(MAX_BALLS, n));
+    let totalProfit = 0;
+    let lastMult = 0;
+    let ok = 0;
+    const pending: Promise<void>[] = [];
+
+    for (let i = 0; i < count; i++) {
+      if (stopAutoRef.current) break;
+      if (stakeRef.current > balanceRef.current + 1e-9) {
+        flash("Недостаточно TON");
+        break;
+      }
+      const r = await playOneApi();
+      if (!r) break;
+      ok += 1;
+      totalProfit += r.profit;
+      lastMult = r.mult;
+      const color = BALL_COLORS[nextBallId.current++ % BALL_COLORS.length];
+      pending.push(animateOne(r.path, r.slot, color));
+      onBalanceChange();
+      await new Promise((res) => setTimeout(res, 140));
+    }
+
+    await Promise.all(pending);
+
+    if (ok > 0) {
+      const profit = Math.round(totalProfit * 1000) / 1000;
+      setLast({
+        mult: ok === 1 ? lastMult : Math.round((profit / (stakeRef.current * ok) + 1) * 100) / 100,
+        profit,
+        count: ok,
+      });
+      setSessionProfit((p) => Math.round((p + profit) * 1000) / 1000);
+      if (profit >= 0) hapticNotify("success");
+      else hapticNotify("error");
+      if (ok === 1) {
+        flash(`${profit >= 0 ? "+" : ""}${profit.toFixed(3)} TON · ×${lastMult}`);
+      }
+    }
+    return ok;
+  };
 
   const play = async () => {
     if (busy || !telegramId) return;
-    const n = Math.max(1, Math.min(MAX_BALLS, Math.round(balls) || 1));
-    if (stake * n > balance + 1e-9) {
-      flash(`Нужно ${totalCost} TON на ${n} шар(ов)`);
-      return;
-    }
+    stopAutoRef.current = false;
     setBusy(true);
-    setHit(null);
-    setLast(null);
     haptic("medium");
-
-    const results: { path: number[]; slot: number; profit: number; mult: number }[] = [];
     try {
-      for (let i = 0; i < n; i++) {
-        const res = await fetch("/api/mini/games/plinko/play", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ telegramId, stake, risk, rows }),
-        });
-        const d = await res.json();
-        if (!res.ok) {
-          flash(d.error ?? "Ошибка");
-          break;
-        }
-        results.push({
-          path: Array.isArray(d.path) ? d.path : [],
-          slot: Number(d.slot) || 0,
-          profit: Number(d.profit) || 0,
-          mult: Number(d.multiplier) || 0,
-        });
-      }
+      await dropBatch(ballsRefN.current);
+    } catch {
+      flash("Сеть недоступна");
+    } finally {
+      setBusy(false);
+    }
+  };
 
-      if (results.length > 0) {
-        await animateMany(results);
-        const totalProfit = Math.round(results.reduce((a, r) => a + r.profit, 0) * 1000) / 1000;
-        const lastMult = results[results.length - 1]?.mult ?? 0;
-        setLast({
-          mult:
-            results.length === 1
-              ? lastMult
-              : Math.round((totalProfit / (stake * results.length) + 1) * 100) / 100,
-          profit: totalProfit,
-          count: results.length,
-        });
-        setHit(results[results.length - 1]?.slot ?? null);
-        if (totalProfit >= 0) hapticNotify("success");
-        else hapticNotify("error");
-        flash(
-          results.length === 1
-            ? `${totalProfit >= 0 ? "+" : ""}${totalProfit.toFixed(3)} TON · ×${lastMult}`
-            : `${results.length} шаров · ${totalProfit >= 0 ? "+" : ""}${totalProfit.toFixed(3)} TON`,
-        );
-        onBalanceChange();
+  const startAuto = async () => {
+    if (!telegramId || busy) return;
+    stopAutoRef.current = false;
+    setAutoPlay(true);
+    setBusy(true);
+    haptic("medium");
+    setSessionProfit(0);
+
+    try {
+      if (autoInfiniteRef.current) {
+        setAutoLeft(-1);
+        while (!stopAutoRef.current) {
+          if (stakeRef.current > balanceRef.current + 1e-9) {
+            flash("Недостаточно TON");
+            break;
+          }
+          const ok = await dropBatch(1);
+          if (!ok) break;
+          await new Promise((r) => setTimeout(r, 80));
+        }
+      } else {
+        let left = Math.max(1, ballsRefN.current);
+        setAutoLeft(left);
+        while (left > 0 && !stopAutoRef.current) {
+          if (stakeRef.current > balanceRef.current + 1e-9) {
+            flash("Недостаточно TON");
+            break;
+          }
+          const ok = await dropBatch(1);
+          if (!ok) break;
+          left -= 1;
+          setAutoLeft(left);
+          await new Promise((r) => setTimeout(r, 80));
+        }
       }
     } catch {
       flash("Сеть недоступна");
     } finally {
-      for (const b of ballsRef.current) b.visible = false;
+      setAutoPlay(false);
       setBusy(false);
-      draw(highlightRef.current);
+      setAutoLeft(0);
+      stopAutoRef.current = false;
     }
+  };
+
+  const stopAuto = () => {
+    stopAutoRef.current = true;
+    setAutoPlay(false);
+    haptic("light");
   };
 
   return (
@@ -455,20 +514,23 @@ export default function PlinkoGame({
         <canvas ref={canvasRef} style={{ width: "100%", height: "100%", display: "block" }} />
       </div>
 
-      {last && (
+      {(last || autoPlay) && (
         <div
           style={{
             textAlign: "center",
             fontWeight: 900,
-            fontSize: 15,
-            margin: "8px 0 4px",
-            color: last.profit >= 0 ? "#4ade80" : "#f87171",
+            fontSize: 14,
+            margin: "6px 0 4px",
+            color: (last?.profit ?? sessionProfit) >= 0 ? "#4ade80" : "#f87171",
           }}
         >
-          {last.count > 1 ? `${last.count} шаров · ` : ""}
-          {last.count === 1 ? `×${last.mult} → ` : ""}
-          {last.profit >= 0 ? "+" : ""}
-          {last.profit.toFixed(3)} TON
+          {autoPlay
+            ? `Авто · ${autoInfinite ? "∞" : autoLeft} · ${sessionProfit >= 0 ? "+" : ""}${sessionProfit.toFixed(3)} TON`
+            : last
+              ? `${last.count > 1 ? `${last.count} шаров · ` : ""}${
+                  last.count === 1 ? `×${last.mult} → ` : ""
+                }${last.profit >= 0 ? "+" : ""}${last.profit.toFixed(3)} TON`
+              : null}
         </div>
       )}
 
@@ -478,17 +540,25 @@ export default function PlinkoGame({
         onBetChange={(v) => setStake(Math.max(MIN_BET, Math.round(v * 1000) / 1000))}
         betStep={0.1}
         showStats={false}
-        phase={busy ? "playing" : "idle"}
+        phase={busy || autoPlay ? "playing" : "idle"}
         multiplier={last?.mult}
         potentialWin={Math.round(stake * (table[Math.floor(table.length / 2)] ?? 1) * 1000) / 1000}
         minBet={MIN_BET}
         maxBet={balance}
         presets={PRESETS}
         onPlay={() => void play()}
-        busy={busy}
-        disabled={busy || totalCost > balance + 1e-9}
+        busy={busy || autoPlay}
+        disabled={busy || autoPlay || totalCost > balance + 1e-9}
         canCashout={false}
-        playLabel={busy ? "…" : balls > 1 ? `PLAY ×${balls}` : "PLAY"}
+        playLabel={
+          autoPlay
+            ? "…"
+            : busy
+              ? "…"
+              : balls > 1
+                ? `PLAY ×${balls}`
+                : "PLAY"
+        }
         riskSlot={
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div style={riskRow}>
@@ -502,7 +572,7 @@ export default function PlinkoGame({
                 <button
                   key={r}
                   type="button"
-                  disabled={busy}
+                  disabled={busy || autoPlay}
                   onClick={() => {
                     setRisk(r);
                     haptic("light");
@@ -523,7 +593,7 @@ export default function PlinkoGame({
               <span style={ctrlLabel}>РЯДЫ</span>
               <button
                 type="button"
-                disabled={busy || rows <= 8}
+                disabled={busy || autoPlay || rows <= 8}
                 onClick={() => setRows((r) => Math.max(8, r - 1))}
                 style={pmBtn}
               >
@@ -532,7 +602,7 @@ export default function PlinkoGame({
               <span style={ctrlVal}>{rows}</span>
               <button
                 type="button"
-                disabled={busy || rows >= 16}
+                disabled={busy || autoPlay || rows >= 16}
                 onClick={() => setRows((r) => Math.min(16, r + 1))}
                 style={pmBtn}
               >
@@ -547,7 +617,7 @@ export default function PlinkoGame({
                   <button
                     key={n}
                     type="button"
-                    disabled={busy}
+                    disabled={busy || autoPlay}
                     onClick={() => {
                       setBalls(n);
                       haptic("light");
@@ -561,10 +631,43 @@ export default function PlinkoGame({
                   </button>
                 ))}
               </div>
-              {balls > 1 && (
+              {balls > 1 && !autoPlay && (
                 <div style={costHint}>
-                  всего <b>{totalCost.toFixed(2)}</b> TON
+                  серия ×{balls} · <b>{totalCost.toFixed(2)}</b> TON
                 </div>
+              )}
+            </div>
+
+            <div style={autoRow}>
+              {!autoPlay ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void startAuto()}
+                    style={autoBtn}
+                  >
+                    АВТО · {autoInfinite ? "∞" : balls}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setAutoInfinite((v) => !v);
+                      haptic("light");
+                    }}
+                    style={{
+                      ...autoModeBtn,
+                      ...(autoInfinite ? autoModeOn : null),
+                    }}
+                  >
+                    {autoInfinite ? "∞ ON" : "∞ OFF"}
+                  </button>
+                </>
+              ) : (
+                <button type="button" onClick={stopAuto} style={stopBtn}>
+                  СТОП{autoInfinite ? "" : ` · ${autoLeft}`}
+                </button>
               )}
             </div>
           </div>
@@ -672,6 +775,48 @@ const ballPillOn: CSSProperties = {
   boxShadow: "0 0 14px rgba(124,58,237,0.4)",
 };
 const costHint: CSSProperties = { width: "100%", fontSize: 11, color: "#a78bfa", fontWeight: 700 };
+const autoRow: CSSProperties = { display: "flex", gap: 8 };
+const autoBtn: CSSProperties = {
+  flex: 1,
+  padding: "12px 10px",
+  borderRadius: 12,
+  border: "1px solid rgba(167,139,250,0.45)",
+  background: "linear-gradient(135deg,#5b21b6,#7c3aed)",
+  color: "#fff",
+  fontWeight: 900,
+  fontSize: 13,
+  cursor: "pointer",
+  fontFamily: "inherit",
+  letterSpacing: "0.04em",
+};
+const autoModeBtn: CSSProperties = {
+  padding: "12px 14px",
+  borderRadius: 12,
+  border: "1px solid #334155",
+  background: "rgba(30,41,59,0.95)",
+  color: "#94a3b8",
+  fontWeight: 800,
+  fontSize: 12,
+  cursor: "pointer",
+  fontFamily: "inherit",
+};
+const autoModeOn: CSSProperties = {
+  borderColor: "rgba(251,191,36,0.55)",
+  color: "#fbbf24",
+  background: "rgba(120,53,15,0.35)",
+};
+const stopBtn: CSSProperties = {
+  flex: 1,
+  padding: "12px 10px",
+  borderRadius: 12,
+  border: "1px solid rgba(248,113,113,0.5)",
+  background: "linear-gradient(135deg,#7f1d1d,#dc2626)",
+  color: "#fff",
+  fontWeight: 900,
+  fontSize: 13,
+  cursor: "pointer",
+  fontFamily: "inherit",
+};
 const toastStyle: CSSProperties = {
   position: "fixed",
   top: 72,

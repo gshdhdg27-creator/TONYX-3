@@ -5,6 +5,7 @@ import SpinGame from "@/components/SpinGame";
 import CasesGame from "@/components/CasesGame";
 import CrashGame from "@/components/CrashGame";
 import MinesGame from "@/components/MinesGame";
+import PlinkoGame from "@/components/PlinkoGame";
 import {
   useGetUserProfile,
   getGetUserProfileQueryKey,
@@ -27,12 +28,13 @@ function Toast({ msg, type }: { msg: string; type: "success" | "error" | "info" 
   );
 }
 
-type ActiveGame = "arena" | "mines" | "crash" | "spin" | "cases" | null;
+type ActiveGame = "arena" | "mines" | "crash" | "plinko" | "spin" | "cases" | null;
 
 const GAME_CARDS = [
   { id: "arena" as const, titleRu: "Арена", titleEn: "Arena", emoji: "⚔️", badge: "PvP", gradient: "linear-gradient(135deg,#7c3aed,#4c1d95)" },
   { id: "mines" as const, titleRu: "Mines", titleEn: "Mines", emoji: "💎", badge: "Solo", gradient: "linear-gradient(135deg,#059669,#064e3b)" },
   { id: "crash" as const, titleRu: "Crash", titleEn: "Crash", emoji: "🚀", badge: "Live", gradient: "linear-gradient(135deg,#ea580c,#7c2d12)" },
+  { id: "plinko" as const, titleRu: "Plinko", titleEn: "Plinko", emoji: "🟣", badge: "Solo", gradient: "linear-gradient(135deg,#7c3aed,#312e81)" },
   { id: "spin" as const, titleRu: "Spin", titleEn: "Spin", emoji: "🎰", gradient: "linear-gradient(135deg,#2563eb,#1e3a8a)" },
   { id: "cases" as const, titleRu: "Кейсы", titleEn: "Cases", emoji: "📦", gradient: "linear-gradient(135deg,#db2777,#831843)" },
 ];
@@ -163,6 +165,10 @@ export default function GamesPage() {
         ) : active === "crash" ? (
           <div style={{ padding: "0 16px" }}>
             <CrashGame telegramId={telegramId} balance={tonBalance} onBalanceChange={refresh} />
+          </div>
+        ) : active === "plinko" ? (
+          <div style={{ padding: "0 16px" }}>
+            <PlinkoGame telegramId={telegramId} balance={tonBalance} onBalanceChange={refresh} />
           </div>
         ) : active === "spin" ? (
           <SpinGame telegramId={telegramId} tonBalance={tonBalance} onBalanceChange={refresh} />

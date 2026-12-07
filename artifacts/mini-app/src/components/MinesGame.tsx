@@ -65,22 +65,49 @@ function multSteps(safeOpened: number, mines: number, count = 7): number[] {
   return out.length ? out : [1];
 }
 
-function GemIcon({ size = 26 }: { size?: number }) {
+function StarIcon({ size = 28 }: { size?: number }) {
+  // Telegram-style star (premium stars look)
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <path d="M12 2L3 9l9 13 9-13-9-7z" fill="#34d399" stroke="#6ee7b7" strokeWidth="1" />
-      <path d="M12 2v20M3 9h18" stroke="rgba(255,255,255,0.35)" strokeWidth="1" />
+      <defs>
+        <linearGradient id="tgStar" x1="12" y1="2" x2="12" y2="22" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#FFE566" />
+          <stop offset="0.45" stopColor="#FFC107" />
+          <stop offset="1" stopColor="#FF9800" />
+        </linearGradient>
+        <filter id="tgStarGlow" x="-40%" y="-40%" width="180%" height="180%">
+          <feDropShadow dx="0" dy="0" stdDeviation="1.6" floodColor="#FFD54F" floodOpacity="0.85" />
+        </filter>
+      </defs>
+      <path
+        filter="url(#tgStarGlow)"
+        d="M12 2.4l2.7 5.7 6.3.7-4.7 4.3 1.3 6.2L12 16.6 6.4 19.3l1.3-6.2L3 8.8l6.3-.7L12 2.4z"
+        fill="url(#tgStar)"
+        stroke="#FFE082"
+        strokeWidth="0.6"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
 
-function BombIcon({ size = 26 }: { size?: number }) {
+function MineIcon({ size = 28 }: { size?: number }) {
+  // Classic black naval mine with spikes
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <circle cx="12" cy="14" r="7" fill="#f87171" />
-      <path d="M12 7V4M10 4h4" stroke="#fbbf24" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="10" cy="13" r="1.2" fill="#450a0a" />
-      <circle cx="14" cy="15" r="1" fill="#450a0a" />
+      <g stroke="#0a0a0a" strokeWidth="2.2" strokeLinecap="round">
+        <line x1="12" y1="2.5" x2="12" y2="5.5" />
+        <line x1="12" y1="18.5" x2="12" y2="21.5" />
+        <line x1="2.5" y1="12" x2="5.5" y2="12" />
+        <line x1="18.5" y1="12" x2="21.5" y2="12" />
+        <line x1="5.2" y1="5.2" x2="7.3" y2="7.3" />
+        <line x1="16.7" y1="16.7" x2="18.8" y2="18.8" />
+        <line x1="18.8" y1="5.2" x2="16.7" y2="7.3" />
+        <line x1="7.3" y1="16.7" x2="5.2" y2="18.8" />
+      </g>
+      <circle cx="12" cy="12" r="6.2" fill="#111111" stroke="#000" strokeWidth="1" />
+      <circle cx="10.2" cy="10.2" r="1.5" fill="#3a3a3a" opacity="0.55" />
+      <circle cx="12" cy="12" r="1.1" fill="#222" />
     </svg>
   );
 }
@@ -346,8 +373,8 @@ export default function MinesGame({
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  {cell === "safe" && <GemIcon />}
-                  {cell === "mine" && <BombIcon />}
+                  {cell === "safe" && <StarIcon />}
+                  {cell === "mine" && <MineIcon />}
                   {cell === "hidden" && <span className="mn-dot" />}
                 </button>
               );
@@ -422,7 +449,7 @@ export default function MinesGame({
             />
           ) : (
             <div style={{ textAlign: "center", fontSize: 12, color: "#94a3b8", fontWeight: 600 }}>
-              💎 {game?.safeCount ?? 0} · 💣 {game?.minesCount ?? mines} · left {Math.max(0, gemsLeft)}
+              ⭐ {game?.safeCount ?? 0} · 💣 {game?.minesCount ?? mines} · left {Math.max(0, gemsLeft)}
             </div>
           )
         }

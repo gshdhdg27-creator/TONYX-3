@@ -17,6 +17,8 @@ export type CasinoBetBarProps = {
   centerValue?: string;
   minBet?: number;
   maxBet?: number;
+  /** If set, −/+ change bet by this step instead of half/double */
+  betStep?: number;
   presets?: number[];
   onPlay?: () => void;
   onCashout?: () => void;
@@ -53,6 +55,7 @@ export default function CasinoBetBar({
   centerValue,
   minBet = 0.1,
   maxBet,
+  betStep,
   presets = DEFAULT_PRESETS,
   onPlay,
   onCashout,
@@ -98,12 +101,22 @@ export default function CasinoBetBar({
         ? "#fbbf24"
         : "#e2e8f0";
 
-  const setHalf = () => {
+  const stepDown = () => {
     if (betLocked) return;
+    if (betStep != null && betStep > 0) {
+      const next = Math.round((safeBet - betStep) * 1000) / 1000;
+      onBetChange(Math.max(minBet, next));
+      return;
+    }
     onBetChange(Math.max(minBet, Math.round((safeBet / 2) * 1000) / 1000));
   };
-  const setDouble = () => {
+  const stepUp = () => {
     if (betLocked) return;
+    if (betStep != null && betStep > 0) {
+      const next = Math.round((safeBet + betStep) * 1000) / 1000;
+      onBetChange(Math.min(Math.max(minBet, cap), next));
+      return;
+    }
     onBetChange(Math.min(Math.max(minBet, cap), Math.round(safeBet * 2 * 1000) / 1000));
   };
   const setPreset = (p: number) => {
@@ -179,13 +192,13 @@ export default function CasinoBetBar({
       {riskSlot ? <div style={S.risk}>{riskSlot}</div> : null}
 
       <div style={S.row}>
-        <button type="button" style={S.pm} onClick={setHalf} disabled={betLocked} aria-label="half">−</button>
+        <button type="button" style={S.pm} onClick={stepDown} disabled={betLocked} aria-label="minus">−</button>
         <div style={S.inputWrap}>
           <input
             type="number"
             inputMode="decimal"
             min={minBet}
-            step={0.1}
+            step={betStep ?? 0.1}
             value={Number.isFinite(bet) ? bet : minBet}
             onChange={(e) => onInput(e.target.value)}
             disabled={betLocked}
@@ -193,7 +206,7 @@ export default function CasinoBetBar({
           />
           <span style={S.inputCur}>{currency}</span>
         </div>
-        <button type="button" style={S.pm} onClick={setDouble} disabled={betLocked} aria-label="double">+</button>
+        <button type="button" style={S.pm} onClick={stepUp} disabled={betLocked} aria-label="plus">+</button>
       </div>
 
       <div style={S.presets}>
@@ -226,23 +239,47 @@ export function MineCountSelector({
   value,
   onChange,
   options = [1, 3, 5, 10, 15, 24],
+  min = 1,
+  max = 24,
   disabled,
 }: {
   value: number;
   onChange: (n: number) => void;
   options?: number[];
+  min?: number;
+  max?: number;
   disabled?: boolean;
 }) {
+  const clamp = (n: number) => Math.max(min, Math.min(max, Math.round(n)));
   return (
     <div style={S.mineRow}>
       <span style={S.mineLabel}>MINES</span>
+      <button
+        type="button"
+        disabled={disabled || value <= min}
+        onClick={() => onChange(clamp(value - 1))}
+        style={S.minePm}
+        aria-label="mines minus"
+      >
+        −
+      </button>
+      <div style={S.mineValue}>{value}</div>
+      <button
+        type="button"
+        disabled={disabled || value >= max}
+        onClick={() => onChange(clamp(value + 1))}
+        style={S.minePm}
+        aria-label="mines plus"
+      >
+        +
+      </button>
       <div style={S.minePills}>
         {options.map((n) => (
           <button
             key={n}
             type="button"
             disabled={disabled}
-            onClick={() => onChange(n)}
+            onClick={() => onChange(clamp(n))}
             style={{
               ...S.minePill,
               ...(value === n ? S.minePillOn : null),
@@ -386,11 +423,12 @@ const S: Record<string, CSSProperties> = {
   mineRow: {
     display: "flex",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
     background: "rgba(15,23,42,0.85)",
     border: "1px solid rgba(51,65,85,0.7)",
     borderRadius: 12,
     padding: "8px 10px",
+    flexWrap: "wrap",
   },
   mineLabel: {
     fontSize: 10,
@@ -398,6 +436,26 @@ const S: Record<string, CSSProperties> = {
     letterSpacing: "0.1em",
     color: "#94a3b8",
     flexShrink: 0,
+  },
+  minePm: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    border: "1px solid #475569",
+    background: "rgba(30,41,59,0.95)",
+    color: "#e2e8f0",
+    fontSize: 18,
+    fontWeight: 800,
+    cursor: "pointer",
+    flexShrink: 0,
+  },
+  mineValue: {
+    minWidth: 36,
+    textAlign: "center",
+    fontSize: 16,
+    fontWeight: 900,
+    color: "#f87171",
+    fontVariantNumeric: "tabular-nums",
   },
   minePills: { display: "flex", flexWrap: "wrap", gap: 5, flex: 1, justifyContent: "flex-end" },
   minePill: {

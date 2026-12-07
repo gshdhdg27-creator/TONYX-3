@@ -34,19 +34,35 @@ function formatTon(v: number): string {
 function nextStepMult(safeOpened: number, mines: number): number {
   const total = 25;
   const safe = total - mines;
+  if (safe <= 0) return 1;
+  const opened = Math.max(0, Math.min(safeOpened, safe));
   let m = 1;
-  for (let i = 0; i < safeOpened; i++) m *= (total - i) / (safe - i);
-  const rem = total - safeOpened;
-  const safeRem = safe - safeOpened;
-  if (safeRem <= 0 || rem <= 0) return Math.round(m * 0.97 * 100) / 100;
-  m *= rem / safeRem;
+  for (let i = 0; i < opened; i++) {
+    const den = safe - i;
+    if (den <= 0) break;
+    m *= (total - i) / den;
+  }
+  if (opened < safe) {
+    const den = safe - opened;
+    const rem = total - opened;
+    if (den > 0 && rem > 0) m *= rem / den;
+  }
+  if (!Number.isFinite(m) || m < 1) return 1;
   return Math.round(m * 0.97 * 100) / 100;
 }
 
 function multSteps(safeOpened: number, mines: number, count = 7): number[] {
+  const total = 25;
+  const safe = total - mines;
   const out: number[] = [];
-  for (let i = 0; i < count; i++) out.push(nextStepMult(safeOpened + i, mines));
-  return out;
+  const maxExtra = Math.max(0, safe - safeOpened);
+  const n = Math.min(count, Math.max(1, maxExtra + 1));
+  for (let i = 0; i < n; i++) {
+    const v = nextStepMult(safeOpened + i, mines);
+    if (!Number.isFinite(v)) break;
+    out.push(v);
+  }
+  return out.length ? out : [1];
 }
 
 function GemIcon({ size = 26 }: { size?: number }) {
@@ -203,7 +219,9 @@ export default function MinesGame({
 
   const reveal = async (row: number, col: number) => {
     if (!game || game.status !== "active" || busy) return;
-    if (game.revealed[row][col] !== "hidden") return;
+    if (game.revealed[row]?.[col] !== "hidden") return;
+    const left = 25 - game.minesCount - game.safeCount;
+    if (left <= 0) return;
     setBusy(true);
     try {
       const r = await fetch("/api/mini/games/mines/reveal", {
@@ -218,20 +236,24 @@ export default function MinesGame({
       }
       const key = `${row}-${col}`;
       setFlipKeys((prev) => new Set(prev).add(key));
-      if (d.status === "lost") {
+      const g = (d.game ?? d) as MineGameState;
+      const lost = d.hit === true || g.status === "lost";
+      const won = g.status === "won";
+      if (lost) {
         setBoomKey(key);
-        setGame(d as MineGameState);
+        setGame(g);
         clearActiveLs();
         hapticNotify("error");
         onBalanceChange();
       } else {
-        setGame(d as MineGameState);
-        setDisplayMult(d.multiplier || 1);
+        setGame(g);
+        setDisplayMult(Number(g.multiplier ?? d.multiplier) || 1);
         haptic("light");
-        if (d.status === "won") {
+        if (won) {
           clearActiveLs();
           hapticNotify("success");
           onBalanceChange();
+          flash(`+${formatTon(g.payout ?? 0)} TON`, "success");
         }
       }
     } catch {
@@ -256,11 +278,19 @@ export default function MinesGame({
         flash(d.error || "Ошибка кэшаута", "error");
         return;
       }
-      setGame(d as MineGameState);
+      const payout = Number(d.payout ?? d.game?.payout ?? 0);
+      const mult = Number(d.multiplier ?? d.game?.multiplier ?? game.multiplier);
+      setGame({
+        ...game,
+        ...(d.game ?? {}),
+        status: "won",
+        payout,
+        multiplier: mult,
+      });
       clearActiveLs();
       hapticNotify("success");
       onBalanceChange();
-      flash(`+${formatTon(d.payout ?? 0)} TON`, "success");
+      flash(`+${formatTon(payout)} TON`, "success");
     } catch {
       flash("Сеть недоступна", "error");
     } finally {
@@ -312,8 +342,8 @@ export default function MinesGame({
           {isOver && game!.status === "won" && game!.payout != null
             ? `+${formatTon(game!.payout)}`
             : isPlaying
-              ? `×${displayMult.toFixed(2)}`
-              : `×${nextMult.toFixed(2)}`}
+              ? `×${(Number.isFinite(displayMult) ? displayMult : 1).toFixed(2)}`
+              : `×${(Number.isFinite(nextMult) ? nextMult : 1).toFixed(2)}`}
         </div>
       </div>
 
@@ -329,7 +359,7 @@ export default function MinesGame({
                 <button
                   key={key}
                   type="button"
-                  disabled={!isPlaying || cell !== "hidden" || busy}
+                  disabled={!isPlaying || cell !== "hidden" || busy || gemsLeft <= 0}
                   onClick={() => reveal(row, col)}
                   className={[
                     "mn-cell",
@@ -366,7 +396,7 @@ export default function MinesGame({
               boxShadow: i === 0 ? "0 0 14px rgba(251,191,36,0.2)" : "none",
             }}
           >
-            ×{m.toFixed(2)}
+            ×{(Number.isFinite(m) ? m : 0).toFixed(2)}
           </div>
         ))}
       </div>
@@ -383,8 +413,8 @@ export default function MinesGame({
           isOver && game?.status === "won" && game.payout != null
             ? `+${formatTon(game.payout)}`
             : isPlaying
-              ? `×${displayMult.toFixed(2)}`
-              : `×${nextMult.toFixed(2)}`
+              ? `×${(Number.isFinite(displayMult) ? displayMult : 1).toFixed(2)}`
+              : `×${(Number.isFinite(nextMult) ? nextMult : 1).toFixed(2)}`
         }
         minBet={MIN_BET}
         maxBet={balance}
@@ -415,7 +445,7 @@ export default function MinesGame({
             />
           ) : (
             <div style={{ textAlign: "center", fontSize: 12, color: "#94a3b8", fontWeight: 600 }}>
-              💎 {game?.safeCount ?? 0} · 💣 {game?.minesCount ?? mines} · left {gemsLeft}
+              💎 {game?.safeCount ?? 0} · 💣 {game?.minesCount ?? mines} · left {Math.max(0, gemsLeft)}
             </div>
           )
         }

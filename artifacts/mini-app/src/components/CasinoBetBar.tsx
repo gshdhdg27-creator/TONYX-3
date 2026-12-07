@@ -32,6 +32,8 @@ export type CasinoBetBarProps = {
   playLabel?: string;
   cashoutLabel?: string;
   resultLabel?: string;
+  /** Hide CASH / WIN / BET row */
+  showStats?: boolean;
 };
 
 const DEFAULT_PRESETS = [0.1, 0.5, 1, 2, 5, 10, 25, 50];
@@ -69,6 +71,7 @@ export default function CasinoBetBar({
   playLabel = "PLAY",
   cashoutLabel = "CASHOUT",
   resultLabel = "AGAIN",
+  showStats = true,
 }: CasinoBetBarProps) {
   const locked = busy || disabled;
   const betLocked = locked || phase === "playing";
@@ -170,24 +173,26 @@ export default function CasinoBetBar({
 
   return (
     <div style={S.root}>
-      <div style={S.stats}>
-        <div style={S.statBox}>
-          <div style={S.statLabel}>CASH</div>
-          <div style={S.statVal}>
-            {fmt(balance)} <span style={S.unit}>{currency}</span>
+      {showStats ? (
+        <div style={S.stats}>
+          <div style={S.statBox}>
+            <div style={S.statLabel}>CASH</div>
+            <div style={S.statVal}>
+              {fmt(balance)} <span style={S.unit}>{currency}</span>
+            </div>
+          </div>
+          <div style={{ ...S.statBox, ...S.statMid }}>
+            <div style={S.statLabel}>{midLabel}</div>
+            <div style={{ ...S.statVal, color: midColor, fontSize: 16 }}>{midValue}</div>
+          </div>
+          <div style={S.statBox}>
+            <div style={S.statLabel}>BET</div>
+            <div style={S.statVal}>
+              {fmt(safeBet)} <span style={S.unit}>{currency}</span>
+            </div>
           </div>
         </div>
-        <div style={{ ...S.statBox, ...S.statMid }}>
-          <div style={S.statLabel}>{midLabel}</div>
-          <div style={{ ...S.statVal, color: midColor, fontSize: 16 }}>{midValue}</div>
-        </div>
-        <div style={S.statBox}>
-          <div style={S.statLabel}>BET</div>
-          <div style={S.statVal}>
-            {fmt(safeBet)} <span style={S.unit}>{currency}</span>
-          </div>
-        </div>
-      </div>
+      ) : null}
 
       {riskSlot ? <div style={S.risk}>{riskSlot}</div> : null}
 

@@ -1,54 +1,41 @@
-import { useCallback, useEffect, useState } from "react";
-import { haptic } from "@/lib/telegram";
-import { translations, type Lang } from "@/lib/i18n";
-import { useTelegramId } from "@/hooks/useTelegramId";
+import { useState, useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import ArenaGame from "@/components/ArenaGame";
 import SpinGame, { JackpotWheel } from "@/components/SpinGame";
 import CasesGame from "@/components/CasesGame";
 import CrashGame from "@/components/CrashGame";
 import MinesGame from "@/components/MinesGame";
+import FairnessModal, { type FairData } from "@/components/FairnessModal";
+import {
+  useGetUserProfile,
+  getGetUserProfileQueryKey,
+} from "@workspace/api-client-react";
+import { useTelegram, haptic, hapticNotify } from "@/lib/telegram";
+import { translations, type Lang } from "@/lib/i18n";
+
+function Toast({ msg, type }: { msg: string; type: "success" | "error" | "info" }) {
+  const bg =
+    type === "success" ? "rgba(22,163,74,0.95)"
+    : type === "error" ? "rgba(220,38,38,0.95)"
+    : "rgba(30,64,175,0.95)";
+  return (
+    <div style={{
+      position: "fixed", top: 16, left: "50%", transform: "translateX(-50%)",
+      background: bg, color: "#fff", padding: "12px 20px", borderRadius: 12,
+      fontSize: 14, fontWeight: 600, zIndex: 9999, maxWidth: "calc(100% - 32px)",
+      boxShadow: "0 8px 28px rgba(0,0,0,0.5)",
+    }}>{msg}</div>
+  );
+}
 
 type ActiveGame = "arena" | "mines" | "crash" | "spin" | "cases" | null;
 
 const GAME_CARDS = [
-  {
-    id: "arena" as const,
-    titleRu: "Арена",
-    titleEn: "Arena",
-    emoji: "⚔️",
-    badge: "PvP",
-    gradient: "linear-gradient(135deg,#7c3aed,#4c1d95)",
-  },
-  {
-    id: "mines" as const,
-    titleRu: "Mines",
-    titleEn: "Mines",
-    emoji: "💎",
-    badge: "Solo",
-    gradient: "linear-gradient(135deg,#059669,#064e3b)",
-  },
-  {
-    id: "crash" as const,
-    titleRu: "Crash",
-    titleEn: "Crash",
-    emoji: "🚀",
-    badge: "Live",
-    gradient: "linear-gradient(135deg,#ea580c,#7c2d12)",
-  },
-  {
-    id: "spin" as const,
-    titleRu: "Spin",
-    titleEn: "Spin",
-    emoji: "🎰",
-    gradient: "linear-gradient(135deg,#2563eb,#1e3a8a)",
-  },
-  {
-    id: "cases" as const,
-    titleRu: "Кейсы",
-    titleEn: "Cases",
-    emoji: "📦",
-    gradient: "linear-gradient(135deg,#db2777,#831843)",
-  },
+  { id: "arena" as const, titleRu: "Арена", titleEn: "Arena", emoji: "⚔️", badge: "PvP", gradient: "linear-gradient(135deg,#7c3aed,#4c1d95)" },
+  { id: "mines" as const, titleRu: "Mines", titleEn: "Mines", emoji: "💎", badge: "Solo", gradient: "linear-gradient(135deg,#059669,#064e3b)" },
+  { id: "crash" as const, titleRu: "Crash", titleEn: "Crash", emoji: "🚀", badge: "Live", gradient: "linear-gradient(135deg,#ea580c,#7c2d12)" },
+  { id: "spin" as const, titleRu: "Spin", titleEn: "Spin", emoji: "🎰", gradient: "linear-gradient(135deg,#2563eb,#1e3a8a)" },
+  { id: "cases" as const, titleRu: "Кейсы", titleEn: "Cases", emoji: "📦", gradient: "linear-gradient(135deg,#db2777,#831843)" },
 ];
 
 function GameCard({
@@ -86,48 +73,34 @@ function GameCard({
         {lang === "en" ? card.titleEn : card.titleRu}
       </div>
       {card.badge ? (
-        <div
-          style={{
-            position: "absolute",
-            top: 10,
-            right: 10,
-            fontSize: 10,
-            fontWeight: 800,
-            letterSpacing: "0.08em",
-            background: "rgba(0,0,0,0.35)",
-            borderRadius: 8,
-            padding: "3px 8px",
-          }}
-        >
-          {card.badge}
-        </div>
+        <div style={{
+          position: "absolute", top: 10, right: 10,
+          fontSize: 10, fontWeight: 800, letterSpacing: "0.08em",
+          background: "rgba(0,0,0,0.35)", borderRadius: 8, padding: "3px 8px",
+        }}>{card.badge}</div>
       ) : null}
     </button>
   );
 }
 
 export default function GamesPage() {
-  const telegramId = useTelegramId();
-  const [lang] = useState<Lang>("ru");
+  const { user } = useTelegram();
+  const telegramId = user?.id ? String(user.id) : "";
+  const queryClient = useQueryClient();
+  const { data: profile } = useGetUserProfile(
+    telegramId ? { telegramId } : undefined,
+    { query: { enabled: !!telegramId, refetchInterval: 8000 } },
+  );
+  const [lang] = useState<Lang>((profile as any)?.lang === "en" ? "en" : "ru");
   const [active, setActive] = useState<ActiveGame>(null);
-  const [tonBalance, setTonBalance] = useState(0);
-  const [toast, setToast] = useState<{ msg: string; type: string } | null>(null);
+  const [toast, setToast] = useState<{ msg: string; type: "success" | "error" | "info" } | null>(null);
   const [gamesEnabled, setGamesEnabled] = useState<Record<string, boolean>>({});
+  const tonBalance = Number((profile as any)?.ton ?? 0);
 
-  const refresh = useCallback(async () => {
+  const refresh = () => {
     if (!telegramId) return;
-    try {
-      const r = await fetch(`/api/mini/wallet/balance?telegramId=${encodeURIComponent(telegramId)}`);
-      const d = await r.json().catch(() => ({}));
-      if (r.ok && d?.ton != null) setTonBalance(Number(d.ton) || 0);
-    } catch {
-      /* */
-    }
-  }, [telegramId]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    void queryClient.invalidateQueries({ queryKey: getGetUserProfileQueryKey({ telegramId }) });
+  };
 
   useEffect(() => {
     (async () => {
@@ -135,9 +108,7 @@ export default function GamesPage() {
         const r = await fetch("/api/mini/games/enabled");
         const d = await r.json().catch(() => ({}));
         if (r.ok && d && typeof d === "object") setGamesEnabled(d);
-      } catch {
-        /* */
-      }
+      } catch { /* */ }
     })();
   }, []);
 
@@ -155,6 +126,7 @@ export default function GamesPage() {
     const activeCard = GAME_CARDS.find((g) => g.id === active);
     return (
       <div style={{ padding: "16px 0 32px", background: "#0B0F14", minHeight: "100vh" }}>
+        {toast ? <Toast msg={toast.msg} type={toast.type} /> : null}
         <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "0 16px 12px" }}>
           <button
             type="button"
@@ -207,30 +179,8 @@ export default function GamesPage() {
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
         * { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
-        @keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.6;transform:scale(0.85)} }
-        @keyframes fadeSlide { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
-        @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px)} }
       `}</style>
-
-      {toast && (
-        <div
-          style={{
-            position: "fixed",
-            top: 16,
-            left: "50%",
-            transform: "translateX(-50%)",
-            zIndex: 50,
-            background: "rgba(30,64,175,0.95)",
-            color: "#fff",
-            padding: "10px 16px",
-            borderRadius: 12,
-            fontWeight: 700,
-            fontSize: 13,
-          }}
-        >
-          {toast.msg}
-        </div>
-      )}
+      {toast ? <Toast msg={toast.msg} type={toast.type} /> : null}
 
       <div style={{ marginBottom: 20 }}>
         <div style={{ fontSize: 22, fontWeight: 900, color: "#f1f5f9" }}>

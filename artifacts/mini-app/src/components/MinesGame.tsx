@@ -20,7 +20,7 @@ interface MineGameState {
   safeCount: number;
 }
 
-const MINE_OPTIONS = [1, 3, 5, 10, 15, 24];
+const MINE_OPTIONS = [3, 5, 10, 15];
 const BET_PRESETS = [1, 2, 5, 10, 25, 50];
 const MIN_BET = 1;
 const GRID = 5;
@@ -289,15 +289,10 @@ export default function MinesGame({
       {toast && <div className={`mn-toast mn-toast-${toast.type}`}>{toast.msg}</div>}
 
       <div style={header}>
-        <div>
-          <div style={title}>Mines</div>
-          <div style={subtitle}>Stake style · 5×5</div>
-        </div>
-        <div style={balPill}>
-          <span style={{ opacity: 0.55, fontSize: 10, letterSpacing: "0.06em" }}>БАЛАНС</span>
-          <span style={{ fontWeight: 800, color: "#f8fafc", fontVariantNumeric: "tabular-nums" }}>
-            {formatTon(balance)} <span style={{ color: "#94a3b8", fontWeight: 600 }}>TON</span>
-          </span>
+        <div style={titleRow}>
+          <span style={title}>Mines</span>
+          <span style={titleDot}>·</span>
+          <span style={subtitle}>Stake style · 5×5</span>
         </div>
       </div>
 
@@ -437,20 +432,12 @@ export default function MinesGame({
 }
 
 const root: CSSProperties = { display: "flex", flexDirection: "column", gap: 12, paddingBottom: 20 };
-const header: CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center" };
-const title: CSSProperties = { fontSize: 20, fontWeight: 900, color: "#f1f5f9" };
-const subtitle: CSSProperties = { fontSize: 12, color: "#64748b", marginTop: 2 };
-const balPill: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "flex-end",
-  gap: 2,
-  background: "rgba(15,23,42,0.9)",
-  border: "1px solid #334155",
-  borderRadius: 12,
-  padding: "8px 12px",
-};
-const hero: CSSProperties = { textAlign: "center", padding: "8px 0 4px" };
+const header: CSSProperties = { display: "flex", alignItems: "center", marginBottom: 4 };
+const titleRow: CSSProperties = { display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" };
+const title: CSSProperties = { fontSize: 20, fontWeight: 900, color: "#f1f5f9", letterSpacing: "-0.02em" };
+const titleDot: CSSProperties = { color: "#475569", fontWeight: 700 };
+const subtitle: CSSProperties = { fontSize: 13, color: "#94a3b8", fontWeight: 600 };
+const hero: CSSProperties = { textAlign: "center", padding: "10px 0 8px" };
 const heroLabel: CSSProperties = { fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", color: "#64748b" };
 const gridWrap: CSSProperties = { display: "flex", justifyContent: "center" };
 const grid: CSSProperties = {
@@ -459,13 +446,20 @@ const grid: CSSProperties = {
   gap: 8,
   width: "min(100%, 340px)",
 };
-const ladder: CSSProperties = { display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4 };
+const ladder: CSSProperties = {
+  display: "flex",
+  gap: 8,
+  overflowX: "auto",
+  padding: "10px 2px 12px",
+  marginTop: 4,
+  marginBottom: 4,
+};
 const ladderItem: CSSProperties = {
   flex: "0 0 auto",
-  padding: "6px 10px",
+  padding: "8px 12px",
   borderRadius: 10,
   border: "1px solid",
-  fontSize: 12,
+  fontSize: 13,
   fontWeight: 800,
 };
 

@@ -1,16 +1,15 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import ArenaGame from "@/components/ArenaGame";
-import SpinGame, { JackpotWheel } from "@/components/SpinGame";
+import SpinGame from "@/components/SpinGame";
 import CasesGame from "@/components/CasesGame";
 import CrashGame from "@/components/CrashGame";
 import MinesGame from "@/components/MinesGame";
-import FairnessModal, { type FairData } from "@/components/FairnessModal";
 import {
   useGetUserProfile,
   getGetUserProfileQueryKey,
 } from "@workspace/api-client-react";
-import { useTelegram, haptic, hapticNotify } from "@/lib/telegram";
+import { useTelegram, haptic } from "@/lib/telegram";
 import { translations, type Lang } from "@/lib/i18n";
 
 function Toast({ msg, type }: { msg: string; type: "success" | "error" | "info" }) {
@@ -168,7 +167,7 @@ export default function GamesPage() {
         ) : active === "spin" ? (
           <SpinGame telegramId={telegramId} tonBalance={tonBalance} onBalanceChange={refresh} />
         ) : active === "cases" ? (
-          <CasesGame lang={lang} onBalanceChange={refresh} />
+          <CasesGame lang={lang} onBalances={() => refresh()} />
         ) : null}
       </div>
     );

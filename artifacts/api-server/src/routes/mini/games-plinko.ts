@@ -9,6 +9,7 @@ const router: IRouter = Router();
 const MIN_STAKE = 0.1;
 const MIN_ROWS = 8;
 const MAX_ROWS = 16;
+const MAX_BATCH = 50;
 
 function buildTable(rows: number, risk: "low" | "med" | "high"): number[] {
   const TABLES: Record<string, Record<number, number[]>> = {
@@ -71,6 +72,7 @@ router.get("/info", (_req, res) => {
     minStake: MIN_STAKE,
     minRows: MIN_ROWS,
     maxRows: MAX_ROWS,
+    maxBatch: MAX_BATCH,
     risks: ["low", "med", "high"],
   });
 });
@@ -172,6 +174,118 @@ router.post("/play", async (req, res) => {
   } catch (e: any) {
     console.error("[plinko/play]", e);
     res.status(500).json({ error: e?.message ?? "Plinko failed" });
+  }
+});
+
+/** Batch: all balls in one request, client streams animations */
+router.post("/play-batch", async (req, res) => {
+  try {
+    if (!(await isGameEnabled("plinko"))) {
+      res.status(403).json({ error: GAME_DISABLED_MESSAGE });
+      return;
+    }
+
+    const telegramId = String(req.body?.telegramId ?? "");
+    const stakeRaw = Number(req.body?.stake);
+    const risk = (String(req.body?.risk ?? "med") as "low" | "med" | "high");
+    let rows = Math.round(Number(req.body?.rows ?? 12));
+    let count = Math.round(Number(req.body?.count ?? 1));
+    if (!Number.isFinite(rows) || rows < MIN_ROWS || rows > MAX_ROWS) rows = 12;
+    if (!Number.isFinite(count) || count < 1) count = 1;
+    count = Math.min(MAX_BATCH, count);
+
+    if (!telegramId) {
+      res.status(400).json({ error: "telegramId required" });
+      return;
+    }
+    if (!Number.isFinite(stakeRaw) || stakeRaw < MIN_STAKE) {
+      res.status(400).json({ error: `Minimum stake is ${MIN_STAKE} TON` });
+      return;
+    }
+
+    const table = buildTable(rows, risk === "low" || risk === "high" ? risk : "med");
+    const stake = Math.round(stakeRaw * 1000) / 1000;
+    const totalCost = Math.round(stake * count * 1000) / 1000;
+
+    const user = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.telegramId, telegramId))
+      .then((r) => r[0] ?? null);
+
+    if (!user) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+
+    let bal = Number(user.ton ?? 0);
+    if (bal < totalCost) {
+      count = Math.floor(bal / stake);
+      if (count < 1) {
+        res.status(400).json({ error: `Insufficient TON. You have ${bal}` });
+        return;
+      }
+    }
+
+    const results: Array<{
+      path: number[];
+      slot: number;
+      multiplier: number;
+      payout: number;
+      profit: number;
+    }> = [];
+
+    let wins = 0;
+    let losses = 0;
+    let newBalance = bal;
+
+    for (let i = 0; i < count; i++) {
+      newBalance = Math.round((newBalance - stake) * 1000) / 1000;
+      let { path, slot } = dropBall(table.length);
+      if (user.forceWin) {
+        const best = table.reduce((bi, v, j, a) => (v > a[bi]! ? j : bi), 0);
+        slot = best;
+        path = Array.from({ length: rows }, (_, k) => (k < best ? 1 : 0));
+      }
+      const mult = table[slot] ?? 0;
+      const payout = Math.round(stake * mult * 1000) / 1000;
+      if (payout > 0) newBalance = Math.round((newBalance + payout) * 1000) / 1000;
+      if (payout >= stake) wins += 1;
+      else losses += 1;
+      results.push({
+        path,
+        slot,
+        multiplier: mult,
+        payout,
+        profit: Math.round((payout - stake) * 1000) / 1000,
+      });
+    }
+
+    await db
+      .update(usersTable)
+      .set({
+        ton: String(newBalance),
+        wins: (user.wins ?? 0) + wins,
+        losses: (user.losses ?? 0) + losses,
+        totalGamesPlayed: (user.totalGamesPlayed ?? 0) + results.length,
+        updatedAt: new Date(),
+      })
+      .where(eq(usersTable.telegramId, telegramId));
+
+    res.json({
+      ok: true,
+      stake,
+      risk,
+      rows,
+      count: results.length,
+      results,
+      multipliers: table,
+      newBalance,
+      totalProfit: Math.round(results.reduce((a, r) => a + r.profit, 0) * 1000) / 1000,
+    });
+  } catch (e: any) {
+    console.error("[plinko/play-batch]", e);
+    res.status(500).json({ error: e?.message ?? "Plinko batch failed" });
   }
 });
 

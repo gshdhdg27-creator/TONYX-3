@@ -21,8 +21,8 @@ interface MineGameState {
 }
 
 const MINE_OPTIONS = [1, 3, 5, 10, 15, 24];
-const BET_PRESETS = [0.1, 0.5, 1, 2, 5, 10];
-const MIN_BET = 0.1;
+const BET_PRESETS = [1, 2, 5, 10, 25, 50];
+const MIN_BET = 1;
 const GRID = 5;
 const LS_KEY = (tid: string) => `mines_active_${tid}`;
 
@@ -404,7 +404,8 @@ export default function MinesGame({
       <CasinoBetBar
         balance={balance}
         bet={bet}
-        onBetChange={(v) => setBet(Math.max(MIN_BET, Math.round(v * 1000) / 1000))}
+        onBetChange={(v) => setBet(Math.max(MIN_BET, Math.min(balance, Math.round(v))))}
+        betStep={1}
         phase={isPlaying ? "playing" : isOver ? "result" : "idle"}
         multiplier={isPlaying ? game!.multiplier : nextMult}
         potentialWin={isPlaying ? cashoutAmt : Math.round(bet * nextMult * 1000) / 1000}
@@ -437,10 +438,12 @@ export default function MinesGame({
             <MineCountSelector
               value={mines}
               onChange={(n) => {
-                setMines(n);
+                setMines(Math.max(1, Math.min(24, n)));
                 haptic("light");
               }}
               options={MINE_OPTIONS}
+              min={1}
+              max={24}
               disabled={busy}
             />
           ) : (

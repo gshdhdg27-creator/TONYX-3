@@ -3,25 +3,16 @@ import { haptic } from "@/lib/telegram";
 import { translations, type Lang } from "@/lib/i18n";
 import { useTelegramId } from "@/hooks/useTelegramId";
 import ArenaGame from "@/components/ArenaGame";
-import MinesGame from "@/components/MinesGame";
-import CrashGame from "@/components/CrashGame";
-import SpinGame from "@/components/SpinGame";
+import SpinGame, { JackpotWheel } from "@/components/SpinGame";
 import CasesGame from "@/components/CasesGame";
+import CrashGame from "@/components/CrashGame";
+import MinesGame from "@/components/MinesGame";
 
 type ActiveGame = "arena" | "mines" | "crash" | "spin" | "cases" | null;
 
-type GameCard = {
-  id: string;
-  titleRu: string;
-  titleEn: string;
-  emoji: string;
-  badge?: string;
-  gradient: string;
-};
-
-const GAME_CARDS: GameCard[] = [
+const GAME_CARDS = [
   {
-    id: "arena",
+    id: "arena" as const,
     titleRu: "Арена",
     titleEn: "Arena",
     emoji: "⚔️",
@@ -29,7 +20,7 @@ const GAME_CARDS: GameCard[] = [
     gradient: "linear-gradient(135deg,#7c3aed,#4c1d95)",
   },
   {
-    id: "mines",
+    id: "mines" as const,
     titleRu: "Mines",
     titleEn: "Mines",
     emoji: "💎",
@@ -37,7 +28,7 @@ const GAME_CARDS: GameCard[] = [
     gradient: "linear-gradient(135deg,#059669,#064e3b)",
   },
   {
-    id: "crash",
+    id: "crash" as const,
     titleRu: "Crash",
     titleEn: "Crash",
     emoji: "🚀",
@@ -45,20 +36,75 @@ const GAME_CARDS: GameCard[] = [
     gradient: "linear-gradient(135deg,#ea580c,#7c2d12)",
   },
   {
-    id: "spin",
+    id: "spin" as const,
     titleRu: "Spin",
     titleEn: "Spin",
     emoji: "🎰",
     gradient: "linear-gradient(135deg,#2563eb,#1e3a8a)",
   },
   {
-    id: "cases",
+    id: "cases" as const,
     titleRu: "Кейсы",
     titleEn: "Cases",
     emoji: "📦",
     gradient: "linear-gradient(135deg,#db2777,#831843)",
   },
 ];
+
+function GameCard({
+  card,
+  lang,
+  disabled,
+  onSelect,
+}: {
+  card: (typeof GAME_CARDS)[number];
+  lang: Lang;
+  disabled?: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      style={{
+        position: "relative",
+        textAlign: "left",
+        border: "1px solid rgba(51,65,85,0.8)",
+        borderRadius: 18,
+        padding: "18px 14px",
+        background: card.gradient,
+        color: "#fff",
+        cursor: disabled ? "not-allowed" : "pointer",
+        opacity: disabled ? 0.55 : 1,
+        fontFamily: "inherit",
+        minHeight: 110,
+        boxShadow: "0 8px 28px rgba(0,0,0,0.35)",
+      }}
+    >
+      <div style={{ fontSize: 28, marginBottom: 8 }}>{card.emoji}</div>
+      <div style={{ fontSize: 16, fontWeight: 800 }}>
+        {lang === "en" ? card.titleEn : card.titleRu}
+      </div>
+      {card.badge ? (
+        <div
+          style={{
+            position: "absolute",
+            top: 10,
+            right: 10,
+            fontSize: 10,
+            fontWeight: 800,
+            letterSpacing: "0.08em",
+            background: "rgba(0,0,0,0.35)",
+            borderRadius: 8,
+            padding: "3px 8px",
+          }}
+        >
+          {card.badge}
+        </div>
+      ) : null}
+    </button>
+  );
+}
 
 export default function GamesPage() {
   const telegramId = useTelegramId();
@@ -95,14 +141,14 @@ export default function GamesPage() {
     })();
   }, []);
 
-  const handleSelect = (card: GameCard) => {
+  const handleSelect = (card: (typeof GAME_CARDS)[number]) => {
     if (gamesEnabled[card.id] === false) {
       setToast({ msg: lang === "en" ? "Temporarily disabled" : "Временно отключено", type: "info" });
       setTimeout(() => setToast(null), 2000);
       return;
     }
     haptic("medium");
-    setActive(card.id as ActiveGame);
+    setActive(card.id);
   };
 
   if (active) {
@@ -195,59 +241,16 @@ export default function GamesPage() {
         </div>
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(2, 1fr)",
-          gap: 12,
-        }}
-      >
-        {GAME_CARDS.map((card) => {
-          const off = gamesEnabled[card.id] === false;
-          return (
-            <button
-              key={card.id}
-              type="button"
-              onClick={() => handleSelect(card)}
-              style={{
-                position: "relative",
-                textAlign: "left",
-                border: "1px solid rgba(51,65,85,0.8)",
-                borderRadius: 18,
-                padding: "18px 14px",
-                background: card.gradient,
-                color: "#fff",
-                cursor: off ? "not-allowed" : "pointer",
-                opacity: off ? 0.55 : 1,
-                fontFamily: "inherit",
-                minHeight: 110,
-                boxShadow: "0 8px 28px rgba(0,0,0,0.35)",
-              }}
-            >
-              <div style={{ fontSize: 28, marginBottom: 8 }}>{card.emoji}</div>
-              <div style={{ fontSize: 16, fontWeight: 800 }}>
-                {lang === "en" ? card.titleEn : card.titleRu}
-              </div>
-              {card.badge ? (
-                <div
-                  style={{
-                    position: "absolute",
-                    top: 10,
-                    right: 10,
-                    fontSize: 10,
-                    fontWeight: 800,
-                    letterSpacing: "0.08em",
-                    background: "rgba(0,0,0,0.35)",
-                    borderRadius: 8,
-                    padding: "3px 8px",
-                  }}
-                >
-                  {card.badge}
-                </div>
-              ) : null}
-            </button>
-          );
-        })}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 12 }}>
+        {GAME_CARDS.map((card) => (
+          <GameCard
+            key={card.id}
+            card={card}
+            lang={lang}
+            disabled={gamesEnabled[card.id] === false}
+            onSelect={() => handleSelect(card)}
+          />
+        ))}
       </div>
     </div>
   );

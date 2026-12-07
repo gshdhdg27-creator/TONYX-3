@@ -128,28 +128,6 @@ export default function MinesGame({
     }
   };
 
-  const abandonStuck = async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const r = await fetch("/api/mini/games/mines/abandon", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ telegramId }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (r.ok) flash(d.refunded ? `Ставка ${d.refunded} TON возвращена` : "Игра сброшена", "success");
-      else flash(d.error || "Ошибка сброса", "error");
-      setGame(null);
-      clearActiveLs();
-      onBalanceChange();
-    } catch {
-      flash("Сеть недоступна", "error");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   useEffect(() => {
     if (!telegramId || resumeTried.current) return;
     resumeTried.current = true;
@@ -406,6 +384,7 @@ export default function MinesGame({
         bet={bet}
         onBetChange={(v) => setBet(Math.max(MIN_BET, Math.min(balance, Math.round(v))))}
         betStep={1}
+        showStats={false}
         phase={isPlaying ? "playing" : isOver ? "result" : "idle"}
         multiplier={isPlaying ? game!.multiplier : nextMult}
         potentialWin={isPlaying ? cashoutAmt : Math.round(bet * nextMult * 1000) / 1000}
@@ -453,51 +432,6 @@ export default function MinesGame({
           )
         }
       />
-
-      {!isPlaying ? (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={abandonStuck}
-          style={{
-            width: "100%",
-            marginTop: 8,
-            padding: "10px 0",
-            borderRadius: 12,
-            border: "1px solid rgba(248,113,113,0.35)",
-            background: "rgba(127,29,29,0.25)",
-            color: "#fca5a5",
-            fontWeight: 700,
-            fontSize: 12,
-            cursor: busy ? "not-allowed" : "pointer",
-            fontFamily: "inherit",
-          }}
-        >
-          Сбросить зависшую игру
-        </button>
-      ) : null}
-
-      {isOver && (
-        <div
-          className="mn-result"
-          style={{
-            ...resultCard,
-            borderColor: game!.status === "won" ? "rgba(34,197,94,0.5)" : "rgba(248,113,113,0.45)",
-            boxShadow:
-              game!.status === "won"
-                ? "0 0 40px rgba(34,197,94,0.15)"
-                : "0 0 40px rgba(248,113,113,0.12)",
-          }}
-        >
-          <div style={{ fontSize: 36, marginBottom: 6 }}>{game!.status === "won" ? "🎉" : "💥"}</div>
-          <div style={{ fontSize: 18, fontWeight: 900, color: game!.status === "won" ? "#4ade80" : "#f87171" }}>
-            {game!.status === "won" ? t.wonCard(game!.payout ?? cashoutAmt) : t.lostCard(game!.stake)}
-          </div>
-          <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 4 }}>
-            {game!.status === "won" ? t.wonSub(game!.multiplier) : t.lostSub}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -533,13 +467,6 @@ const ladderItem: CSSProperties = {
   border: "1px solid",
   fontSize: 12,
   fontWeight: 800,
-};
-const resultCard: CSSProperties = {
-  textAlign: "center",
-  padding: "16px 14px",
-  borderRadius: 16,
-  border: "1px solid",
-  background: "rgba(15,23,42,0.95)",
 };
 
 const CSS = `
@@ -588,10 +515,5 @@ const CSS = `
   .mn-hero-mult {
     font-size: 42px; font-weight: 900; letter-spacing: -0.04em;
     line-height: 1.1; margin-top: 4px; font-variant-numeric: tabular-nums;
-  }
-  .mn-result { animation: mnResultIn 0.4s cubic-bezier(0.34,1.4,0.64,1) both; }
-  @keyframes mnResultIn {
-    0% { transform: scale(0.85); opacity: 0; }
-    100% { transform: scale(1); opacity: 1; }
   }
 `;

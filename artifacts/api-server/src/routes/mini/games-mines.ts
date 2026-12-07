@@ -190,7 +190,6 @@ router.post("/start", async (req, res) => {
       .where(and(eq(miniMineGamesTable.telegramId, body.telegramId), eq(miniMineGamesTable.status, "active")))
       .then((r) => r[0] ?? null);
 
-    // Always resume instead of error — client continues same game
     if (activeGame) {
       res.json({ ...formatGame(activeGame), resumed: true });
       return;
@@ -299,6 +298,37 @@ async function handleReveal(req: any, res: any) {
       return;
     }
 
+    const totalSafe = GRID_SIZE * GRID_SIZE - game.minesCount;
+    // All safe cells opened → auto cashout (win). Remaining cells are only mines.
+    if (safeRevealed >= totalSafe) {
+      const stakeTon = fromMilli(game.stake);
+      const payoutTon = Math.round(stakeTon * newMultiplier * 1000) / 1000;
+      const payoutMilli = toMilli(payoutTon);
+      const [updated] = await db
+        .update(miniMineGamesTable)
+        .set({
+          revealed: newRevealed,
+          multiplier: String(newMultiplier),
+          status: "won",
+          payout: payoutMilli,
+          finishedAt: new Date(),
+        })
+        .where(eq(miniMineGamesTable.id, game.id))
+        .returning();
+
+      const userRow = await db.select().from(usersTable).where(eq(usersTable.telegramId, body.telegramId)).then((r) => r[0] ?? null);
+      if (userRow) {
+        const newBalance = Math.round((Number(userRow.ton ?? 0) + payoutTon) * 1000) / 1000;
+        await db
+          .update(usersTable)
+          .set({ ton: String(newBalance), updatedAt: new Date() })
+          .where(eq(usersTable.telegramId, body.telegramId));
+      }
+
+      res.json({ hit: false, multiplier: newMultiplier, payout: payoutTon, game: formatGame(updated, false) });
+      return;
+    }
+
     const [updated] = await db
       .update(miniMineGamesTable)
       .set({ revealed: newRevealed, multiplier: String(newMultiplier) })
@@ -356,7 +386,17 @@ router.post("/cashout", async (req, res) => {
         .where(eq(usersTable.telegramId, body.telegramId));
     }
 
-    res.json({ payout: payoutTon, multiplier, newBalance });
+    const [finished] = await db
+      .select()
+      .from(miniMineGamesTable)
+      .where(eq(miniMineGamesTable.id, game.id));
+
+    res.json({
+      payout: payoutTon,
+      multiplier,
+      newBalance,
+      game: finished ? formatGame(finished, false) : null,
+    });
   } catch (e: any) {
     console.error("[mines/cashout]", e);
     res.status(400).json({ error: e?.message ?? "Cashout failed" });

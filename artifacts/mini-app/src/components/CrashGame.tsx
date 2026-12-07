@@ -411,10 +411,13 @@ export default function CrashGame({
     <div style={S.root}>
       <WinFxStyles />
       <div style={S.top}>
-        <div style={S.badge}>CRASH · #{roundId || "—"}</div>
-        <div style={S.mult}>
-          {phase === "betting" ? `⏳ ${countdown}s` : `×${mult.toFixed(2)}`}
+        <div>
+          <div style={S.badge}>CRASH · #{roundId || "—"}</div>
+          <div style={S.phasePill}>
+            {phase === "betting" ? "СТАВКИ" : phase === "fly" ? "ПОЛЁТ" : "КРАШ"}
+          </div>
         </div>
+        <div style={S.balMini}>{balance.toFixed(2)} TON</div>
       </div>
 
       <div style={S.canvasWrap}>
@@ -425,14 +428,42 @@ export default function CrashGame({
             <canvas
               ref={canvasRef}
               width={360}
-              height={220}
-              style={{ width: "100%", height: "auto", borderRadius: 16 }}
+              height={240}
+              style={{ width: "100%", height: "auto", borderRadius: 16, display: "block" }}
             />
+            <div style={S.multOverlay}>
+              <div
+                style={{
+                  ...S.multBig,
+                  color:
+                    phase === "result"
+                      ? betActive && mult >= cashoutAt
+                        ? "#4ade80"
+                        : "#f87171"
+                      : phase === "fly"
+                        ? "#fbbf24"
+                        : "#e2e8f0",
+                  textShadow:
+                    phase === "fly"
+                      ? "0 0 28px rgba(251,191,36,0.55)"
+                      : phase === "result"
+                        ? betActive && mult >= cashoutAt
+                          ? "0 0 28px rgba(74,222,128,0.45)"
+                          : "0 0 28px rgba(248,113,113,0.45)"
+                        : "none",
+                }}
+              >
+                {phase === "betting" ? `⏳ ${countdown}s` : `×${mult.toFixed(2)}`}
+              </div>
+              {phase === "fly" && betActive ? (
+                <div style={S.multSub}>авто ×{cashoutAt.toFixed(2)}</div>
+              ) : null}
+            </div>
             {phase === "result" ? (
               <ResultBanner
                 kind={betActive && mult >= cashoutAt ? "win" : "lose"}
                 title={betActive && mult >= cashoutAt ? `WIN ×${cashoutAt.toFixed(2)}` : `CRASH ×${mult.toFixed(2)}`}
-                subtitle={betActive ? (mult >= cashoutAt ? "Авто-вывод сработал" : "Не успел") : undefined}
+                subtitle={betActive ? (mult >= cashoutAt ? "Авто-вывод сработал" : "Не успел") : "Раунд завершён"}
               />
             ) : null}
           </>
@@ -440,7 +471,7 @@ export default function CrashGame({
       </div>
 
       <div style={S.hist}>
-        {hist.slice(0, 12).map((h) => (
+        {hist.slice(0, 14).map((h) => (
           <button
             key={h.roundId}
             type="button"
@@ -448,6 +479,12 @@ export default function CrashGame({
             style={{
               ...S.chip,
               color: h.crash >= 2 ? "#4ade80" : h.crash < 1.5 ? "#f87171" : "#fbbf24",
+              borderColor:
+                h.crash >= 2
+                  ? "rgba(74,222,128,0.35)"
+                  : h.crash < 1.5
+                    ? "rgba(248,113,113,0.35)"
+                    : "rgba(251,191,36,0.3)",
             }}
           >
             ×{h.crash.toFixed(2)}
@@ -572,13 +609,58 @@ const S: Record<string, CSSProperties> = {
     letterSpacing: "0.08em",
     color: "#94a3b8",
   },
+  phasePill: {
+    marginTop: 4,
+    display: "inline-block",
+    fontSize: 10,
+    fontWeight: 800,
+    letterSpacing: "0.1em",
+    color: "#fbbf24",
+    background: "rgba(251,191,36,0.12)",
+    border: "1px solid rgba(251,191,36,0.35)",
+    borderRadius: 8,
+    padding: "3px 8px",
+  },
+  balMini: {
+    fontSize: 13,
+    fontWeight: 800,
+    color: "#e2e8f0",
+    background: "rgba(15,23,42,0.9)",
+    border: "1px solid #334155",
+    borderRadius: 10,
+    padding: "8px 12px",
+  },
   mult: { fontSize: 28, fontWeight: 900, color: "#f8fafc", fontVariantNumeric: "tabular-nums" },
+  multOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: "42%",
+    transform: "translateY(-50%)",
+    textAlign: "center",
+    pointerEvents: "none",
+    zIndex: 2,
+  },
+  multBig: {
+    fontSize: 44,
+    fontWeight: 900,
+    letterSpacing: "-0.03em",
+    fontVariantNumeric: "tabular-nums",
+    lineHeight: 1,
+  },
+  multSub: {
+    marginTop: 6,
+    fontSize: 12,
+    fontWeight: 700,
+    color: "#94a3b8",
+  },
   canvasWrap: {
     position: "relative",
     borderRadius: 16,
     overflow: "hidden",
     border: "1px solid rgba(51,65,85,0.8)",
     background: "#020617",
+    boxShadow: "0 0 40px rgba(249,115,22,0.08)",
   },
   loading: { padding: 48, textAlign: "center", color: "#64748b" },
   hist: { display: "flex", flexWrap: "wrap", gap: 6 },

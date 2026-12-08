@@ -1,5 +1,5 @@
 /**
- * Race physics — medium speed, 30-ball allocation
+ * Race physics — half speed (g=310), 30-ball allocation
  */
 export type Rng = () => number;
 
@@ -101,8 +101,8 @@ export function createBalls(players: PlayerInput[], seed: string): Ball[] {
         color: colorMap[p.id],
         x: TRACK_W / 2 + (rng() - 0.5) * 90,
         y: 18 + rng() * 35,
-        vx: (rng() - 0.5) * 35,
-        vy: 45 + rng() * 40,
+        vx: (rng() - 0.5) * 18,
+        vy: 22 + rng() * 20,
         finished: false, finishTime: 0, r: BALL_R, isSplit: false,
       });
     }
@@ -113,7 +113,7 @@ export function createBalls(players: PlayerInput[], seed: string): Ball[] {
       owners: [{ playerId: split.a, share: 0.5 }, { playerId: split.b, share: 0.5 }],
       color: colorMap[split.a], color2: colorMap[split.b],
       x: TRACK_W / 2 + (rng() - 0.5) * 40, y: 22 + rng() * 28,
-      vx: (rng() - 0.5) * 30, vy: 50 + rng() * 35,
+      vx: (rng() - 0.5) * 15, vy: 25 + rng() * 18,
       finished: false, finishTime: 0, r: BALL_R, isSplit: true,
     });
   }
@@ -124,7 +124,7 @@ export function createBalls(players: PlayerInput[], seed: string): Ball[] {
       id: `b${bi++}`, playerId: p.id, owners: [{ playerId: p.id, share: 1 }],
       color: colorMap[p.id],
       x: TRACK_W / 2 + (rng() - 0.5) * 80, y: 20 + rng() * 30,
-      vx: (rng() - 0.5) * 30, vy: 48 + rng() * 38,
+      vx: (rng() - 0.5) * 15, vy: 24 + rng() * 19,
       finished: false, finishTime: 0, r: BALL_R, isSplit: false,
     });
   }
@@ -180,7 +180,7 @@ export function generateTrack(seed: string): Track {
   return { seed, obstacles };
 }
 
-/** Medium speed: g ≈ 620 */
+/** Half speed: g = 310 */
 export function stepPhysics(
   balls: Ball[],
   track: Track,
@@ -188,9 +188,9 @@ export function stepPhysics(
   time: number,
 ): { finished: Ball[]; balls: Ball[] } {
   const finished: Ball[] = [];
-  const g = 620;
+  const g = 310;
   const wallL = 14, wallR = TRACK_W - 14;
-  const maxVy = 720;
+  const maxVy = 380;
 
   for (const b of balls) {
     if (b.finished) continue;
@@ -202,7 +202,7 @@ export function stepPhysics(
       if (o.type === "gravity" && Math.abs(dx) < o.w / 2 && Math.abs(dy) < o.h / 2)
         localG = g * (o.gMult ?? 1);
       else if (o.type === "boost" && Math.abs(dx) < o.w / 2 && Math.abs(dy) < o.h / 2)
-        b.vy += (o.force || 2.5) * 5;
+        b.vy += (o.force || 2.5) * 2.5;
       else if (o.type === "slow" && Math.abs(dx) < o.w / 2 && Math.abs(dy) < o.h / 2) {
         b.vx *= 0.92; b.vy *= o.force ?? 0.45;
       } else if (o.type === "bumper") {

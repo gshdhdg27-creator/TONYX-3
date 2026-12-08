@@ -4,9 +4,10 @@ import { useGetUserProfile, getGetUserProfileQueryKey } from "@workspace/api-cli
 import { useTelegram } from "@/lib/telegram";
 import ArenaGame from "@/components/ArenaGame";
 import SpinGame from "@/components/SpinGame";
+import RaceGame from "@/components/RaceGame";
 import { GameCard } from "@/components/GameCard";
 
-type Tab = "pick" | "arena" | "spin";
+type Tab = "pick" | "arena" | "spin" | "race";
 
 export default function PvpPage() {
   const { telegramId } = useTelegram();
@@ -52,33 +53,66 @@ export default function PvpPage() {
     );
   }
 
+  if (tab === "race") {
+    return (
+      <RaceGame
+        telegramId={id}
+        tonBalance={tonBalance}
+        onBalanceChange={refresh}
+        onClose={() => {
+          setTab("pick");
+          refresh();
+        }}
+      />
+    );
+  }
+
   return (
     <div style={page}>
-      <div style={secTitle}>PvP игры</div>
-      <div style={grid}>
+      <div style={header}>
+        <div style={title}>PvP</div>
+        <div style={sub}>Арена · Spin · Race · NFT + TON</div>
+      </div>
+
+      <div style={{ padding: "8px 16px 120px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
         <GameCard
-          name="Арена"
+          name="АРЕНА"
           scene="arena"
           badge="PvP"
-          badgeColor="#6366f1"
-          online={6}
+          badgeColor="#a855f7"
+          online={42}
           maxBet="50 TON"
-          gradient="linear-gradient(145deg, #1e3a8a 0%, #ca8a04 45%, #b91c1c 100%)"
-          accent="rgba(99,102,241,0.55)"
+          emoji="⚔️"
+          gradient="linear-gradient(160deg, #1a0a2e 0%, #2e1065 45%, #0f172a 100%)"
+          accent="rgba(168,85,247,0.55)"
           enterDelay={0}
           onClick={() => setTab("arena")}
         />
         <GameCard
-          name="Spin"
+          name="SPIN"
           scene="spin"
-          badge="НОВИНКА"
-          badgeColor="#f97316"
-          online={8}
+          badge="LIVE"
+          badgeColor="#22d3ee"
+          online={21}
           maxBet="25 TON"
-          gradient="linear-gradient(160deg, #4c1d95 0%, #7c3aed 50%, #312e81 100%)"
-          accent="rgba(168,85,247,0.55)"
+          emoji="🎡"
+          gradient="linear-gradient(160deg, #042f2e 0%, #0e7490 45%, #0f172a 100%)"
+          accent="rgba(34,211,238,0.5)"
           enterDelay={80}
           onClick={() => setTab("spin")}
+        />
+        <GameCard
+          name="RACE"
+          scene="generic"
+          badge="NEW"
+          badgeColor="#f97316"
+          online={12}
+          maxBet="20 TON"
+          emoji="🏁"
+          gradient="linear-gradient(160deg, #1e3a5f 0%, #0ea5e9 45%, #0f172a 100%)"
+          accent="rgba(14,165,233,0.55)"
+          enterDelay={160}
+          onClick={() => setTab("race")}
         />
       </div>
     </div>
@@ -87,22 +121,22 @@ export default function PvpPage() {
 
 const page: CSSProperties = {
   minHeight: "100dvh",
-  background: "radial-gradient(ellipse at 50% 0%, #16122a 0%, #0b0b0f 55%)",
-  color: "#fff",
+  background: "radial-gradient(ellipse at 50% -5%, #3b1d6d 0%, #0a0612 55%)",
+  color: "#e2e8f0",
   fontFamily: "Inter, system-ui, sans-serif",
-  padding: "18px 14px 120px",
 };
-const secTitle: CSSProperties = {
-  fontSize: 20,
+const header: CSSProperties = {
+  padding: "18px 16px 6px",
+};
+const title: CSSProperties = {
+  fontSize: 22,
   fontWeight: 900,
-  color: "#fff",
-  marginBottom: 14,
   letterSpacing: "-0.03em",
 };
-const grid: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "1fr 1fr",
-  gap: 14,
+const sub: CSSProperties = {
+  fontSize: 12,
+  color: "#94a3b8",
+  marginTop: 2,
 };
 const back: CSSProperties = {
   margin: "12px 16px",

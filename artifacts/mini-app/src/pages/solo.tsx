@@ -1,83 +1,87 @@
-import { useState, type CSSProperties } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import GameCard from "@/components/GameCard";
+import { useState, useEffect, type CSSProperties } from "react";
+import { useTelegram } from "@/lib/telegram";
+import { useLang } from "@/lib/LanguageContext";
 import MinesGame from "@/components/MinesGame";
 import CoinFlipGame from "@/components/CoinFlipGame";
 import CrashGame from "@/components/CrashGame";
 import PlinkoGame from "@/components/PlinkoGame";
 import UpgradeGame from "@/components/UpgradeGame";
 import PickaxeGame from "@/components/PickaxeGame";
-import {
-  useGetUserProfile,
-  getGetUserProfileQueryKey,
-} from "@workspace/api-client-react";
-import { useTelegram } from "@/lib/telegram";
+import { GameCard } from "@/components/GameCard";
+import { useGetUserProfile, getGetUserProfileQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 
 type Tab = "pick" | "mines" | "coin" | "crash" | "plinko" | "upgrade" | "pickaxe";
 
 export default function SoloPage() {
   const { telegramId } = useTelegram();
+  const { lang } = useLang();
+  const [tab, setTab] = useState<Tab>("pick");
   const queryClient = useQueryClient();
-  const { data: profile } = useGetUserProfile(telegramId ?? "", {
+
+  const { data: profile, refetch } = useGetUserProfile(telegramId ?? "", {
     query: {
       enabled: !!telegramId,
-      refetchInterval: 12_000,
+      refetchOnWindowFocus: true,
     },
-  });
+  } as Parameters<typeof useGetUserProfile>[1]);
 
-  const tonBalance = Number(profile?.ton ?? 0);
-  const refreshBalance = () => {
-    if (telegramId) {
-      void queryClient.invalidateQueries({ queryKey: getGetUserProfileQueryKey(telegramId) });
-    }
+  const tonBalance = profile ? Number((profile as { ton?: string | number }).ton ?? 0) : 0;
+
+  const refreshBalance = async () => {
+    if (!telegramId) return;
+    await refetch();
+    void queryClient.invalidateQueries({ queryKey: getGetUserProfileQueryKey(telegramId) });
   };
 
-  const [tab, setTab] = useState<Tab | null>(null);
+  useEffect(() => {
+    if (telegramId) void refetch();
+  }, [telegramId]);
 
   if (tab === "mines") {
     return (
-      <div style={page}>
-        <button type="button" style={backBtn} onClick={() => setTab(null)}>← Solo</button>
-        <MinesGame telegramId={telegramId ?? ""} balance={tonBalance} lang="ru" onBalanceChange={refreshBalance} />
+      <div style={{ minHeight: "100dvh", padding: "12px 12px 110px", background: "#0a0612" }}>
+        <button type="button" onClick={() => setTab("pick")} style={back}>← Назад</button>
+        <MinesGame telegramId={telegramId ?? ""} balance={tonBalance} lang={lang} onBalanceChange={refreshBalance} />
       </div>
     );
   }
   if (tab === "coin") {
     return (
-      <div style={page}>
-        <button type="button" style={backBtn} onClick={() => setTab(null)}>← Solo</button>
+      <div style={{ minHeight: "100dvh", padding: "12px 12px 110px", background: "#0a0612" }}>
+        <button type="button" onClick={() => setTab("pick")} style={back}>← Назад</button>
         <CoinFlipGame telegramId={telegramId ?? ""} balance={tonBalance} onBalanceChange={refreshBalance} />
       </div>
     );
   }
   if (tab === "crash") {
     return (
-      <div style={page}>
-        <button type="button" style={backBtn} onClick={() => setTab(null)}>← Solo</button>
+      <div style={{ minHeight: "100dvh", padding: "12px 12px 110px", background: "#0a0612" }}>
+        <button type="button" onClick={() => setTab("pick")} style={back}>← Назад</button>
         <CrashGame telegramId={telegramId ?? ""} balance={tonBalance} onBalanceChange={refreshBalance} />
       </div>
     );
   }
   if (tab === "plinko") {
     return (
-      <div style={page}>
-        <button type="button" style={backBtn} onClick={() => setTab(null)}>← Solo</button>
+      <div style={{ minHeight: "100dvh", padding: "12px 12px 110px", background: "#0a0612" }}>
+        <button type="button" onClick={() => setTab("pick")} style={back}>← Назад</button>
         <PlinkoGame telegramId={telegramId ?? ""} balance={tonBalance} onBalanceChange={refreshBalance} />
       </div>
     );
   }
   if (tab === "upgrade") {
     return (
-      <div style={page}>
-        <button type="button" style={backBtn} onClick={() => setTab(null)}>← Solo</button>
+      <div style={{ minHeight: "100dvh", padding: "12px 12px 110px", background: "#0a0612" }}>
+        <button type="button" onClick={() => setTab("pick")} style={back}>← Назад</button>
         <UpgradeGame telegramId={telegramId ?? ""} balance={tonBalance} onBalanceChange={refreshBalance} />
       </div>
     );
   }
   if (tab === "pickaxe") {
     return (
-      <div style={page}>
-        <button type="button" style={backBtn} onClick={() => setTab(null)}>← Solo</button>
+      <div style={{ minHeight: "100dvh", padding: "12px 12px 110px", background: "#0a0612" }}>
+        <button type="button" onClick={() => setTab("pick")} style={back}>← Назад</button>
         <PickaxeGame telegramId={telegramId ?? ""} balance={tonBalance} onBalanceChange={refreshBalance} />
       </div>
     );
@@ -173,7 +177,7 @@ const grid: CSSProperties = {
   gridTemplateColumns: "repeat(2, 1fr)",
   gap: 12,
 };
-const backBtn: CSSProperties = {
+const back: CSSProperties = {
   background: "transparent",
   border: "none",
   color: "#a78bfa",

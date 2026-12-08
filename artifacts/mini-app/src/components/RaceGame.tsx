@@ -1,7 +1,7 @@
 /**
  * Race — 1:1 visual match to Portals-style marble race
  * 30 balls by stake %, first across finish wins.
- * Bet bar = Arena style. Solo not touched.
+ * Bet bar = Arena style.
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
@@ -36,7 +36,6 @@ const COUNTDOWN_SEC = 15;
 const DEFAULT_CHIPS = [0.5, 1, 2];
 const MIN_STAKE = 0.1;
 
-/* ===== colors from video ===== */
 const C = {
   bg: "#0e0e10",
   trackGray: "#c5d0d6",
@@ -119,7 +118,7 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
         const { counts } = allocateBalls(list);
         return list.map((p) => ({ ...p, balls: counts[p.id] ?? 0 }));
       });
-    }, 1500);
+    }, 1200);
     return () => clearTimeout(t);
   }, [phase, players.length]);
 
@@ -179,31 +178,33 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
       if (!track) return;
 
       const res = stepPhysics(ballsRef.current, track, dt, timeRef.current);
+      ballsRef.current = res.balls;
       const finishedThis = res.finished || [];
-      setFinishedCount(ballsRef.current.filter((b) => b.finished).length);
+      const firstBall = finishedThis[0] || null;
+      const firstFinishId = firstBall ? firstBall.playerId : null;
+      setFinishedCount(res.balls.filter((b) => b.finished).length);
 
       let bestY = -1, bestPid = "";
-      for (const b of ballsRef.current) {
+      for (const b of res.balls) {
         if (!b.finished && b.y > bestY) { bestY = b.y; bestPid = b.playerId; }
       }
       leaderNameRef.current = players.find((p) => p.id === bestPid)?.name || "";
 
-      if (finishedThis.length > 0 && !done) {
+      if (firstFinishId && firstBall && !done) {
         done = true;
-        const first = finishedThis[0];
-        let w = players.find((p) => p.id === first.playerId) || null;
-        if (first.isSplit && first.owners.length === 2) {
-          const pick = Math.random() < 0.5 ? first.owners[0].playerId : first.owners[1].playerId;
+        let w = players.find((p) => p.id === firstFinishId) || null;
+        if (firstBall.isSplit && firstBall.owners.length === 2) {
+          const pick = Math.random() < 0.5 ? firstBall.owners[0].playerId : firstBall.owners[1].playerId;
           w = players.find((p) => p.id === pick) || w;
         }
-        setTimeout(() => { setWinner(w); setPhase("finished"); }, 900);
+        setTimeout(() => { setWinner(w); setPhase("finished"); }, 600);
       }
 
       if (followLeader.current) {
-        cameraY.current += (Math.max(0, bestY - 220) - cameraY.current) * 0.12;
+        cameraY.current += (Math.max(0, bestY - 200) - cameraY.current) * 0.18;
       }
 
-      draw(ctx, track.obstacles, ballsRef.current, cameraY.current, timeRef.current, leaderNameRef.current, players);
+      draw(ctx, track.obstacles, res.balls, cameraY.current, timeRef.current, leaderNameRef.current, players);
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
@@ -218,7 +219,7 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
       <div style={header}>
         <button type="button" onClick={onClose} style={backBtn}>←</button>
         <div style={{ flex: 1, textAlign: "center" }}>
-          <div style={{ fontWeight: 900, fontSize: 15, letterSpacing: "-0.02em" }}>Race</div>
+          <div style={{ fontWeight: 900, fontSize: 15 }}>Race</div>
           <div style={{ fontSize: 11, color: "#888" }}>
             {phase === "lobby" && `Ожидание ${players.length}/${LOBBY_NEED}`}
             {phase === "countdown" && `Старт через ${countdown}с`}
@@ -235,9 +236,7 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
             <div style={ringOuter}>
               <div style={ringInner}>
                 {players.length === 0 && (
-                  <div style={{ color: "#666", fontSize: 12, textAlign: "center", marginTop: 70 }}>
-                    Ждём игроков…
-                  </div>
+                  <div style={{ color: "#666", fontSize: 12, textAlign: "center", marginTop: 70 }}>Ждём игроков…</div>
                 )}
                 {players.length > 0 && (
                   <svg width="180" height="180" style={{ position: "absolute", left: 10, top: 10 }}>
@@ -257,12 +256,9 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
                         const x2 = 90 + 80 * Math.cos(er);
                         const y2 = 90 + 80 * Math.sin(er);
                         return (
-                          <path
-                            key={p.id}
+                          <path key={p.id}
                             d={`M 90 90 L ${x1} ${y1} A 80 80 0 ${large} 1 ${x2} ${y2} Z`}
-                            fill={p.color}
-                            opacity={0.45}
-                          />
+                            fill={p.color} opacity={0.45} />
                         );
                       });
                     })()}
@@ -273,15 +269,12 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
                   const cx = 100 + Math.cos(a) * 92;
                   const cy = 100 + Math.sin(a) * 92;
                   return (
-                    <div
-                      key={p.id}
-                      style={{
-                        position: "absolute", left: cx - 6, top: cy - 6,
-                        width: 12, height: 12, borderRadius: "50%",
-                        background: p.color, border: "2px solid #fff",
-                        boxShadow: "0 0 6px rgba(0,0,0,0.4)",
-                      }}
-                    />
+                    <div key={p.id} style={{
+                      position: "absolute", left: cx - 6, top: cy - 6,
+                      width: 12, height: 12, borderRadius: "50%",
+                      background: p.color, border: "2px solid #fff",
+                      boxShadow: "0 0 6px rgba(0,0,0,0.4)",
+                    }} />
                   );
                 })}
               </div>
@@ -295,10 +288,9 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
               return (
                 <div key={p.id} style={playerRow}>
                   <div style={{
-                    width: 40, height: 40, borderRadius: "50%",
-                    background: p.color, display: "flex", alignItems: "center",
-                    justifyContent: "center", color: "#fff", fontWeight: 800, fontSize: 13,
-                    overflow: "hidden", flexShrink: 0,
+                    width: 40, height: 40, borderRadius: "50%", background: p.color,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    color: "#fff", fontWeight: 800, fontSize: 13, overflow: "hidden", flexShrink: 0,
                   }}>
                     {p.photo ? <img src={p.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(p.name)}
                   </div>
@@ -315,26 +307,16 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
           </div>
 
           {phase === "countdown" && (
-            <div style={{ textAlign: "center", marginTop: 16, fontSize: 28, fontWeight: 900, color: "#f97316" }}>
-              {countdown}
-            </div>
+            <div style={{ textAlign: "center", marginTop: 16, fontSize: 28, fontWeight: 900, color: "#f97316" }}>{countdown}</div>
           )}
         </div>
       )}
 
       {(phase === "racing" || phase === "finished") && (
         <div style={{ position: "relative", flex: 1, display: "flex", justifyContent: "center", overflow: "hidden" }}>
-          <canvas
-            ref={canvasRef}
-            width={TRACK_W}
-            height={520}
-            style={{ width: "100%", maxWidth: 360, height: "auto", background: C.bg, borderRadius: 12 }}
-          />
-          <button
-            type="button"
-            onClick={() => { followLeader.current = !followLeader.current; }}
-            style={followBtn}
-          >
+          <canvas ref={canvasRef} width={TRACK_W} height={520}
+            style={{ width: "100%", maxWidth: 360, height: "auto", background: C.bg, borderRadius: 12 }} />
+          <button type="button" onClick={() => { followLeader.current = !followLeader.current; }} style={followBtn}>
             👁 За лидером
           </button>
         </div>
@@ -343,50 +325,26 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
       {canBet && (
         <div style={betBar}>
           <div style={{ display: "flex", gap: 8, marginBottom: 8, justifyContent: "center" }}>
-            <button
-              type="button"
-              onClick={() => setBetMode("gift")}
-              style={{
-                ...modeBtn,
-                background: betMode === "gift" ? "rgba(168,85,247,0.25)" : "rgba(255,255,255,0.06)",
-                borderColor: betMode === "gift" ? "#a855f7" : "transparent",
-              }}
-            >
-              🎁
-            </button>
-            <button
-              type="button"
-              onClick={() => setBetMode("ton")}
-              style={{
-                ...modeBtn,
-                background: betMode === "ton" ? "rgba(34,211,238,0.2)" : "rgba(255,255,255,0.06)",
-                borderColor: betMode === "ton" ? "#22d3ee" : "transparent",
-              }}
-            >
-              <TonIcon size={16} /> TON
-            </button>
+            <button type="button" onClick={() => setBetMode("gift")} style={{
+              ...modeBtn,
+              background: betMode === "gift" ? "rgba(168,85,247,0.25)" : "rgba(255,255,255,0.06)",
+              borderColor: betMode === "gift" ? "#a855f7" : "transparent",
+            }}>🎁</button>
+            <button type="button" onClick={() => setBetMode("ton")} style={{
+              ...modeBtn,
+              background: betMode === "ton" ? "rgba(34,211,238,0.2)" : "rgba(255,255,255,0.06)",
+              borderColor: betMode === "ton" ? "#22d3ee" : "transparent",
+            }}><TonIcon size={16} /> TON</button>
           </div>
           <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
             {chips.map((c) => (
-              <button
-                key={c}
-                type="button"
-                disabled={busy || c > tonBalance}
+              <button key={c} type="button" disabled={busy || c > tonBalance}
                 onClick={() => placeBet(c)}
-                style={{
-                  ...chipBtn,
-                  opacity: c > tonBalance ? 0.4 : 1,
-                }}
-              >
-                {c}
-              </button>
+                style={{ ...chipBtn, opacity: c > tonBalance ? 0.4 : 1 }}>{c}</button>
             ))}
-            <button
-              type="button"
-              disabled={busy || tonBalance < MIN_STAKE}
+            <button type="button" disabled={busy || tonBalance < MIN_STAKE}
               onClick={() => placeBet(Math.max(MIN_STAKE, Math.floor(tonBalance * 10) / 10))}
-              style={{ ...chipBtn, background: "linear-gradient(135deg,#7c3aed,#a855f7)", color: "#fff", border: "none" }}
-            >
+              style={{ ...chipBtn, background: "linear-gradient(135deg,#7c3aed,#a855f7)", color: "#fff", border: "none" }}>
               Ва-банк
             </button>
           </div>
@@ -401,22 +359,12 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
               width: 56, height: 56, borderRadius: "50%", margin: "0 auto 10px",
               background: winner.color, display: "flex", alignItems: "center", justifyContent: "center",
               color: "#fff", fontWeight: 900, fontSize: 18,
-            }}>
-              {initials(winner.name)}
-            </div>
+            }}>{initials(winner.name)}</div>
             <div style={{ fontWeight: 900, fontSize: 18 }}>{winner.name}</div>
-            <div style={{ marginTop: 8, fontSize: 15, color: "#a855f7", fontWeight: 700 }}>
-              +{totalPot.toFixed(2)} TON
-            </div>
+            <div style={{ marginTop: 8, fontSize: 15, color: "#a855f7", fontWeight: 700 }}>+{totalPot.toFixed(2)} TON</div>
             <button type="button" style={againBtn} onClick={() => {
-              setPhase("lobby");
-              setPlayers([]);
-              setJoined(false);
-              setWinner(null);
-              setFinishedCount(0);
-            }}>
-              Ещё раз
-            </button>
+              setPhase("lobby"); setPlayers([]); setJoined(false); setWinner(null); setFinishedCount(0);
+            }}>Ещё раз</button>
           </div>
         </div>
       )}
@@ -438,10 +386,10 @@ function draw(
   ctx.clearRect(0, 0, W, H);
 
   const sections = [
-    { y0: 0, y1: 180, c: C.trackGreen },
-    { y0: 180, y1: 900, c: C.trackGray },
-    { y0: 900, y1: 1400, c: C.trackTeal },
-    { y0: 1400, y1: 2000, c: C.trackGray },
+    { y0: 0, y1: 160, c: C.trackGreen },
+    { y0: 160, y1: 700, c: C.trackGray },
+    { y0: 700, y1: 1100, c: C.trackTeal },
+    { y0: 1100, y1: 1600, c: C.trackGray },
   ];
   for (const s of sections) {
     const y1 = s.y0 - camY;
@@ -472,10 +420,9 @@ function draw(
 
   const fy = FINISH_Y - camY;
   if (fy > -40 && fy < H + 40) {
-    const ch = 18;
     for (let i = 0; i < 12; i++) {
       ctx.fillStyle = i % 2 === 0 ? C.checkLight : C.checkDark;
-      ctx.fillRect(14 + i * ((W - 28) / 12), fy - ch / 2, (W - 28) / 12, ch);
+      ctx.fillRect(14 + i * ((W - 28) / 12), fy - 9, (W - 28) / 12, 18);
     }
   }
 
@@ -492,8 +439,6 @@ function draw(
       ctx.lineTo(ox - o.w / 2, oy + o.h / 2);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = "rgba(0,0,0,0.15)";
-      ctx.stroke();
     } else if (o.type === "gate") {
       const openAmt = (Math.sin(time * (o.period || 2) + (o.phase || 0)) + 1) / 2;
       const gap = openAmt * 22;
@@ -505,39 +450,25 @@ function draw(
       ctx.fillRect(ox + gap, oy - 2, o.w / 2 - gap, 4);
     } else if (o.type === "flipper") {
       const ang = Math.sin(time * (o.period || 2) + (o.phase || 0)) * 0.55;
-      ctx.save();
-      ctx.translate(ox, oy);
-      ctx.rotate(-ang);
-      ctx.fillStyle = C.flipper;
-      ctx.fillRect(-60, -6, 55, 12);
+      ctx.save(); ctx.translate(ox, oy); ctx.rotate(-ang);
+      ctx.fillStyle = C.flipper; ctx.fillRect(-60, -6, 55, 12);
       ctx.fillStyle = C.flipperTip;
-      ctx.beginPath();
-      ctx.moveTo(-60, -8); ctx.lineTo(-72, 0); ctx.lineTo(-60, 8);
-      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-60, -8); ctx.lineTo(-72, 0); ctx.lineTo(-60, 8); ctx.fill();
       ctx.restore();
-      ctx.save();
-      ctx.translate(ox, oy);
-      ctx.rotate(ang);
-      ctx.fillStyle = C.flipper;
-      ctx.fillRect(5, -6, 55, 12);
+      ctx.save(); ctx.translate(ox, oy); ctx.rotate(ang);
+      ctx.fillStyle = C.flipper; ctx.fillRect(5, -6, 55, 12);
       ctx.fillStyle = C.flipperTip;
-      ctx.beginPath();
-      ctx.moveTo(60, -8); ctx.lineTo(72, 0); ctx.lineTo(60, 8);
-      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(60, -8); ctx.lineTo(72, 0); ctx.lineTo(60, 8); ctx.fill();
       ctx.restore();
       ctx.fillStyle = C.flipperHinge;
       ctx.beginPath();
       ctx.moveTo(ox - 12, oy); ctx.lineTo(ox, oy - 10); ctx.lineTo(ox + 12, oy); ctx.lineTo(ox, oy + 10);
-      ctx.closePath();
-      ctx.fill();
+      ctx.closePath(); ctx.fill();
     } else if (o.type === "boost") {
       ctx.fillStyle = C.boost;
       ctx.beginPath();
-      ctx.moveTo(ox, oy - 10);
-      ctx.lineTo(ox + 10, oy + 6);
-      ctx.lineTo(ox - 10, oy + 6);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(ox, oy - 10); ctx.lineTo(ox + 10, oy + 6); ctx.lineTo(ox - 10, oy + 6);
+      ctx.closePath(); ctx.fill();
     } else if (o.type === "slow") {
       ctx.fillStyle = C.slow;
       ctx.fillRect(ox - o.w / 2, oy - o.h / 2, o.w, o.h);
@@ -547,16 +478,10 @@ function draw(
     } else if (o.type === "swing") {
       const isLeft = o.side === "left" || o.x < TRACK_W / 2;
       ctx.strokeStyle = isLeft ? C.barrierRed : C.barrierBlue;
-      ctx.lineWidth = 10;
-      ctx.lineCap = "round";
+      ctx.lineWidth = 10; ctx.lineCap = "round";
       ctx.beginPath();
-      if (isLeft) {
-        ctx.moveTo(ox - 10, oy - 40);
-        ctx.lineTo(ox + 30, oy + 40);
-      } else {
-        ctx.moveTo(ox + 10, oy - 40);
-        ctx.lineTo(ox - 30, oy + 40);
-      }
+      if (isLeft) { ctx.moveTo(ox - 10, oy - 40); ctx.lineTo(ox + 30, oy + 40); }
+      else { ctx.moveTo(ox + 10, oy - 40); ctx.lineTo(ox - 30, oy + 40); }
       ctx.stroke();
     } else if (o.type === "cannon") {
       ctx.fillStyle = "#64748b";
@@ -576,34 +501,23 @@ function draw(
 
     const grd = ctx.createRadialGradient(bx - 3, by - 4, 1, bx, by, b.r);
     if (b.isSplit && b.color2) {
-      grd.addColorStop(0, "#e9d5ff");
-      grd.addColorStop(0.5, b.color);
-      grd.addColorStop(1, b.color2);
+      grd.addColorStop(0, "#e9d5ff"); grd.addColorStop(0.5, b.color); grd.addColorStop(1, b.color2);
     } else if (b.color === C.blackBall || b.color === "#1f2937") {
-      grd.addColorStop(0, "#4b5563");
-      grd.addColorStop(0.6, "#1f2937");
-      grd.addColorStop(1, "#7f1d1d");
+      grd.addColorStop(0, "#4b5563"); grd.addColorStop(0.6, "#1f2937"); grd.addColorStop(1, "#7f1d1d");
     } else {
-      grd.addColorStop(0, "#e9d5ff");
-      grd.addColorStop(0.55, b.color);
-      grd.addColorStop(1, C.purpleDark);
+      grd.addColorStop(0, "#e9d5ff"); grd.addColorStop(0.55, b.color); grd.addColorStop(1, C.purpleDark);
     }
     ctx.fillStyle = grd;
-    ctx.beginPath();
-    ctx.arc(bx, by, b.r, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(bx, by, b.r, 0, Math.PI * 2); ctx.fill();
 
     ctx.fillStyle = "rgba(255,255,255,0.35)";
-    ctx.beginPath();
-    ctx.ellipse(bx - 3, by - 4, 3.5, 2.2, -0.4, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(bx - 3, by - 4, 3.5, 2.2, -0.4, 0, Math.PI * 2); ctx.fill();
 
     const p = players.find((pl) => pl.id === b.playerId);
     const letter = initials(p?.name || b.playerId).slice(0, 2);
     ctx.fillStyle = "#fff";
     ctx.font = "bold 9px Inter, system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(letter, bx, by + 0.5);
 
     if (leaderName && p?.name === leaderName && !b.finished) {
@@ -619,12 +533,9 @@ function draw(
 
 const root: CSSProperties = {
   minHeight: "100dvh", background: C.bg, color: "#e2e8f0",
-  fontFamily: "Inter, system-ui, sans-serif", display: "flex", flexDirection: "column",
-  paddingBottom: 120,
+  fontFamily: "Inter, system-ui, sans-serif", display: "flex", flexDirection: "column", paddingBottom: 120,
 };
-const header: CSSProperties = {
-  display: "flex", alignItems: "center", padding: "10px 12px", gap: 8,
-};
+const header: CSSProperties = { display: "flex", alignItems: "center", padding: "10px 12px", gap: 8 };
 const backBtn: CSSProperties = {
   width: 36, height: 36, borderRadius: 10, border: "none",
   background: "rgba(255,255,255,0.06)", color: "#94a3b8", fontSize: 18, cursor: "pointer",
@@ -638,8 +549,7 @@ const ringOuter: CSSProperties = {
 };
 const ringInner: CSSProperties = {
   width: 180, height: 180, borderRadius: "50%",
-  background: "linear-gradient(160deg,#94a3b8,#64748b)",
-  position: "relative", overflow: "hidden",
+  background: "linear-gradient(160deg,#94a3b8,#64748b)", position: "relative", overflow: "hidden",
 };
 const playerRow: CSSProperties = {
   display: "flex", alignItems: "center", gap: 12, padding: "10px 12px",
@@ -648,8 +558,7 @@ const playerRow: CSSProperties = {
 const followBtn: CSSProperties = {
   position: "absolute", left: 12, bottom: 12, zIndex: 5,
   background: "rgba(0,0,0,0.55)", border: "1px solid rgba(255,255,255,0.12)",
-  borderRadius: 20, padding: "6px 12px", color: "#e2e8f0", fontSize: 12, fontWeight: 700,
-  cursor: "pointer",
+  borderRadius: 20, padding: "6px 12px", color: "#e2e8f0", fontSize: 12, fontWeight: 700, cursor: "pointer",
 };
 const modeBtn: CSSProperties = {
   padding: "8px 14px", borderRadius: 12, border: "1px solid transparent",
@@ -661,8 +570,7 @@ const chipBtn: CSSProperties = {
   color: "#e2e8f0", fontWeight: 800, fontSize: 14, cursor: "pointer",
 };
 const betBar: CSSProperties = {
-  position: "fixed", left: 0, right: 0, bottom: 62, zIndex: 40,
-  padding: "6px 12px 10px", background: "transparent",
+  position: "fixed", left: 0, right: 0, bottom: 62, zIndex: 40, padding: "6px 12px 10px", background: "transparent",
 };
 const winnerOverlay: CSSProperties = {
   position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)",
@@ -675,6 +583,5 @@ const winnerCard: CSSProperties = {
 };
 const againBtn: CSSProperties = {
   marginTop: 18, width: "100%", padding: "12px", borderRadius: 12, border: "none",
-  background: "linear-gradient(135deg, #7c3aed, #a855f7)", color: "#fff",
-  fontWeight: 800, fontSize: 15, cursor: "pointer",
+  background: "linear-gradient(135deg, #7c3aed, #a855f7)", color: "#fff", fontWeight: 800, fontSize: 15, cursor: "pointer",
 };

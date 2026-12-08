@@ -1,5 +1,5 @@
 /**
- * Race physics — ordered obstacle rows, funnel→tube→bowl finish,
+ * Race physics — ordered obstacle rows, funnel→bowl finish,
  * deterministic from seed (same seed = same race for every player).
  * Always exactly 30 balls by stake %.
  */
@@ -25,7 +25,7 @@ export function makeRng(seedStr: string): Rng {
 export const TRACK_W = 300;
 export const TRACK_H = 1780;
 export const BALL_R = 11;
-/** Entry into narrow tube = finish line */
+/** Finish line Y */
 export const FINISH_Y = 1480;
 /** Bottom of open semicircle bowl where balls rest */
 export const COLLECT_Y = 1700;
@@ -72,6 +72,7 @@ export type Ball = {
   owners: BallOwner[];
   color: string;
   color2?: string;
+  photo?: string | null;
   x: number;
   y: number;
   vx: number;
@@ -163,8 +164,10 @@ export function createBalls(players: PlayerInput[], seed: string): Ball[] {
   const rng = makeRng(seed + "-balls");
   const { counts, split } = allocateBalls(players);
   const colorMap: Record<string, string> = {};
+  const photoMap: Record<string, string | null | undefined> = {};
   players.forEach((p, i) => {
     colorMap[p.id] = p.color || playerColor(i);
+    photoMap[p.id] = p.photo ?? null;
   });
 
   const balls: Ball[] = [];
@@ -179,6 +182,7 @@ export function createBalls(players: PlayerInput[], seed: string): Ball[] {
         playerId: p.id,
         owners: [{ playerId: p.id, share: 1 }],
         color: colorMap[p.id],
+        photo: photoMap[p.id],
         x: TRACK_W / 2 + spread,
         y: 16 + rng() * 36,
         vx: (rng() - 0.5) * 45,
@@ -202,6 +206,7 @@ export function createBalls(players: PlayerInput[], seed: string): Ball[] {
       ],
       color: colorMap[split.a],
       color2: colorMap[split.b],
+      photo: photoMap[split.a],
       x: TRACK_W / 2 + spread,
       y: 20 + rng() * 28,
       vx: (rng() - 0.5) * 36,
@@ -221,6 +226,7 @@ export function createBalls(players: PlayerInput[], seed: string): Ball[] {
       playerId: p.id,
       owners: [{ playerId: p.id, share: 1 }],
       color: colorMap[p.id],
+      photo: photoMap[p.id],
       x: TRACK_W / 2 + (rng() - 0.5) * 70,
       y: 18 + rng() * 32,
       vx: (rng() - 0.5) * 36,
@@ -483,32 +489,27 @@ function circleRect(
 }
 
 /**
- * Funnel geometry:
- *  - wide → narrow (from corners)
- *  - narrow tube (finish inside)
- *  - open semicircle bowl with free space so balls rest
+ * Finish geometry:
+ *  - wide → narrow from corners (funnel)
+ *  - finish line at FINISH_Y
+ *  - open semicircle bowl below with free space so balls rest
  */
 function funnelWalls(y: number): { leftX: number; rightX: number } | null {
-  const taperStart = FINISH_Y - 100;
+  const taperStart = FINISH_Y - 120;
   if (y < taperStart) return null;
 
-  // taper: wide → tube mouth
+  // taper from corners → narrow mouth at finish
   if (y < FINISH_Y) {
-    const t = (y - taperStart) / (FINISH_Y - taperStart); // 0..1
-    const half = 138 - t * 112; // ~138 → 26
+    const t = (y - taperStart) / (FINISH_Y - taperStart);
+    const half = 140 - t * 100; // ~140 → 40
     return { leftX: TRACK_W / 2 - half, rightX: TRACK_W / 2 + half };
   }
 
-  // tube (narrow channel)
-  const tubeEnd = FINISH_Y + 80;
-  if (y < tubeEnd) {
-    return { leftX: TRACK_W / 2 - 26, rightX: TRACK_W / 2 + 26 };
-  }
-
-  // open bowl — expands into semicircle space
-  if (y < COLLECT_Y + 20) {
-    const t = (y - tubeEnd) / (COLLECT_Y - tubeEnd);
-    const half = 26 + t * 118;
+  // open semicircle bowl — expands quickly, empty space for resting balls
+  if (y < COLLECT_Y + 30) {
+    const t = Math.min(1, (y - FINISH_Y) / (COLLECT_Y - FINISH_Y));
+    const ease = 1 - (1 - t) * (1 - t);
+    const half = 40 + ease * 110;
     return { leftX: TRACK_W / 2 - half, rightX: TRACK_W / 2 + half };
   }
 
@@ -566,94 +567,178 @@ export function stepPhysics(
         }
       }
       if (o.type === "boost" && circleRect(b.x, b.y, b.r, o.x, o.y, o.w, o.h)) {
-        b.vy += (o.force ?? 2) * 40 * dt;
+        b.vy += (o.force ?? 2) * 52 * dt;
       }
       if (o.type === "slow" && circleRect(b.x, b.y, b.r, o.x, o.y, o.w, o.h)) {
-        b.vx *= 0.92;
-        b.vy *= 0.88;
+        b.vx *= 0.9;
+        b.vy *= o.force ?? 0.48;
+      }
+      if (o.type === "bumper" || o.type === "platform") {
+        const cx = ox + o.w / 2;
+        const cy = oy + o.h / 2;
+        const dx = b.x - cx;
+        const dy = b.y - cy;
+        const dist = Math.hypot(dx, dy) || 0.01;
+        const minD = b.r + Math.max(o.w, o.h) * 0.42;
+        if (dist < minD) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const overlap = minD - dist;
+          b.x += nx * overlap;
+          b.y += ny * overlap;
+          const dot = b.vx * nx + b.vy * ny;
+          if (dot < 0) {
+            b.vx -= 1.75 * dot * nx;
+            b.vy -= 1.75 * dot * ny;
+          }
+          if (o.type === "platform") {
+            b.vx += Math.cos(time * (o.speed ?? 1) + (o.phase ?? 0)) * 28 * dt * (o.dir ?? 1);
+          }
+        }
+      }
+      if (o.type === "wall") {
+        const ang = o.angle ?? 0;
+        const hw = o.w / 2;
+        const cos = Math.cos(ang);
+        const sin = Math.sin(ang);
+        const x1 = o.x - cos * hw;
+        const y1 = o.y - sin * hw;
+        const x2 = o.x + cos * hw;
+        const y2 = o.y + sin * hw;
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len2 = dx * dx + dy * dy || 1;
+        let t = ((b.x - x1) * dx + (b.y - y1) * dy) / len2;
+        t = Math.max(0, Math.min(1, t));
+        const px = x1 + t * dx;
+        const py = y1 + t * dy;
+        const dist = Math.hypot(b.x - px, b.y - py);
+        if (dist < b.r + 5) {
+          const nx = (b.x - px) / (dist || 1);
+          const ny = (b.y - py) / (dist || 1);
+          b.x = px + nx * (b.r + 5);
+          b.y = py + ny * (b.r + 5);
+          const dot = b.vx * nx + b.vy * ny;
+          if (dot < 0) {
+            b.vx -= 1.55 * dot * nx;
+            b.vy -= 1.55 * dot * ny;
+          }
+        }
       }
       if (o.type === "cannon") {
-        const pulse = Math.sin(time * (2 * Math.PI / (o.period ?? 1.2)) + (o.phase ?? 0));
-        if (pulse > 0.7 && Math.abs(b.y - oy) < 30 && Math.abs(b.x - ox) < 80) {
-          b.vx += (o.force ?? 3) * 25 * dt;
+        const period = o.period ?? 1.4;
+        const t = (time + (o.phase ?? 0)) % period;
+        if (t < 0.12) {
+          if (Math.abs(b.y - (o.y + o.h / 2)) < 50 && Math.abs(b.x - (o.x + o.w / 2)) < 110) {
+            b.vx += (o.force ?? 2) * 48 * dt;
+          }
         }
       }
-
-      // solid collision for bumper / wall / platform / gate / flipper / swing
-      if (["bumper", "wall", "platform", "gate", "flipper", "swing"].includes(o.type)) {
-        let rw = o.w, rh = o.h, rx = ox, ry = oy;
-        if (o.type === "gate") {
-          const open = (Math.sin(time * (2 * Math.PI / (o.period ?? 2)) + (o.phase ?? 0)) + 1) / 2;
-          const gap = 18 + open * 40;
-          // left panel
-          if (circleRect(b.x, b.y, b.r, 10, oy, ox - gap / 2 - 10, o.h)) {
-            const cx = Math.max(10, Math.min(b.x, ox - gap / 2));
-            const cy = Math.max(oy, Math.min(b.y, oy + o.h));
-            const dx = b.x - cx, dy = b.y - cy;
-            const dist = Math.hypot(dx, dy) || 0.01;
-            if (dist < b.r) {
-              const nx = dx / dist, ny = dy / dist;
-              b.x = cx + nx * b.r; b.y = cy + ny * b.r;
-              const vn = b.vx * nx + b.vy * ny;
-              if (vn < 0) { b.vx -= 1.8 * vn * nx; b.vy -= 1.8 * vn * ny; }
-            }
-          }
-          // right panel
-          if (circleRect(b.x, b.y, b.r, ox + gap / 2, oy, TRACK_W - 10 - (ox + gap / 2), o.h)) {
-            const cx = Math.max(ox + gap / 2, Math.min(b.x, TRACK_W - 10));
-            const cy = Math.max(oy, Math.min(b.y, oy + o.h));
-            const dx = b.x - cx, dy = b.y - cy;
-            const dist = Math.hypot(dx, dy) || 0.01;
-            if (dist < b.r) {
-              const nx = dx / dist, ny = dy / dist;
-              b.x = cx + nx * b.r; b.y = cy + ny * b.r;
-              const vn = b.vx * nx + b.vy * ny;
-              if (vn < 0) { b.vx -= 1.8 * vn * nx; b.vy -= 1.8 * vn * ny; }
-            }
-          }
-          continue;
-        }
-
-        if (circleRect(b.x, b.y, b.r, rx, ry, rw, rh)) {
-          const cx = Math.max(rx, Math.min(b.x, rx + rw));
-          const cy = Math.max(ry, Math.min(b.y, ry + rh));
-          let dx = b.x - cx, dy = b.y - cy;
-          let dist = Math.hypot(dx, dy) || 0.01;
-          if (dist < b.r) {
-            const nx = dx / dist, ny = dy / dist;
-            b.x = cx + nx * b.r;
-            b.y = cy + ny * b.r;
-            const vn = b.vx * nx + b.vy * ny;
-            if (vn < 0) {
-              const bounce = o.type === "bumper" ? 2.1 : 1.7;
-              b.vx -= bounce * vn * nx;
-              b.vy -= bounce * vn * ny;
-            }
-            if (o.type === "flipper") {
-              b.vy -= (o.force ?? 3) * 18 * dt;
-            }
+      if (o.type === "gate") {
+        const period = o.period ?? 2;
+        const openAmount = (Math.sin(time * ((Math.PI * 2) / period) + (o.phase ?? 0)) + 1) / 2;
+        const gap = 24 + openAmount * (o.w ?? 48);
+        const leftX = TRACK_W / 2 - gap / 2 - 78;
+        const rightX = TRACK_W / 2 + gap / 2;
+        if (circleRect(b.x, b.y, b.r, leftX, o.y, 78, o.h + 3)) {
+          if (b.y < o.y + o.h / 2) {
+            b.y = o.y - b.r - 1;
+            b.vy = -Math.abs(b.vy) * 0.45;
+          } else {
+            b.vx -= 40 * dt;
           }
         }
+        if (circleRect(b.x, b.y, b.r, rightX, o.y, 78, o.h + 3)) {
+          if (b.y < o.y + o.h / 2) {
+            b.y = o.y - b.r - 1;
+            b.vy = -Math.abs(b.vy) * 0.45;
+          } else {
+            b.vx += 40 * dt;
+          }
+        }
+      }
+      if (o.type === "swing") {
+        const ang = (o.angle ?? 0) + Math.sin(time * (o.speed ?? 1.4) + (o.phase ?? 0)) * 0.85;
+        const hw = (o.w ?? 100) / 2;
+        const cos = Math.cos(ang);
+        const sin = Math.sin(ang);
+        const x1 = o.x - cos * hw;
+        const y1 = o.y - sin * hw;
+        const x2 = o.x + cos * hw;
+        const y2 = o.y + sin * hw;
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len2 = dx * dx + dy * dy || 1;
+        let t = ((b.x - x1) * dx + (b.y - y1) * dy) / len2;
+        t = Math.max(0, Math.min(1, t));
+        const cx = x1 + t * dx;
+        const cy = y1 + t * dy;
+        const dist = Math.hypot(b.x - cx, b.y - cy);
+        if (dist < b.r + 6) {
+          const nx = (b.x - cx) / (dist || 1);
+          const ny = (b.y - cy) / (dist || 1);
+          b.x = cx + nx * (b.r + 6);
+          b.y = cy + ny * (b.r + 6);
+          const dot = b.vx * nx + b.vy * ny;
+          if (dot < 0) {
+            b.vx -= 1.5 * dot * nx;
+            b.vy -= 1.5 * dot * ny;
+          }
+        }
+      }
+      if (o.type === "flipper") {
+        const period = o.period ?? 2;
+        const open = (Math.sin(time * ((Math.PI * 2) / period) + (o.phase ?? 0)) + 1) / 2;
+        const armLen = 58;
+        const gap = 16 + open * 56;
+        const lx = TRACK_W / 2 - gap / 2 - armLen;
+        const rx = TRACK_W / 2 + gap / 2;
+        if (circleRect(b.x, b.y, b.r, lx, o.y, armLen, 14)) {
+          b.vy = -Math.abs(b.vy) * 0.32 - (o.force ?? 2.2);
+          b.vx -= 55 * dt;
+          b.y = o.y - b.r - 1;
+        }
+        if (circleRect(b.x, b.y, b.r, rx, o.y, armLen, 14)) {
+          b.vy = -Math.abs(b.vy) * 0.32 - (o.force ?? 2.2);
+          b.vx += 55 * dt;
+          b.y = o.y - b.r - 1;
+        }
+      }
+    }
+
+    // funnel / bowl walls
+    const fw = funnelWalls(b.y);
+    if (fw) {
+      if (b.x - b.r < fw.leftX) {
+        b.x = fw.leftX + b.r;
+        b.vx = Math.abs(b.vx) * 0.5;
+      }
+      if (b.x + b.r > fw.rightX) {
+        b.x = fw.rightX - b.r;
+        b.vx = -Math.abs(b.vx) * 0.5;
       }
     }
 
     b.vy += localG * dt;
-    b.vx *= 0.999;
+    if (b.vy > 680) b.vy = 680;
+    b.vx *= 0.9985;
+    b.vy *= 0.9985;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
 
-    // side walls
-    if (b.x - b.r < 10) { b.x = 10 + b.r; b.vx = Math.abs(b.vx) * 0.55; }
-    if (b.x + b.r > TRACK_W - 10) { b.x = TRACK_W - 10 - b.r; b.vx = -Math.abs(b.vx) * 0.55; }
-
-    // funnel walls
-    const fw = funnelWalls(b.y);
-    if (fw) {
-      if (b.x - b.r < fw.leftX) { b.x = fw.leftX + b.r; b.vx = Math.abs(b.vx) * 0.5; }
-      if (b.x + b.r > fw.rightX) { b.x = fw.rightX - b.r; b.vx = -Math.abs(b.vx) * 0.5; }
+    // track side walls above funnel
+    if (b.y < FINISH_Y - 120) {
+      if (b.x < b.r + 10) {
+        b.x = b.r + 10;
+        b.vx = Math.abs(b.vx) * 0.55;
+      }
+      if (b.x > TRACK_W - b.r - 10) {
+        b.x = TRACK_W - b.r - 10;
+        b.vx = -Math.abs(b.vx) * 0.55;
+      }
     }
 
-    // finish
+    // first to cross finish line = winner
     if (!b.finished && b.y >= FINISH_Y) {
       b.finished = true;
       b.finishTime = time;
@@ -663,30 +748,32 @@ export function stepPhysics(
       }
     }
 
-    if (b.y > COLLECT_Y + 40) {
+    if (b.y > COLLECT_Y - 2) {
       b.y = COLLECT_Y - 2;
       b.vy = 0;
-      b.vx *= 0.5;
+      b.vx *= 0.65;
     }
   }
 
-  // ball-ball collisions
+  // ball–ball
   for (let i = 0; i < balls.length; i++) {
     for (let j = i + 1; j < balls.length; j++) {
-      const a = balls[i], b = balls[j];
-      const dx = b.x - a.x, dy = b.y - a.y;
+      const a = balls[i];
+      const b = balls[j];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
       const dist = Math.hypot(dx, dy) || 0.01;
       const minD = a.r + b.r;
       if (dist < minD) {
-        const nx = dx / dist, ny = dy / dist;
-        const overlap = minD - dist;
-        a.x -= nx * overlap * 0.5;
-        a.y -= ny * overlap * 0.5;
-        b.x += nx * overlap * 0.5;
-        b.y += ny * overlap * 0.5;
-        const vn = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-        if (vn > 0) {
-          const impact = vn * 0.9;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const overlap = (minD - dist) / 2;
+        a.x -= nx * overlap;
+        a.y -= ny * overlap;
+        b.x += nx * overlap;
+        b.y += ny * overlap;
+        const impact = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+        if (impact > 0) {
           a.vx -= impact * nx * 0.5;
           a.vy -= impact * ny * 0.5;
           b.vx += impact * nx * 0.5;

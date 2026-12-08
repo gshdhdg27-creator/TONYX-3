@@ -1,7 +1,8 @@
 /**
- * Race — lobby with 30 always-moving balls + race track
+ * Race — lobby 30 balls clustered in center, Telegram avatars, medium race speed
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useTelegram } from "@/lib/telegram";
 import {
   TRACK_W, FINISH_Y, TOTAL_BALLS, generateTrack, createBalls, allocateBalls, stepPhysics,
   type Ball, type Obstacle, type Track, type PlayerInput,
@@ -45,7 +46,18 @@ function initials(name: string) {
   return (name || "?").replace(/^@/, "").slice(0, 2).toUpperCase() || "?";
 }
 
+function avatarSrc(photo?: string | null, username?: string | null): string | null {
+  if (photo && String(photo).startsWith("http")) return photo;
+  const u = (username || "").replace(/^@/, "").trim();
+  if (u) return `https://t.me/i/userpic/320/${encodeURIComponent(u)}.jpg`;
+  return null;
+}
+
 export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
+  const { username, firstName, photoUrl } = useTelegram();
+  const myName = (firstName || username || "You").replace(/^@/, "");
+  const myPhoto = photoUrl ?? null;
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const lobbyCanvasRef = useRef<HTMLCanvasElement>(null);
   const ballsRef = useRef<Ball[]>([]);
@@ -56,7 +68,7 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
   const cameraY = useRef(0);
   const followLeader = useRef(true);
   const leaderNameRef = useRef("");
-  const lobbyBallsRef = useRef<{x:number;y:number;vx:number;vy:number;color:string;color2?:string;r:number}[]>([]);
+  const lobbyBallsRef = useRef<{ x: number; y: number; vx: number; vy: number; color: string; color2?: string; r: number }[]>([]);
 
   const [phase, setPhase] = useState<Phase>("lobby");
   const [players, setPlayers] = useState<Player[]>([]);
@@ -68,15 +80,19 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
   const [finishedCount, setFinishedCount] = useState(0);
   const [busy, setBusy] = useState(false);
 
-  // auto bot for demo
   useEffect(() => {
     if (phase !== "lobby" || players.length !== 1) return;
     const t = setTimeout(() => {
       setPlayers((prev) => {
         if (prev.length >= 2) return prev;
         const botStake = prev[0]?.stake || 0.5;
-        const bot: PlayerInput = { id: "bot-1", name: "Grey Gem", stake: botStake, color: C.purple, photo: null };
-        const list = [...prev.map((p) => ({ id: p.id, name: p.name, stake: p.stake, color: p.color, photo: p.photo })), bot];
+        const bot: PlayerInput = {
+          id: "bot-1", name: "Grey Gem", stake: botStake, color: C.purple, photo: null,
+        };
+        const list = [
+          ...prev.map((p) => ({ id: p.id, name: p.name, stake: p.stake, color: p.color, photo: p.photo })),
+          bot,
+        ];
         const { counts } = allocateBalls(list);
         return list.map((p) => ({ ...p, balls: counts[p.id] ?? 0 }));
       });
@@ -98,7 +114,7 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
     return () => clearTimeout(t);
   }, [phase, countdown]);
 
-  // LOBBY: always 30 balls bouncing, recolor by players
+  // LOBBY: balls settle in CENTER, gentle jiggle
   useEffect(() => {
     if (phase !== "lobby" && phase !== "countdown") {
       cancelAnimationFrame(lobbyRafRef.current);
@@ -108,39 +124,44 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const W = 180, H = 180, CX = 90, CY = 90, R = 72;
+
+    const W = 240, H = 240, CX = 120, CY = 120, R = 100;
+    const BR = 9.5;
 
     if (lobbyBallsRef.current.length === 0) {
-      const colors = ["#a78bfa","#f472b6","#34d399","#fbbf24","#38bdf8","#fb923c","#e879f9","#4ade80","#f87171","#22d3ee","#c084fc","#2dd4bf"];
+      const colors = ["#a78bfa", "#f472b6", "#34d399", "#fbbf24", "#38bdf8", "#fb923c", "#e879f9", "#4ade80", "#f87171", "#22d3ee", "#c084fc", "#2dd4bf"];
       for (let i = 0; i < TOTAL_BALLS; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const rr = Math.random() * 50;
+        const rr = Math.random() * 28;
         lobbyBallsRef.current.push({
-          x: CX + Math.cos(ang) * rr, y: CY + Math.sin(ang) * rr,
-          vx: (Math.random() - 0.5) * 1.8, vy: (Math.random() - 0.5) * 1.8,
-          color: colors[i % colors.length], r: 7,
+          x: CX + Math.cos(ang) * rr,
+          y: CY + Math.sin(ang) * rr,
+          vx: (Math.random() - 0.5) * 0.6,
+          vy: (Math.random() - 0.5) * 0.6,
+          color: colors[i % colors.length],
+          r: BR,
         });
       }
     }
 
-    // recolor by stake share
     const lbs = lobbyBallsRef.current;
     if (players.length === 0) {
-      const colors = ["#a78bfa","#f472b6","#34d399","#fbbf24","#38bdf8","#fb923c","#e879f9","#4ade80","#f87171","#22d3ee","#c084fc","#2dd4bf"];
+      const colors = ["#a78bfa", "#f472b6", "#34d399", "#fbbf24", "#38bdf8", "#fb923c", "#e879f9", "#4ade80", "#f87171", "#22d3ee", "#c084fc", "#2dd4bf"];
       lbs.forEach((b, i) => { b.color = colors[i % colors.length]; b.color2 = undefined; });
     } else {
-      const inputs = players.map(p => ({ id: p.id, name: p.name, stake: p.stake, color: p.color, photo: p.photo }));
+      const inputs = players.map((p) => ({ id: p.id, name: p.name, stake: p.stake, color: p.color, photo: p.photo }));
       const { counts, split } = allocateBalls(inputs);
       let idx = 0;
       for (const p of players) {
         const n = counts[p.id] ?? 0;
         for (let i = 0; i < n && idx < lbs.length; i++, idx++) {
-          lbs[idx].color = p.color; lbs[idx].color2 = undefined;
+          lbs[idx].color = p.color;
+          lbs[idx].color2 = undefined;
         }
       }
       if (split && idx < lbs.length) {
-        const pa = players.find(p => p.id === split.a);
-        const pb = players.find(p => p.id === split.b);
+        const pa = players.find((p) => p.id === split.a);
+        const pb = players.find((p) => p.id === split.b);
         lbs[idx].color = pa?.color || "#a78bfa";
         lbs[idx].color2 = pb?.color || "#f472b6";
         idx++;
@@ -154,62 +175,87 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
 
     let last = performance.now();
     const tick = (now: number) => {
-      const dt = Math.min(0.033, (now - last) / 1000);
       last = now;
       for (const b of lbs) {
-        b.x += b.vx; b.y += b.vy;
-        const dx = b.x - CX, dy = b.y - CY;
-        const dist = Math.hypot(dx, dy);
-        if (dist + b.r > R) {
-          const nx = dx / (dist || 1), ny = dy / (dist || 1);
-          b.x = CX + nx * (R - b.r); b.y = CY + ny * (R - b.r);
+        const dx = CX - b.x, dy = CY - b.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        b.vx += (dx / dist) * 0.012;
+        b.vy += (dy / dist) * 0.012;
+        b.vx += (Math.random() - 0.5) * 0.04;
+        b.vy += (Math.random() - 0.5) * 0.04;
+        b.vx *= 0.985;
+        b.vy *= 0.985;
+        const sp = Math.hypot(b.vx, b.vy);
+        if (sp > 1.2) { b.vx *= 1.2 / sp; b.vy *= 1.2 / sp; }
+        b.x += b.vx;
+        b.y += b.vy;
+        const ddx = b.x - CX, ddy = b.y - CY;
+        const d = Math.hypot(ddx, ddy);
+        if (d + b.r > R - 2) {
+          const nx = ddx / (d || 1), ny = ddy / (d || 1);
+          b.x = CX + nx * (R - 2 - b.r);
+          b.y = CY + ny * (R - 2 - b.r);
           const vn = b.vx * nx + b.vy * ny;
-          b.vx -= 1.85 * vn * nx; b.vy -= 1.85 * vn * ny;
+          if (vn > 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; }
         }
-        for (const o of lbs) {
-          if (o === b) continue;
-          const ddx = o.x - b.x, ddy = o.y - b.y;
-          const d = Math.hypot(ddx, ddy) || 0.01;
-          if (d < b.r + o.r) {
-            const nx = ddx / d, ny = ddy / d;
-            const push = (b.r + o.r - d) * 0.5;
-            b.x -= nx * push; b.y -= ny * push;
-            o.x += nx * push; o.y += ny * push;
-            const vn = (b.vx - o.vx) * nx + (b.vy - o.vy) * ny;
+      }
+      for (let i = 0; i < lbs.length; i++) {
+        for (let j = i + 1; j < lbs.length; j++) {
+          const a = lbs[i], b = lbs[j];
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy) || 0.01;
+          const minD = a.r + b.r;
+          if (dist < minD) {
+            const nx = dx / dist, ny = dy / dist;
+            const push = (minD - dist) * 0.5;
+            a.x -= nx * push; a.y -= ny * push;
+            b.x += nx * push; b.y += ny * push;
+            const vn = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
             if (vn > 0) {
-              b.vx -= vn * nx * 0.5; b.vy -= vn * ny * 0.5;
-              o.vx += vn * nx * 0.5; o.vy += vn * ny * 0.5;
+              a.vx -= vn * nx * 0.45; a.vy -= vn * ny * 0.45;
+              b.vx += vn * nx * 0.45; b.vy += vn * ny * 0.45;
             }
           }
         }
-        if (Math.hypot(b.vx, b.vy) < 0.35) {
-          b.vx += (Math.random() - 0.5) * 0.5;
-          b.vy += (Math.random() - 0.5) * 0.5;
-        }
       }
       ctx.clearRect(0, 0, W, H);
-      const g = ctx.createRadialGradient(CX, CY, 10, CX, CY, R);
-      g.addColorStop(0, "#7a8a96"); g.addColorStop(1, "#5a6a76");
+      const g = ctx.createRadialGradient(CX, CY, 8, CX, CY, R);
+      g.addColorStop(0, "#8a9aa6");
+      g.addColorStop(1, "#5a6a76");
       ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(CX, CY, R, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "rgba(0,0,0,0.08)";
-      for (let y = 20; y < 160; y += 10)
-        for (let x = 20; x < 160; x += 10)
-          if ((x - CX) ** 2 + (y - CY) ** 2 < R * R - 20) {
-            ctx.beginPath(); ctx.arc(x, y, 1, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(CX, CY, R, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(0,0,0,0.07)";
+      for (let y = 20; y < 220; y += 11) {
+        for (let x = 20; x < 220; x += 11) {
+          if ((x - CX) ** 2 + (y - CY) ** 2 < (R - 6) ** 2) {
+            ctx.beginPath();
+            ctx.arc(x, y, 1.1, 0, Math.PI * 2);
+            ctx.fill();
           }
+        }
+      }
       for (const b of lbs) {
-        const grd = ctx.createRadialGradient(b.x - 2, b.y - 2, 1, b.x, b.y, b.r);
+        const grd = ctx.createRadialGradient(b.x - 2.5, b.y - 2.5, 1, b.x, b.y, b.r);
         if (b.color2) {
-          grd.addColorStop(0, "#fff"); grd.addColorStop(0.45, b.color);
-          grd.addColorStop(0.55, b.color2); grd.addColorStop(1, "#333");
+          grd.addColorStop(0, "#fff");
+          grd.addColorStop(0.45, b.color);
+          grd.addColorStop(0.55, b.color2);
+          grd.addColorStop(1, "#222");
         } else {
-          grd.addColorStop(0, "#ffffffaa"); grd.addColorStop(0.4, b.color); grd.addColorStop(1, "#1a1a1a");
+          grd.addColorStop(0, "#ffffffcc");
+          grd.addColorStop(0.35, b.color);
+          grd.addColorStop(1, "#1a1a1a");
         }
         ctx.fillStyle = grd;
-        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "rgba(255,255,255,0.4)";
-        ctx.beginPath(); ctx.ellipse(b.x - 2, b.y - 2.5, 2.5, 1.5, -0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.45)";
+        ctx.beginPath();
+        ctx.ellipse(b.x - 2.5, b.y - 3, 3, 1.8, -0.4, 0, Math.PI * 2);
+        ctx.fill();
       }
       lobbyRafRef.current = requestAnimationFrame(tick);
     };
@@ -220,7 +266,13 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
   const placeBet = (amount: number) => {
     if (joined || busy || amount < MIN_STAKE || amount > tonBalance) return;
     setBusy(true);
-    const me: PlayerInput = { id: telegramId || "me", name: "You", stake: amount, color: C.blackBall, photo: null };
+    const me: PlayerInput = {
+      id: telegramId || "me",
+      name: myName,
+      stake: amount,
+      color: C.blackBall,
+      photo: myPhoto,
+    };
     const { counts } = allocateBalls([me]);
     setPlayers([{ ...me, balls: counts[me.id] ?? TOTAL_BALLS }]);
     setJoined(true);
@@ -231,8 +283,11 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
     const s = `race-${Date.now().toString(36)}`;
     trackRef.current = generateTrack(s);
     ballsRef.current = createBalls(players, s);
-    setFinishedCount(0); timeRef.current = 0; cameraY.current = 0;
-    setWinner(null); setPhase("racing");
+    setFinishedCount(0);
+    timeRef.current = 0;
+    cameraY.current = 0;
+    setWinner(null);
+    setPhase("racing");
   }, [players]);
 
   useEffect(() => {
@@ -245,7 +300,8 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
     let done = false;
     const tick = (now: number) => {
       const dt = Math.min(0.033, (now - last) / 1000);
-      last = now; timeRef.current += dt;
+      last = now;
+      timeRef.current += dt;
       const track = trackRef.current;
       if (!track) return;
       const res = stepPhysics(ballsRef.current, track, dt, timeRef.current);
@@ -266,9 +322,11 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
           const pick = Math.random() < 0.5 ? firstBall.owners[0].playerId : firstBall.owners[1].playerId;
           w = players.find((p) => p.id === pick) || w;
         }
-        setTimeout(() => { setWinner(w); setPhase("finished"); }, 600);
+        setTimeout(() => { setWinner(w); setPhase("finished"); }, 700);
       }
-      if (followLeader.current) cameraY.current += (Math.max(0, bestY - 200) - cameraY.current) * 0.18;
+      if (followLeader.current) {
+        cameraY.current += (Math.max(0, bestY - 200) - cameraY.current) * 0.15;
+      }
       draw(ctx, track.obstacles, res.balls, cameraY.current, timeRef.current, leaderNameRef.current, players);
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -297,38 +355,45 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
 
       {(phase === "lobby" || phase === "countdown") && (
         <div style={{ padding: "8px 0 20px" }}>
-          <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}>
             <div style={ringOuter}>
               <div style={ringInner}>
-                <canvas ref={lobbyCanvasRef} width={180} height={180}
-                  style={{ width: 180, height: 180, borderRadius: "50%", display: "block" }} />
+                <canvas ref={lobbyCanvasRef} width={240} height={240}
+                  style={{ width: 240, height: 240, borderRadius: "50%", display: "block" }} />
               </div>
-              {[0,1,2,3,4,5,6,7].map((i) => {
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
                 const ang = (i / 8) * Math.PI * 2 - Math.PI / 2;
-                const cols = ["#ef4444","#a855f7","#22c55e","#3b82f6","#eab308","#f472b6","#06b6d4","#f97316"];
+                const cols = ["#ef4444", "#a855f7", "#22c55e", "#3b82f6", "#eab308", "#f472b6", "#06b6d4", "#f97316"];
                 return (
                   <div key={i} style={{
-                    position: "absolute", width: 10, height: 10, borderRadius: "50%", background: cols[i],
-                    left: `calc(50% + ${Math.cos(ang) * 104}px - 5px)`,
-                    top: `calc(50% + ${Math.sin(ang) * 104}px - 5px)`,
+                    position: "absolute", width: 12, height: 12, borderRadius: "50%", background: cols[i],
+                    left: `calc(50% + ${Math.cos(ang) * 132}px - 6px)`,
+                    top: `calc(50% + ${Math.sin(ang) * 132}px - 6px)`,
+                    boxShadow: "0 0 5px rgba(0,0,0,0.35)",
                   }} />
                 );
               })}
             </div>
           </div>
-          <div style={{ padding: "0 16px", maxWidth: 360, margin: "0 auto" }}>
+
+          <div style={{ padding: "0 16px", maxWidth: 380, margin: "0 auto" }}>
             {players.map((p) => {
               const pct = totalPot > 0 ? Math.round((p.stake / totalPot) * 100) : 0;
+              const src = avatarSrc(p.photo, p.name);
               return (
                 <div key={p.id} style={playerRow}>
                   <div style={{
-                    width: 40, height: 40, borderRadius: "50%", background: p.color,
+                    width: 44, height: 44, borderRadius: "50%", background: p.color,
                     display: "flex", alignItems: "center", justifyContent: "center",
-                    color: "#fff", fontWeight: 800, fontSize: 13, overflow: "hidden", flexShrink: 0,
+                    color: "#fff", fontWeight: 800, fontSize: 14, overflow: "hidden", flexShrink: 0,
+                    border: "2px solid rgba(255,255,255,0.15)",
                   }}>
-                    {p.photo ? <img src={p.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(p.name)}
+                    {src ? (
+                      <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                    ) : initials(p.name)}
                   </div>
-                  <div style={{ flex: 1 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 700, fontSize: 14 }}>{p.name}</div>
                     <div style={{ fontSize: 11, color: "#94a3b8" }}>{pct}% · Шаров: {p.balls}</div>
                   </div>
@@ -339,8 +404,11 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
               );
             })}
           </div>
+
           {phase === "countdown" && (
-            <div style={{ textAlign: "center", marginTop: 16, fontSize: 28, fontWeight: 900, color: "#f97316" }}>{countdown}</div>
+            <div style={{ textAlign: "center", marginTop: 16, fontSize: 28, fontWeight: 900, color: "#f97316" }}>
+              {countdown}
+            </div>
           )}
         </div>
       )}
@@ -358,8 +426,12 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
       {canBet && (
         <div style={betBar}>
           <div style={{ display: "flex", gap: 8, marginBottom: 8, justifyContent: "center" }}>
-            <button type="button" onClick={() => setBetMode("gift")} style={{ ...modeBtn, background: betMode === "gift" ? "rgba(168,85,247,0.25)" : "rgba(255,255,255,0.06)" }}>🎁</button>
-            <button type="button" onClick={() => setBetMode("ton")} style={{ ...modeBtn, background: betMode === "ton" ? "rgba(34,211,238,0.2)" : "rgba(255,255,255,0.06)" }}><TonIcon size={16} /> TON</button>
+            <button type="button" onClick={() => setBetMode("gift")} style={{
+              ...modeBtn, background: betMode === "gift" ? "rgba(168,85,247,0.25)" : "rgba(255,255,255,0.06)",
+            }}>🎁</button>
+            <button type="button" onClick={() => setBetMode("ton")} style={{
+              ...modeBtn, background: betMode === "ton" ? "rgba(34,211,238,0.2)" : "rgba(255,255,255,0.06)",
+            }}><TonIcon size={16} /> TON</button>
           </div>
           <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
             {chips.map((c) => (
@@ -382,7 +454,12 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
             <div style={{
               width: 56, height: 56, borderRadius: "50%", margin: "0 auto 10px", background: winner.color,
               display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 900, fontSize: 18,
-            }}>{initials(winner.name)}</div>
+              overflow: "hidden",
+            }}>
+              {avatarSrc(winner.photo, winner.name) ? (
+                <img src={avatarSrc(winner.photo, winner.name)!} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              ) : initials(winner.name)}
+            </div>
             <div style={{ fontWeight: 900, fontSize: 18 }}>{winner.name}</div>
             <div style={{ marginTop: 8, fontSize: 15, color: "#a855f7", fontWeight: 700 }}>+{totalPot.toFixed(2)} TON</div>
             <button type="button" style={againBtn} onClick={() => {
@@ -396,7 +473,10 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
   );
 }
 
-function draw(ctx: CanvasRenderingContext2D, obstacles: Obstacle[], balls: Ball[], camY: number, time: number, leaderName: string, players: Player[]) {
+function draw(
+  ctx: CanvasRenderingContext2D, obstacles: Obstacle[], balls: Ball[],
+  camY: number, time: number, leaderName: string, players: Player[],
+) {
   const W = TRACK_W, H = 520;
   ctx.clearRect(0, 0, W, H);
   const sections = [
@@ -415,18 +495,22 @@ function draw(ctx: CanvasRenderingContext2D, obstacles: Obstacle[], balls: Ball[
       ctx.beginPath(); ctx.arc(x, y, 1.2, 0, Math.PI * 2); ctx.fill();
     }
   ctx.fillStyle = C.wall; ctx.fillRect(0, 0, 14, H); ctx.fillRect(W - 14, 0, 14, H);
+
   const fy = FINISH_Y - camY;
   if (fy > -40 && fy < H + 40)
     for (let i = 0; i < 12; i++) {
       ctx.fillStyle = i % 2 === 0 ? C.checkLight : C.checkDark;
       ctx.fillRect(14 + i * ((W - 28) / 12), fy - 9, (W - 28) / 12, 18);
     }
+
   for (const o of obstacles) {
     const ox = o.x, oy = o.y - camY;
     if (oy < -80 || oy > H + 80) continue;
     if (o.type === "bumper") {
       ctx.fillStyle = C.bumper;
-      ctx.beginPath(); ctx.moveTo(ox, oy - o.h / 2); ctx.lineTo(ox + o.w / 2, oy + o.h / 2); ctx.lineTo(ox - o.w / 2, oy + o.h / 2); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(ox, oy - o.h / 2); ctx.lineTo(ox + o.w / 2, oy + o.h / 2); ctx.lineTo(ox - o.w / 2, oy + o.h / 2);
+      ctx.closePath(); ctx.fill();
     } else if (o.type === "gate") {
       const openAmt = (Math.sin(time * (o.period || 2) + (o.phase || 0)) + 1) / 2;
       const gap = openAmt * 22;
@@ -440,17 +524,23 @@ function draw(ctx: CanvasRenderingContext2D, obstacles: Obstacle[], balls: Ball[
       const ang = Math.sin(time * (o.period || 2) + (o.phase || 0)) * 0.55;
       ctx.save(); ctx.translate(ox, oy); ctx.rotate(-ang);
       ctx.fillStyle = C.flipper; ctx.fillRect(-60, -6, 55, 12);
-      ctx.fillStyle = C.flipperTip; ctx.beginPath(); ctx.moveTo(-60, -8); ctx.lineTo(-72, 0); ctx.lineTo(-60, 8); ctx.fill();
+      ctx.fillStyle = C.flipperTip;
+      ctx.beginPath(); ctx.moveTo(-60, -8); ctx.lineTo(-72, 0); ctx.lineTo(-60, 8); ctx.fill();
       ctx.restore();
       ctx.save(); ctx.translate(ox, oy); ctx.rotate(ang);
       ctx.fillStyle = C.flipper; ctx.fillRect(5, -6, 55, 12);
-      ctx.fillStyle = C.flipperTip; ctx.beginPath(); ctx.moveTo(60, -8); ctx.lineTo(72, 0); ctx.lineTo(60, 8); ctx.fill();
+      ctx.fillStyle = C.flipperTip;
+      ctx.beginPath(); ctx.moveTo(60, -8); ctx.lineTo(72, 0); ctx.lineTo(60, 8); ctx.fill();
       ctx.restore();
       ctx.fillStyle = C.flipperHinge;
-      ctx.beginPath(); ctx.moveTo(ox - 12, oy); ctx.lineTo(ox, oy - 10); ctx.lineTo(ox + 12, oy); ctx.lineTo(ox, oy + 10); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(ox - 12, oy); ctx.lineTo(ox, oy - 10); ctx.lineTo(ox + 12, oy); ctx.lineTo(ox, oy + 10);
+      ctx.closePath(); ctx.fill();
     } else if (o.type === "boost") {
       ctx.fillStyle = C.boost;
-      ctx.beginPath(); ctx.moveTo(ox, oy - 10); ctx.lineTo(ox + 10, oy + 6); ctx.lineTo(ox - 10, oy + 6); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(ox, oy - 10); ctx.lineTo(ox + 10, oy + 6); ctx.lineTo(ox - 10, oy + 6);
+      ctx.closePath(); ctx.fill();
     } else if (o.type === "slow") {
       ctx.fillStyle = C.slow; ctx.fillRect(ox - o.w / 2, oy - o.h / 2, o.w, o.h);
     } else if (o.type === "gravity") {
@@ -466,6 +556,7 @@ function draw(ctx: CanvasRenderingContext2D, obstacles: Obstacle[], balls: Ball[
       ctx.stroke();
     }
   }
+
   for (const b of balls) {
     const bx = b.x, by = b.y - camY;
     if (by < -30 || by > H + 30) continue;
@@ -496,16 +587,56 @@ function draw(ctx: CanvasRenderingContext2D, obstacles: Obstacle[], balls: Ball[
   }
 }
 
-const root: CSSProperties = { minHeight: "100dvh", background: C.bg, color: "#e2e8f0", fontFamily: "Inter, system-ui, sans-serif", display: "flex", flexDirection: "column", paddingBottom: 120 };
+const root: CSSProperties = {
+  minHeight: "100dvh", background: C.bg, color: "#e2e8f0",
+  fontFamily: "Inter, system-ui, sans-serif", display: "flex", flexDirection: "column", paddingBottom: 120,
+};
 const header: CSSProperties = { display: "flex", alignItems: "center", padding: "10px 12px", gap: 8 };
-const backBtn: CSSProperties = { width: 36, height: 36, borderRadius: 10, border: "none", background: "rgba(255,255,255,0.06)", color: "#94a3b8", fontSize: 18, cursor: "pointer" };
-const ringOuter: CSSProperties = { width: 200, height: 200, borderRadius: "50%", background: "linear-gradient(145deg,#f1f5f9,#cbd5e1)", boxShadow: "0 8px 24px rgba(0,0,0,0.35), inset 0 2px 6px rgba(255,255,255,0.7)", position: "relative", display: "flex", alignItems: "center", justifyContent: "center" };
-const ringInner: CSSProperties = { width: 180, height: 180, borderRadius: "50%", background: "linear-gradient(160deg,#94a3b8,#64748b)", position: "relative", overflow: "hidden" };
-const playerRow: CSSProperties = { display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "rgba(255,255,255,0.04)", borderRadius: 12, marginBottom: 8 };
-const followBtn: CSSProperties = { position: "absolute", left: 12, bottom: 12, zIndex: 5, background: "rgba(0,0,0,0.55)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 20, padding: "6px 12px", color: "#e2e8f0", fontSize: 12, fontWeight: 700, cursor: "pointer" };
-const modeBtn: CSSProperties = { padding: "8px 14px", borderRadius: 12, border: "1px solid transparent", color: "#e2e8f0", fontWeight: 700, fontSize: 13, cursor: "pointer" };
-const chipBtn: CSSProperties = { minWidth: 52, padding: "10px 12px", borderRadius: 12, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.07)", color: "#e2e8f0", fontWeight: 800, fontSize: 14, cursor: "pointer" };
-const betBar: CSSProperties = { position: "fixed", left: 0, right: 0, bottom: 62, zIndex: 40, padding: "6px 12px 10px" };
-const winnerOverlay: CSSProperties = { position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50, padding: 20 };
-const winnerCard: CSSProperties = { background: "linear-gradient(160deg,#1a1a22,#0e0e12)", borderRadius: 20, padding: "28px 32px", textAlign: "center", border: "1px solid rgba(168,85,247,0.25)", boxShadow: "0 20px 50px rgba(0,0,0,0.55)", minWidth: 240 };
-const againBtn: CSSProperties = { marginTop: 18, width: "100%", padding: "12px", borderRadius: 12, border: "none", background: "linear-gradient(135deg,#7c3aed,#a855f7)", color: "#fff", fontWeight: 800, fontSize: 15, cursor: "pointer" };
+const backBtn: CSSProperties = {
+  width: 36, height: 36, borderRadius: 10, border: "none",
+  background: "rgba(255,255,255,0.06)", color: "#94a3b8", fontSize: 18, cursor: "pointer",
+};
+const ringOuter: CSSProperties = {
+  width: 264, height: 264, borderRadius: "50%",
+  background: "linear-gradient(145deg,#f1f5f9,#cbd5e1)",
+  boxShadow: "0 10px 28px rgba(0,0,0,0.4), inset 0 2px 8px rgba(255,255,255,0.75)",
+  position: "relative", display: "flex", alignItems: "center", justifyContent: "center",
+};
+const ringInner: CSSProperties = {
+  width: 240, height: 240, borderRadius: "50%",
+  background: "linear-gradient(160deg,#94a3b8,#64748b)", position: "relative", overflow: "hidden",
+};
+const playerRow: CSSProperties = {
+  display: "flex", alignItems: "center", gap: 12, padding: "10px 12px",
+  background: "rgba(255,255,255,0.04)", borderRadius: 12, marginBottom: 8,
+};
+const followBtn: CSSProperties = {
+  position: "absolute", left: 12, bottom: 12, zIndex: 5,
+  background: "rgba(0,0,0,0.55)", border: "1px solid rgba(255,255,255,0.12)",
+  borderRadius: 20, padding: "6px 12px", color: "#e2e8f0", fontSize: 12, fontWeight: 700, cursor: "pointer",
+};
+const modeBtn: CSSProperties = {
+  padding: "8px 14px", borderRadius: 12, border: "1px solid transparent",
+  color: "#e2e8f0", fontWeight: 700, fontSize: 13, cursor: "pointer",
+};
+const chipBtn: CSSProperties = {
+  minWidth: 52, padding: "10px 12px", borderRadius: 12,
+  border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.07)",
+  color: "#e2e8f0", fontWeight: 800, fontSize: 14, cursor: "pointer",
+};
+const betBar: CSSProperties = {
+  position: "fixed", left: 0, right: 0, bottom: 62, zIndex: 40, padding: "6px 12px 10px",
+};
+const winnerOverlay: CSSProperties = {
+  position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)",
+  display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50, padding: 20,
+};
+const winnerCard: CSSProperties = {
+  background: "linear-gradient(160deg,#1a1a22,#0e0e12)", borderRadius: 20,
+  padding: "28px 32px", textAlign: "center",
+  border: "1px solid rgba(168,85,247,0.25)", boxShadow: "0 20px 50px rgba(0,0,0,0.55)", minWidth: 240,
+};
+const againBtn: CSSProperties = {
+  marginTop: 18, width: "100%", padding: "12px", borderRadius: 12, border: "none",
+  background: "linear-gradient(135deg,#7c3aed,#a855f7)", color: "#fff", fontWeight: 800, fontSize: 15, cursor: "pointer",
+};

@@ -1,10 +1,10 @@
 /**
- * Race — spinning wheel, balls settle at bottom, avatars on balls, stats, half speed
+ * Race — funnel finish, solid collisions, countdown 10-20, avatars, spinning wheel
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTelegram } from "@/lib/telegram";
 import {
-  TRACK_W, FINISH_Y, TOTAL_BALLS, generateTrack, createBalls, allocateBalls, stepPhysics,
+  TRACK_W, FINISH_Y, TOTAL_BALLS, FUNNEL_START, generateTrack, createBalls, allocateBalls, stepPhysics,
   type Ball, type Obstacle, type Track, type PlayerInput,
 } from "./racePhysics";
 
@@ -104,7 +104,7 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
   useEffect(() => {
     if (phase === "lobby" && players.length >= LOBBY_NEED) {
       setPhase("countdown");
-      setCountdown(COUNTDOWN_SEC);
+      setCountdown(10 + Math.floor(Math.random() * 11));
     }
   }, [phase, players.length]);
 
@@ -115,7 +115,6 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
     return () => clearTimeout(t);
   }, [phase, countdown]);
 
-  // LOBBY: gravity down — balls settle at bottom, bounce off walls
   useEffect(() => {
     if (phase !== "lobby" && phase !== "countdown") {
       cancelAnimationFrame(lobbyRafRef.current);
@@ -523,7 +522,7 @@ function draw(
   ctx.clearRect(0, 0, W, H);
   const sections = [
     { y0: 0, y1: 160, c: C.trackGreen }, { y0: 160, y1: 700, c: C.trackGray },
-    { y0: 700, y1: 1100, c: C.trackTeal }, { y0: 1100, y1: 1600, c: C.trackGray },
+    { y0: 700, y1: 1100, c: C.trackTeal }, { y0: 1100, y1: 1800, c: C.trackGray },
   ];
   for (const s of sections) {
     const y1 = s.y0 - camY, y2 = s.y1 - camY;
@@ -609,6 +608,39 @@ function draw(
       ctx.fillStyle = "rgba(255,255,255,0.25)";
       ctx.fillRect(-4, -50, 4, 100);
       ctx.restore();
+    } else if (o.type === "wall") {
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.rotate(o.angle || 0);
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(-o.w / 2, -o.h / 2, o.w, o.h);
+      ctx.fillStyle = "rgba(255,255,255,0.25)";
+      ctx.fillRect(-o.w / 2, -o.h / 2, o.w, 3);
+      ctx.restore();
+    }
+  }
+
+  // funnel overlay
+  {
+    const fy0 = FUNNEL_START - camY;
+    const fy1 = FINISH_Y - camY;
+    if (fy1 > -20 && fy0 < H + 20) {
+      for (let i = 0; i < 12; i++) {
+        const t0 = i / 12, t1 = (i + 1) / 12;
+        const y0 = FUNNEL_START + t0 * (FINISH_Y - FUNNEL_START) - camY;
+        const y1 = FUNNEL_START + t1 * (FINISH_Y - FUNNEL_START) - camY;
+        const half0 = 90 - t0 * 58;
+        const half1 = 90 - t1 * 58;
+        ctx.fillStyle = "rgba(15,15,20,0.55)";
+        ctx.beginPath();
+        ctx.moveTo(0, y0); ctx.lineTo(TRACK_W / 2 - half0, y0);
+        ctx.lineTo(TRACK_W / 2 - half1, y1); ctx.lineTo(0, y1);
+        ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(TRACK_W, y0); ctx.lineTo(TRACK_W / 2 + half0, y0);
+        ctx.lineTo(TRACK_W / 2 + half1, y1); ctx.lineTo(TRACK_W, y1);
+        ctx.closePath(); ctx.fill();
+      }
     }
   }
 

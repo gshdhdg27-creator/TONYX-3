@@ -1,5 +1,5 @@
 /**
- * Race — spinning lobby wheel, center balls, Telegram avatars, video obstacles
+ * Race — spinning wheel, balls settle at bottom, avatars on balls, stats, half speed
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTelegram } from "@/lib/telegram";
@@ -69,6 +69,7 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
   const followLeader = useRef(true);
   const leaderNameRef = useRef("");
   const lobbyBallsRef = useRef<{ x: number; y: number; vx: number; vy: number; color: string; color2?: string; r: number }[]>([]);
+  const avatarImgsRef = useRef<Record<string, HTMLImageElement>>({});
 
   const [phase, setPhase] = useState<Phase>("lobby");
   const [players, setPlayers] = useState<Player[]>([]);
@@ -114,7 +115,7 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
     return () => clearTimeout(t);
   }, [phase, countdown]);
 
-  // LOBBY: balls settle in CENTER, gentle jiggle (wheel spins separately via CSS)
+  // LOBBY: gravity down — balls settle at bottom, bounce off walls
   useEffect(() => {
     if (phase !== "lobby" && phase !== "countdown") {
       cancelAnimationFrame(lobbyRafRef.current);
@@ -131,13 +132,13 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
     if (lobbyBallsRef.current.length === 0) {
       const colors = ["#a78bfa", "#f472b6", "#34d399", "#fbbf24", "#38bdf8", "#fb923c", "#e879f9", "#4ade80", "#f87171", "#22d3ee", "#c084fc", "#2dd4bf"];
       for (let i = 0; i < TOTAL_BALLS; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const rr = Math.random() * 28;
+        const ang = Math.PI * 0.15 + Math.random() * Math.PI * 0.7;
+        const rr = 20 + Math.random() * 55;
         lobbyBallsRef.current.push({
-          x: CX + Math.cos(ang) * rr,
-          y: CY + Math.sin(ang) * rr,
-          vx: (Math.random() - 0.5) * 0.6,
-          vy: (Math.random() - 0.5) * 0.6,
+          x: CX + Math.cos(ang) * rr * 0.5,
+          y: CY + 20 + Math.sin(ang) * rr * 0.4,
+          vx: (Math.random() - 0.5) * 0.8,
+          vy: Math.random() * 0.5,
           color: colors[i % colors.length],
           r: BR,
         });
@@ -175,16 +176,12 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
 
     const tick = () => {
       for (const b of lbs) {
-        const dx = CX - b.x, dy = CY - b.y;
-        const dist = Math.hypot(dx, dy) || 1;
-        b.vx += (dx / dist) * 0.012;
-        b.vy += (dy / dist) * 0.012;
-        b.vx += (Math.random() - 0.5) * 0.04;
-        b.vy += (Math.random() - 0.5) * 0.04;
-        b.vx *= 0.985;
-        b.vy *= 0.985;
+        b.vy += 0.08;
+        b.vx += (Math.random() - 0.5) * 0.03;
+        b.vx *= 0.992;
+        b.vy *= 0.992;
         const sp = Math.hypot(b.vx, b.vy);
-        if (sp > 1.2) { b.vx *= 1.2 / sp; b.vy *= 1.2 / sp; }
+        if (sp > 2.2) { b.vx *= 2.2 / sp; b.vy *= 2.2 / sp; }
         b.x += b.vx;
         b.y += b.vy;
         const ddx = b.x - CX, ddy = b.y - CY;
@@ -194,7 +191,12 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
           b.x = CX + nx * (R - 2 - b.r);
           b.y = CY + ny * (R - 2 - b.r);
           const vn = b.vx * nx + b.vy * ny;
-          if (vn > 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; }
+          if (vn > 0) {
+            b.vx -= 1.7 * vn * nx;
+            b.vy -= 1.7 * vn * ny;
+            b.vx *= 0.85;
+            b.vy *= 0.75;
+          }
         }
       }
       for (let i = 0; i < lbs.length; i++) {
@@ -261,6 +263,17 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
     return () => cancelAnimationFrame(lobbyRafRef.current);
   }, [phase, players]);
 
+  useEffect(() => {
+    for (const p of players) {
+      const src = avatarSrc(p.photo, p.name);
+      if (!src || avatarImgsRef.current[p.id]) continue;
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => { avatarImgsRef.current[p.id] = img; };
+      img.src = src;
+    }
+  }, [players]);
+
   const placeBet = (amount: number) => {
     if (joined || busy || amount < MIN_STAKE || amount > tonBalance) return;
     setBusy(true);
@@ -325,7 +338,7 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
       if (followLeader.current) {
         cameraY.current += (Math.max(0, bestY - 200) - cameraY.current) * 0.15;
       }
-      draw(ctx, track.obstacles, res.balls, cameraY.current, timeRef.current, leaderNameRef.current, players);
+      draw(ctx, track.obstacles, res.balls, cameraY.current, timeRef.current, leaderNameRef.current, players, avatarImgsRef.current);
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
@@ -381,6 +394,26 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
                 <canvas ref={lobbyCanvasRef} width={240} height={240}
                   style={{ width: 236, height: 236, borderRadius: "50%", display: "block" }} />
               </div>
+            </div>
+          </div>
+
+          <div style={{
+            display: "flex", justifyContent: "space-between", alignItems: "center",
+            maxWidth: 320, margin: "0 auto 14px", padding: "0 20px",
+          }}>
+            <div style={{ textAlign: "center" }}>
+              <div style={{ fontSize: 11, color: "#94a3b8", fontWeight: 600 }}>Тотал</div>
+              <div style={{ fontSize: 18, fontWeight: 900, display: "flex", alignItems: "center", gap: 4, justifyContent: "center" }}>
+                {totalPot.toFixed(1)} <TonIcon size={14} />
+              </div>
+            </div>
+            <div style={{ textAlign: "center" }}>
+              <div style={{ fontSize: 11, color: "#94a3b8", fontWeight: 600 }}>Шаров</div>
+              <div style={{ fontSize: 18, fontWeight: 900 }}>{TOTAL_BALLS}</div>
+            </div>
+            <div style={{ textAlign: "center" }}>
+              <div style={{ fontSize: 11, color: "#94a3b8", fontWeight: 600 }}>Игроки</div>
+              <div style={{ fontSize: 18, fontWeight: 900 }}>{players.length}</div>
             </div>
           </div>
 
@@ -484,6 +517,7 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
 function draw(
   ctx: CanvasRenderingContext2D, obstacles: Obstacle[], balls: Ball[],
   camY: number, time: number, leaderName: string, players: Player[],
+  avatarImgs: Record<string, HTMLImageElement> = {},
 ) {
   const W = TRACK_W, H = 520;
   ctx.clearRect(0, 0, W, H);
@@ -593,14 +627,28 @@ function draw(
     }
     ctx.fillStyle = grd;
     ctx.beginPath(); ctx.arc(bx, by, b.r, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,0.35)";
-    ctx.beginPath(); ctx.ellipse(bx - 3, by - 4, 3.5, 2.2, -0.4, 0, Math.PI * 2); ctx.fill();
     const p = players.find((pl) => pl.id === b.playerId);
-    ctx.fillStyle = "#fff"; ctx.font = "bold 9px Inter, system-ui, sans-serif";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(initials(p?.name || b.playerId).slice(0, 2), bx, by + 0.5);
+    const av = avatarImgs[b.playerId];
+    if (av && av.complete) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(bx, by, b.r - 1.5, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(av, bx - b.r + 1.5, by - b.r + 1.5, (b.r - 1.5) * 2, (b.r - 1.5) * 2);
+      ctx.restore();
+      ctx.strokeStyle = "rgba(255,255,255,0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(bx, by, b.r - 0.5, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.beginPath(); ctx.ellipse(bx - 3, by - 4, 3.5, 2.2, -0.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.font = "bold 9px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(initials(p?.name || b.playerId).slice(0, 2), bx, by + 0.5);
+    }
     if (leaderName && p?.name === leaderName && !b.finished) {
       ctx.fillStyle = "#ef4444"; ctx.font = "bold 11px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
       ctx.fillText("▼▼", bx, by - b.r - 14);
       ctx.fillStyle = "#fff"; ctx.font = "bold 10px Inter, system-ui, sans-serif";
       ctx.fillText(leaderName, bx, by - b.r - 26);

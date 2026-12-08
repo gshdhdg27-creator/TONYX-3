@@ -1,1 +1,2 @@
-SEE_LOCAL_FILE_TOO_LARGE_USE_ARTIFACTS
+/** PLACEHOLDER_WILL_BE_REPLACED */
+export default function RaceGame(){return null}

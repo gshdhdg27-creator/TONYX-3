@@ -14,7 +14,6 @@ import {
   emptyPieces,
   isCollectionComplete,
   resolveGiftValueTon,
-  resolveUniqueGiftValueTon,
   findNftCollection,
   refreshNftCatalogFromPortal,
 } from "../../lib/nft-catalog.js";
@@ -102,6 +101,7 @@ function mapInvItem(it: {
     col?.nameEn ||
     col?.nameRu ||
     null;
+  // Live portal price first — never freeze on old meta.valueTon when catalog has gift
   const v = resolveGiftValueTon(it.itemId, m);
   return {
     id: it.id,
@@ -140,7 +140,8 @@ router.get("/", async (_req: Request, res: Response) => {
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
-    try { await refreshNftCatalogFromPortal(); } catch { /* keep seed */ }
+    // Ensure portal prices are loaded before collections/inventory values
+    try { await refreshNftCatalogFromPortal({ force: true }); } catch { /* keep seed */ }
     const [user, nftRow, allItems] = await Promise.all([
       db.select().from(usersTable).where(eq(usersTable.telegramId, telegramId)).then((r) => r[0] ?? null),
       ensureNftRow(telegramId),
@@ -151,13 +152,14 @@ router.get("/", async (_req: Request, res: Response) => {
         .orderBy(desc(miniUserInventoryTable.acquiredAt)),
     ]);
 
+    // Inventory display: portal floor price (not stake formula)
     const mapped = [];
     for (const it of allItems) {
       const base = mapInvItem(it);
-      try {
-        const live = await resolveUniqueGiftValueTon(it.itemId, (it.meta ?? {}) as Record<string, unknown>);
-        if (live > 0) base.valueTon = live;
-      } catch { /* keep floor */ }
+      // mapInvItem already uses resolveGiftValueTon (portal floor first)
+      // Force refresh from live catalog in case meta had old frozen price
+      const floor = resolveGiftValueTon(it.itemId, (it.meta ?? {}) as Record<string, unknown>);
+      if (floor > 0) base.valueTon = floor;
       mapped.push(base);
     }
     const inventory = mapped.filter((x) => !x.listed);
@@ -284,14 +286,8 @@ router.get("/listings", async (_req: Request, res: Response) => {
       const m = (it.meta ?? {}) as Record<string, unknown>;
       if (!isListedMeta(m)) continue;
       const col = findNftCollection({ itemId: it.itemId, meta: m }) ?? getNftCollection(it.itemId);
-      let priceTon = Number(m.priceTon);
-      if (!(priceTon > 0)) {
-        try {
-          priceTon = await resolveUniqueGiftValueTon(it.itemId, m);
-        } catch {
-          priceTon = resolveGiftValueTon(it.itemId, m) || 0;
-        }
-      }
+      // listed sale price stays as seller set; floor hint uses portal
+      const priceTon = Number(m.priceTon) || resolveGiftValueTon(it.itemId, m) || 0;
       const collectionName =
         (typeof m.collectionName === "string" && m.collectionName) ||
         (typeof m.tgBaseName === "string" && m.tgBaseName) ||

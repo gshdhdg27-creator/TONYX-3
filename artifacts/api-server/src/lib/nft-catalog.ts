@@ -271,11 +271,19 @@ export function resolveGiftValueTon(
   meta?: Record<string, unknown> | null,
   opts?: { min?: number },
 ): number {
-  const col = findNftCollection({ itemId, meta });
+  const m = meta ?? {};
+  // Always prefer LIVE portal catalog floor — never freeze on deposit-time meta
+  const col =
+    findNftCollection({ itemId, meta: m }) ||
+    findNftCollection({
+      itemId: (m.tgBaseName as string) || (m.shortName as string) || (m.short_name as string) || itemId,
+      meta: m,
+      name: (m.collectionName as string) || (m.giftName as string) || (m.nameEn as string) || null,
+    });
   if (col && col.valueTon > 0) {
     return Math.max(opts?.min ?? 0, Math.round(col.valueTon * 1000) / 1000);
   }
-  const m = meta ?? {};
+  // Last resort only if gift not in portal catalog yet
   const fallback = Number(m.valueTon) || Number(m.estimatedTon) || Number(m.priceTon) || 0;
   const v = Number.isFinite(fallback) && fallback > 0 ? fallback : 0;
   return Math.max(opts?.min ?? 0, Math.round(v * 1000) / 1000);

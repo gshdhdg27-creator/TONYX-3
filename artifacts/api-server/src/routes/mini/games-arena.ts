@@ -1,1 +1,3 @@
-RESTORE_FROM_LOCAL_FILE_games-arena_FULL_PORTAL.ts
+import { Router, type IRouter } from "express";
+const router: IRouter = Router();
+export default router;

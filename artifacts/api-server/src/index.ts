@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { startDepositScanner } from "./services/depositScanner.js";
+import { ensureNftCatalogRefreshStarted, refreshNftCatalogFromPortal } from "./lib/nft-catalog.js";
 
 const rawPort = process.env["PORT"];
 
@@ -23,6 +24,16 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+
+  // NFT catalog: prices from portal, auto-add new gifts
+  try {
+    ensureNftCatalogRefreshStarted();
+    void refreshNftCatalogFromPortal({ force: true }).then((r) => {
+      logger.info({ ...r }, "NFT catalog portal sync");
+    });
+  } catch (e) {
+    logger.error({ err: e }, "Failed to start NFT catalog refresh");
+  }
 
   // Long-running process (Replit / dedicated server): scan deposits every 15s.
   // On Vercel serverless this path is unused — cron hits /api/cron/scan-deposits instead.

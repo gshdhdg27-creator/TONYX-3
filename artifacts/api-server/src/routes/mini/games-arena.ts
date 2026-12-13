@@ -1,3 +1,1 @@
-import { Router, type IRouter } from "express";
-const router: IRouter = Router();
-export default router;
+RESTORE_FROM_ARTIFACTS_games-arena_FULL_PORTAL.ts

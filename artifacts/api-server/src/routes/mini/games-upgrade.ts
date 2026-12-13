@@ -3,12 +3,11 @@ import { db } from "@workspace/db";
 import { usersTable, miniUserInventoryTable } from "@workspace/db/schema";
 import { eq, and, desc } from "drizzle-orm";
 import { isGameEnabled, GAME_DISABLED_MESSAGE } from "../../lib/game-config.js";
-import { NFT_COLLECTIONS, getNftCollection } from "../../lib/nft-catalog.js";
+import { NFT_COLLECTIONS, getNftCollection, resolveGiftValueTon, findNftCollection, refreshNftCatalogFromPortal } from "../../lib/nft-catalog.js";
 import { randomBytes } from "crypto";
 
 const router: IRouter = Router();
 
-/** House edge baked into chance (5%) */
 const HOUSE = 0.05;
 const CHANCE_MIN = 1;
 const CHANCE_MAX = 85;
@@ -26,14 +25,8 @@ function isUpgradeableType(itemType: string): boolean {
 }
 
 function itemValue(meta: Record<string, unknown>, itemId: string): number {
-  const col = getNftCollection(itemId);
-  const v =
-    Number(meta.valueTon) ||
-    Number(meta.estimatedTon) ||
-    Number(meta.priceTon) ||
-    col?.valueTon ||
-    0;
-  return Number.isFinite(v) && v > 0 ? v : 0;
+  // Portal/catalog first for ALL gifts
+  return resolveGiftValueTon(itemId, meta);
 }
 
 function calcChance(fromValue: number, toValue: number): number {
@@ -51,7 +44,7 @@ function mapItem(it: {
   meta: unknown;
 }) {
   const m = (it.meta ?? {}) as Record<string, unknown>;
-  const col = getNftCollection(it.itemId);
+  const col = findNftCollection({ itemId: it.itemId, meta: m }) ?? getNftCollection(it.itemId);
   const valueTon = itemValue(m, it.itemId);
   return {
     id: it.id,
@@ -69,7 +62,6 @@ function mapItem(it: {
   };
 }
 
-/** GET /info */
 router.get("/info", (_req, res) => {
   res.json({
     houseEdge: HOUSE,
@@ -79,16 +71,13 @@ router.get("/info", (_req, res) => {
   });
 });
 
-/**
- * GET /targets
- * Catalog of upgrade targets (NFT collections), sorted by value asc.
- */
 router.get("/targets", async (_req, res) => {
   try {
     if (!(await isGameEnabled("upgrade"))) {
       res.status(403).json({ error: GAME_DISABLED_MESSAGE });
       return;
     }
+    try { await refreshNftCatalogFromPortal(); } catch { /* */ }
     const targets = NFT_COLLECTIONS.map((c) => ({
       id: c.id,
       nameRu: c.nameRu,
@@ -104,10 +93,6 @@ router.get("/targets", async (_req, res) => {
   }
 });
 
-/**
- * GET /my-items?telegramId=
- * User's upgradeable inventory (not listed).
- */
 router.get("/my-items", async (req, res) => {
   try {
     if (!(await isGameEnabled("upgrade"))) {
@@ -137,11 +122,6 @@ router.get("/my-items", async (req, res) => {
   }
 });
 
-/**
- * POST /preview
- * body: { inventoryId, targetId, telegramId }
- * Returns chance / mult without playing.
- */
 router.post("/preview", async (req, res) => {
   try {
     const telegramId = String(req.body?.telegramId ?? "");
@@ -197,15 +177,6 @@ router.post("/preview", async (req, res) => {
   }
 });
 
-/**
- * POST /play
- * body: { telegramId, inventoryId, targetId }
- *
- * Item → more expensive catalog NFT.
- * chance = (fromValue / toValue) * (1 - HOUSE) * 100, clamped 1..85
- * Win  → source deleted, target minted into inventory
- * Lose → source deleted (burned)
- */
 router.post("/play", async (req, res) => {
   try {
     if (!(await isGameEnabled("upgrade"))) {
@@ -281,10 +252,9 @@ router.post("/play", async (req, res) => {
     const chance = calcChance(fromValue, toValue);
     const mult = Math.round((toValue / fromValue) * 1000) / 1000;
 
-    // Burn source first (lock)
     await db.delete(miniUserInventoryTable).where(eq(miniUserInventoryTable.id, item.id));
 
-    const roll = randomBytes(2).readUInt16BE(0) / 65536; // 0..1
+    const roll = randomBytes(2).readUInt16BE(0) / 65536;
     let won = roll * 100 < chance;
     if (user.forceWin) won = true;
 

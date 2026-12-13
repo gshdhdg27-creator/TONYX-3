@@ -1,6 +1,7 @@
 /**
  * NFT catalog — prices ALWAYS from portal (Gifts_Details.json).
- * New gifts from portal are auto-added.
+ * Unique gifts: value = (model + symbol + backdrop) / 3 from models/{id}/prices.json
+ * Collection floor = portal floor (cheapest).
  */
 
 export type NftRarity = "common" | "rare" | "epic" | "legendary";
@@ -17,10 +18,11 @@ export interface NftCollection {
 }
 
 const TG = "https://raw.githubusercontent.com/ssamy2/TG_Photos/main/webp/by_name/";
+const PORTAL_BASE = "https://raw.githubusercontent.com/ssamy2/TelegramGiftsAssests/main";
 const PORTAL_URLS = [
   "https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json",
   "https://fastly.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json",
-  "https://raw.githubusercontent.com/ssamy2/TelegramGiftsAssests/main/Gifts_Details.json",
+  `${PORTAL_BASE}/Gifts_Details.json`,
 ];
 
 const PHOTO_SHORT: Record<string, string> = {
@@ -62,6 +64,15 @@ let lastPortalError: string | null = null;
 let syncInFlight: Promise<void> | null = null;
 let lastSyncUpdated = 0;
 let lastSyncAdded = 0;
+
+type ComponentPrices = {
+  models: Record<string, number>;
+  symbols: Record<string, number>;
+  backdrops: Record<string, number>;
+  fetchedAt: number;
+};
+const componentCache = new Map<string, ComponentPrices>();
+const componentInFlight = new Map<string, Promise<ComponentPrices>>();
 
 export function getNftCollection(id: string): NftCollection | undefined {
   if (!id) return undefined;
@@ -118,6 +129,129 @@ export function findNftCollection(opts: {
   return undefined;
 }
 
+function normName(s: string): string {
+  return s
+    .toLowerCase()
+    .trim()
+    .replace(/['']/g, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+function lookupComponentPrice(map: Record<string, number>, name: string | null | undefined): number | null {
+  if (!name || !map || !Object.keys(map).length) return null;
+  const raw = String(name).trim();
+  if (!raw) return null;
+  if (typeof map[raw] === "number" && map[raw] > 0) return map[raw];
+  const n = normName(raw);
+  for (const [k, v] of Object.entries(map)) {
+    if (typeof v !== "number" || !(v > 0)) continue;
+    if (normName(k) === n) return v;
+  }
+  for (const [k, v] of Object.entries(map)) {
+    if (typeof v !== "number" || !(v > 0)) continue;
+    const nk = normName(k);
+    if (nk.includes(n) || n.includes(nk)) return v;
+  }
+  return null;
+}
+
+async function loadComponentPrices(collectionId: string): Promise<ComponentPrices> {
+  const id = slugGiftId(collectionId);
+  const cached = componentCache.get(id);
+  if (cached && Date.now() - cached.fetchedAt < 15 * 60 * 1000) return cached;
+  const inflight = componentInFlight.get(id);
+  if (inflight) return inflight;
+
+  const p = (async (): Promise<ComponentPrices> => {
+    const urls = [
+      `https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/models/${id}/prices.json`,
+      `https://fastly.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/models/${id}/prices.json`,
+      `${PORTAL_BASE}/models/${id}/prices.json`,
+    ];
+    let models: Record<string, number> = {};
+    let symbols: Record<string, number> = {};
+    let backdrops: Record<string, number> = {};
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, {
+          cache: "no-store",
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (!res.ok) continue;
+        const data = (await res.json()) as {
+          models?: Record<string, number>;
+          symbols?: Record<string, number>;
+          backdrops?: Record<string, number>;
+        };
+        models = data.models && typeof data.models === "object" ? data.models : {};
+        symbols = data.symbols && typeof data.symbols === "object" ? data.symbols : {};
+        backdrops = data.backdrops && typeof data.backdrops === "object" ? data.backdrops : {};
+        break;
+      } catch {
+        /* try next */
+      }
+    }
+    const out: ComponentPrices = { models, symbols, backdrops, fetchedAt: Date.now() };
+    componentCache.set(id, out);
+    return out;
+  })();
+
+  componentInFlight.set(id, p);
+  try {
+    return await p;
+  } finally {
+    componentInFlight.delete(id);
+  }
+}
+
+/**
+ * Unique gift: (model + symbol + backdrop) / 3 from portal component prices.
+ * Missing parts skipped; if none → collection floor. Prefer portal over meta.
+ */
+export async function resolveUniqueGiftValueTon(
+  itemId: string | null | undefined,
+  meta?: Record<string, unknown> | null,
+  opts?: { min?: number },
+): Promise<number> {
+  const m = meta ?? {};
+  const col = findNftCollection({ itemId, meta: m });
+  const collectionId = col?.id || slugGiftId(String(itemId || m.tgBaseName || m.collectionName || ""));
+  const modelName = (m.model as string) || (m.modelName as string) || null;
+  const symbolName = (m.symbol as string) || (m.symbolName as string) || null;
+  const backdropName = (m.backdrop as string) || (m.backdropName as string) || null;
+  const hasParts = Boolean(modelName || symbolName || backdropName);
+
+  if (collectionId && hasParts) {
+    try {
+      const parts = await loadComponentPrices(collectionId);
+      const prices: number[] = [];
+      const mp = lookupComponentPrice(parts.models, modelName);
+      const sp = lookupComponentPrice(parts.symbols, symbolName);
+      const bp = lookupComponentPrice(parts.backdrops, backdropName);
+      if (mp != null) prices.push(mp);
+      if (sp != null) prices.push(sp);
+      if (bp != null) prices.push(bp);
+      if (prices.length > 0) {
+        const avg = prices.reduce((a, b) => a + b, 0) / 3;
+        const v = Math.round(avg * 1000) / 1000;
+        if (v > 0) return Math.max(opts?.min ?? 0, v);
+      }
+    } catch (e) {
+      console.warn("[nft-catalog] component prices failed:", collectionId, e);
+    }
+  }
+
+  if (col && col.valueTon > 0) {
+    return Math.max(opts?.min ?? 0, Math.round(col.valueTon * 1000) / 1000);
+  }
+
+  const fallback = Number(m.valueTon) || Number(m.estimatedTon) || Number(m.priceTon) || 0;
+  const v = Number.isFinite(fallback) && fallback > 0 ? fallback : 0;
+  return Math.max(opts?.min ?? 0, Math.round(v * 1000) / 1000);
+}
+
 export function resolveGiftValueTon(
   itemId: string | null | undefined,
   meta?: Record<string, unknown> | null,
@@ -125,13 +259,12 @@ export function resolveGiftValueTon(
 ): number {
   const col = findNftCollection({ itemId, meta });
   if (col && col.valueTon > 0) {
-    return Math.round(col.valueTon * 1000) / 1000;
+    return Math.max(opts?.min ?? 0, Math.round(col.valueTon * 1000) / 1000);
   }
   const m = meta ?? {};
   const fallback = Number(m.valueTon) || Number(m.estimatedTon) || Number(m.priceTon) || 0;
   const v = Number.isFinite(fallback) && fallback > 0 ? fallback : 0;
-  const min = opts?.min ?? 0;
-  return Math.max(min, Math.round(v * 1000) / 1000);
+  return Math.max(opts?.min ?? 0, Math.round(v * 1000) / 1000);
 }
 
 export function emptyPieces(count = 9): number[] {
@@ -162,12 +295,13 @@ type PortalGift = {
 
 function pickPortalPrice(g: PortalGift): number {
   const candidates = [
-    g.portal_price_ton,
     g.floor_price_ton,
+    g.portal_price_ton,
     g.getgems_price_ton,
     g.tgmrkt_price_ton,
   ].filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v > 0);
-  return candidates.length ? candidates[0] : 0;
+  if (!candidates.length) return 0;
+  return Math.min(...candidates);
 }
 
 function titleCaseName(short: string, full?: string): string {
@@ -192,7 +326,13 @@ export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): P
   }
   if (syncInFlight) {
     await syncInFlight;
-    return { ok: !lastPortalError, updated: 0, added: 0, total: NFT_COLLECTIONS.length, error: lastPortalError ?? undefined };
+    return {
+      ok: !lastPortalError,
+      updated: 0,
+      added: 0,
+      total: NFT_COLLECTIONS.length,
+      error: lastPortalError ?? undefined,
+    };
   }
 
   syncInFlight = (async () => {
@@ -261,7 +401,9 @@ export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): P
       }
     }
 
-    const next = Array.from(byId.values()).sort((a, b) => a.valueTon - b.valueTon || a.id.localeCompare(b.id));
+    const next = Array.from(byId.values()).sort(
+      (a, b) => a.valueTon - b.valueTon || a.id.localeCompare(b.id),
+    );
     NFT_COLLECTIONS = next;
     NFT_COLLECTION_IDS = next.map((c) => c.id);
     lastPortalSyncAt = Date.now();

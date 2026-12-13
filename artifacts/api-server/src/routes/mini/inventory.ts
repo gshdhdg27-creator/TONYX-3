@@ -14,6 +14,7 @@ import {
   emptyPieces,
   isCollectionComplete,
   resolveGiftValueTon,
+  resolveUniqueGiftValueTon,
   findNftCollection,
   refreshNftCatalogFromPortal,
 } from "../../lib/nft-catalog.js";
@@ -152,14 +153,20 @@ router.get("/", async (_req: Request, res: Response) => {
         .orderBy(desc(miniUserInventoryTable.acquiredAt)),
     ]);
 
-    // Inventory display: portal floor price (not stake formula)
+    // valueTon = portal floor (inventory UI)
+    // stakeValueTon = (model+symbol+backdrop)/3.5 (for arena/spin bets)
     const mapped = [];
     for (const it of allItems) {
-      const base = mapInvItem(it);
-      // mapInvItem already uses resolveGiftValueTon (portal floor first)
-      // Force refresh from live catalog in case meta had old frozen price
-      const floor = resolveGiftValueTon(it.itemId, (it.meta ?? {}) as Record<string, unknown>);
+      const base = mapInvItem(it) as ReturnType<typeof mapInvItem> & { stakeValueTon?: number };
+      const meta = (it.meta ?? {}) as Record<string, unknown>;
+      const floor = resolveGiftValueTon(it.itemId, meta);
       if (floor > 0) base.valueTon = floor;
+      try {
+        const stake = await resolveUniqueGiftValueTon(it.itemId, meta, { min: 0.1 });
+        base.stakeValueTon = stake > 0 ? stake : floor;
+      } catch {
+        base.stakeValueTon = floor;
+      }
       mapped.push(base);
     }
     const inventory = mapped.filter((x) => !x.listed);

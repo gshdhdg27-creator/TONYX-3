@@ -1,6 +1,7 @@
 /**
  * NFT catalog — prices ALWAYS from portal (Gifts_Details.json).
- * Unique gifts: value = (model + symbol + backdrop) / 3 from models/{id}/prices.json
+ * Unique gifts (stakes): value = (model + symbol + backdrop) / 3.5 from models/{id}/prices.json
+ * Inventory/collections: portal floor (cheapest).
  * Collection floor = portal floor (cheapest).
  */
 
@@ -65,6 +66,7 @@ let syncInFlight: Promise<void> | null = null;
 let lastSyncUpdated = 0;
 let lastSyncAdded = 0;
 
+/** Per-collection component prices from models/{id}/prices.json */
 type ComponentPrices = {
   models: Record<string, number>;
   symbols: Record<string, number>;
@@ -138,16 +140,19 @@ function normName(s: string): string {
     .replace(/\s+/g, " ");
 }
 
+/** Fuzzy lookup in a name→price map */
 function lookupComponentPrice(map: Record<string, number>, name: string | null | undefined): number | null {
   if (!name || !map || !Object.keys(map).length) return null;
   const raw = String(name).trim();
   if (!raw) return null;
+  // exact
   if (typeof map[raw] === "number" && map[raw] > 0) return map[raw];
   const n = normName(raw);
   for (const [k, v] of Object.entries(map)) {
     if (typeof v !== "number" || !(v > 0)) continue;
     if (normName(k) === n) return v;
   }
+  // contains / starts-with
   for (const [k, v] of Object.entries(map)) {
     if (typeof v !== "number" || !(v > 0)) continue;
     const nk = normName(k);
@@ -207,8 +212,10 @@ async function loadComponentPrices(collectionId: string): Promise<ComponentPrice
 }
 
 /**
- * Unique gift: (model + symbol + backdrop) / 3 from portal component prices.
- * Missing parts skipped; if none → collection floor. Prefer portal over meta.
+ * Unique gift valuation:
+ *   (modelPrice + symbolPrice + backdropPrice) / 3.5   ← stakes only
+ * Missing parts are skipped; if none found → collection floor from portal.
+ * Prefer portal floor over frozen meta.
  */
 export async function resolveUniqueGiftValueTon(
   itemId: string | null | undefined,
@@ -234,7 +241,8 @@ export async function resolveUniqueGiftValueTon(
       if (sp != null) prices.push(sp);
       if (bp != null) prices.push(bp);
       if (prices.length > 0) {
-        const avg = prices.reduce((a, b) => a + b, 0) / 3;
+        // Stakes: sum of available parts / 3.5
+        const avg = prices.reduce((a, b) => a + b, 0) / 3.5;
         const v = Math.round(avg * 1000) / 1000;
         if (v > 0) return Math.max(opts?.min ?? 0, v);
       }
@@ -243,15 +251,21 @@ export async function resolveUniqueGiftValueTon(
     }
   }
 
+  // Floor from portal catalog
   if (col && col.valueTon > 0) {
     return Math.max(opts?.min ?? 0, Math.round(col.valueTon * 1000) / 1000);
   }
 
+  // Last resort: meta (deposit-time estimate)
   const fallback = Number(m.valueTon) || Number(m.estimatedTon) || Number(m.priceTon) || 0;
   const v = Number.isFinite(fallback) && fallback > 0 ? fallback : 0;
   return Math.max(opts?.min ?? 0, Math.round(v * 1000) / 1000);
 }
 
+/**
+ * Sync version for places that cannot await (uses catalog floor + meta only).
+ * Prefer resolveUniqueGiftValueTon when possible.
+ */
 export function resolveGiftValueTon(
   itemId: string | null | undefined,
   meta?: Record<string, unknown> | null,
@@ -293,6 +307,7 @@ type PortalGift = {
   tgmrkt_price_ton?: number;
 };
 
+/** Prefer cheapest available floor-style price from portal */
 function pickPortalPrice(g: PortalGift): number {
   const candidates = [
     g.floor_price_ton,

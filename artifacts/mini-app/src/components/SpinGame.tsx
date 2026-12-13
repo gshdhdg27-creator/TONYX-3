@@ -530,7 +530,7 @@ export default function SpinGame({
             id: x.id,
             itemId: x.itemId,
             nameRu: String(x.nameRu || m.giftName || m.nameRu || x.itemId),
-            valueTon: Number(x.valueTon) || Number(m.valueTon) || Number(m.priceTon) || 0,
+            valueTon: Number((x as any).stakeValueTon) || Number(x.valueTon) || 0,
             imageUrl: (x.imageUrl || m.imageUrl || m.photoUrl || null) as string | null,
             locked: !!locked,
           };

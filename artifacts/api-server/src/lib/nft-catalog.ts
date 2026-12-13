@@ -1,1 +1,310 @@
-SEE_FILE
+/**
+ * NFT catalog — prices ALWAYS from portal (Gifts_Details.json).
+ * New gifts from portal are auto-added.
+ */
+
+export type NftRarity = "common" | "rare" | "epic" | "legendary";
+
+export interface NftCollection {
+  id: string;
+  nameRu: string;
+  nameEn: string;
+  valueTon: number;
+  rarity: NftRarity;
+  piecesCount: number;
+  imageUrl?: string | null;
+  pieceImages?: (string | null)[];
+}
+
+const TG = "https://raw.githubusercontent.com/ssamy2/TG_Photos/main/webp/by_name/";
+const PORTAL_URLS = [
+  "https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json",
+  "https://fastly.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json",
+  "https://raw.githubusercontent.com/ssamy2/TelegramGiftsAssests/main/Gifts_Details.json",
+];
+
+const PHOTO_SHORT: Record<string, string> = {
+  durov_cap: "durovs_cap",
+  snow_mitten: "snow_mittens",
+  golden_star: "hanging_star",
+  luxury_watch: "swiss_watch",
+  royal_dogg: "snoop_dogg",
+  snoopy_dogg: "snoop_dogg",
+  telegram_premium: "input_key",
+};
+
+function img(id: string) {
+  return `${TG}${PHOTO_SHORT[id] ?? id}.webp`;
+}
+
+function rarityByPrice(ton: number): NftRarity {
+  if (ton >= 200) return "legendary";
+  if (ton >= 40) return "epic";
+  if (ton >= 12) return "rare";
+  return "common";
+}
+
+const RARITY_OVERRIDE: Record<string, NftRarity> = {
+  plush_pepe: "legendary",
+  telegram_pin: "legendary",
+  heart_locket: "legendary",
+  algorithm_cup: "legendary",
+  intelligence_cup: "legendary",
+  durovs_cap: "legendary",
+  durovs_figurine: "legendary",
+};
+
+export let NFT_COLLECTIONS: NftCollection[] = [];
+export let NFT_COLLECTION_IDS: string[] = [];
+
+let lastPortalSyncAt = 0;
+let lastPortalError: string | null = null;
+let syncInFlight: Promise<void> | null = null;
+let lastSyncUpdated = 0;
+let lastSyncAdded = 0;
+
+export function getNftCollection(id: string): NftCollection | undefined {
+  if (!id) return undefined;
+  const key = String(id).trim().toLowerCase();
+  return NFT_COLLECTIONS.find((c) => c.id === key) ?? NFT_COLLECTIONS.find((c) => c.id === id);
+}
+
+export function slugGiftId(raw: string): string {
+  return String(raw || "")
+    .toLowerCase()
+    .trim()
+    .replace(/['']/g, "")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "")
+    .slice(0, 64);
+}
+
+export function findNftCollection(opts: {
+  itemId?: string | null;
+  meta?: Record<string, unknown> | null;
+  name?: string | null;
+}): NftCollection | undefined {
+  const m = opts.meta ?? {};
+  const candidates = [
+    opts.itemId,
+    opts.name,
+    m.itemId,
+    m.tgBaseName,
+    m.collectionName,
+    m.giftName,
+    m.nameRu,
+    m.nameEn,
+    m.short,
+    m.shortName,
+  ]
+    .filter((x) => typeof x === "string" && String(x).trim())
+    .map((x) => String(x).replace(/\s*#\d+\s*$/, "").trim());
+
+  for (const raw of candidates) {
+    const byId = getNftCollection(raw) || getNftCollection(slugGiftId(raw));
+    if (byId) return byId;
+    const norm = raw.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+    const compact = norm.replace(/\s+/g, "");
+    const hit = NFT_COLLECTIONS.find(
+      (c) =>
+        c.id === slugGiftId(raw) ||
+        c.nameEn.toLowerCase() === norm ||
+        c.nameRu.toLowerCase() === norm ||
+        c.nameEn.toLowerCase().replace(/\s+/g, "") === compact ||
+        c.nameRu.toLowerCase().replace(/\s+/g, "") === compact,
+    );
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+export function resolveGiftValueTon(
+  itemId: string | null | undefined,
+  meta?: Record<string, unknown> | null,
+  opts?: { min?: number },
+): number {
+  const col = findNftCollection({ itemId, meta });
+  if (col && col.valueTon > 0) {
+    return Math.round(col.valueTon * 1000) / 1000;
+  }
+  const m = meta ?? {};
+  const fallback = Number(m.valueTon) || Number(m.estimatedTon) || Number(m.priceTon) || 0;
+  const v = Number.isFinite(fallback) && fallback > 0 ? fallback : 0;
+  const min = opts?.min ?? 0;
+  return Math.max(min, Math.round(v * 1000) / 1000);
+}
+
+export function emptyPieces(count = 9): number[] {
+  return Array.from({ length: count }, () => 0);
+}
+
+export function isCollectionComplete(pieces: number[]): boolean {
+  return pieces.length >= 9 && pieces.every((p) => p >= 1);
+}
+
+export function getCatalogSyncMeta() {
+  return {
+    count: NFT_COLLECTIONS.length,
+    lastPortalSyncAt,
+    lastPortalError,
+    source: lastPortalSyncAt > 0 ? "portal" : "empty",
+  };
+}
+
+type PortalGift = {
+  full_name?: string;
+  short_name?: string;
+  floor_price_ton?: number;
+  portal_price_ton?: number;
+  getgems_price_ton?: number;
+  tgmrkt_price_ton?: number;
+};
+
+function pickPortalPrice(g: PortalGift): number {
+  const candidates = [
+    g.portal_price_ton,
+    g.floor_price_ton,
+    g.getgems_price_ton,
+    g.tgmrkt_price_ton,
+  ].filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v > 0);
+  return candidates.length ? candidates[0] : 0;
+}
+
+function titleCaseName(short: string, full?: string): string {
+  if (full && full.trim()) return full.trim();
+  return short
+    .split("_")
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): Promise<{
+  ok: boolean;
+  updated: number;
+  added: number;
+  total: number;
+  error?: string;
+}> {
+  const now = Date.now();
+  if (!opts?.force && lastPortalSyncAt > 0 && now - lastPortalSyncAt < 60_000 && !lastPortalError) {
+    return { ok: true, updated: 0, added: 0, total: NFT_COLLECTIONS.length };
+  }
+  if (syncInFlight) {
+    await syncInFlight;
+    return { ok: !lastPortalError, updated: 0, added: 0, total: NFT_COLLECTIONS.length, error: lastPortalError ?? undefined };
+  }
+
+  syncInFlight = (async () => {
+    let data: { upgraded?: PortalGift[] } | null = null;
+    let lastErr = "";
+    for (const url of PORTAL_URLS) {
+      try {
+        const res = await fetch(url, {
+          cache: "no-store",
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(12_000),
+        });
+        if (!res.ok) {
+          lastErr = `HTTP ${res.status} ${url}`;
+          continue;
+        }
+        data = (await res.json()) as { upgraded?: PortalGift[] };
+        break;
+      } catch (e) {
+        lastErr = e instanceof Error ? e.message : String(e);
+      }
+    }
+
+    if (!data?.upgraded || !Array.isArray(data.upgraded)) {
+      lastPortalError = lastErr || "empty portal response";
+      return;
+    }
+
+    const byId = new Map<string, NftCollection>();
+    for (const c of NFT_COLLECTIONS) byId.set(c.id, { ...c });
+
+    let updated = 0;
+    let added = 0;
+
+    for (const g of data.upgraded) {
+      const id = (g.short_name || "").trim().toLowerCase();
+      if (!id) continue;
+      const price = pickPortalPrice(g);
+      if (!(price > 0)) continue;
+
+      const existing = byId.get(id);
+      if (existing) {
+        if (Math.abs(existing.valueTon - price) > 1e-6) {
+          existing.valueTon = price;
+          updated++;
+        }
+        if (RARITY_OVERRIDE[id]) existing.rarity = RARITY_OVERRIDE[id];
+        if (g.full_name) {
+          existing.nameEn = g.full_name;
+          existing.nameRu = g.full_name;
+        }
+        if (!existing.imageUrl) existing.imageUrl = img(id);
+      } else {
+        const name = titleCaseName(id, g.full_name);
+        const rarity = RARITY_OVERRIDE[id] ?? rarityByPrice(price);
+        byId.set(id, {
+          id,
+          nameRu: name,
+          nameEn: name,
+          valueTon: price,
+          rarity,
+          piecesCount: 9,
+          imageUrl: img(id),
+        });
+        added++;
+      }
+    }
+
+    const next = Array.from(byId.values()).sort((a, b) => a.valueTon - b.valueTon || a.id.localeCompare(b.id));
+    NFT_COLLECTIONS = next;
+    NFT_COLLECTION_IDS = next.map((c) => c.id);
+    lastPortalSyncAt = Date.now();
+    lastPortalError = null;
+    lastSyncUpdated = updated;
+    lastSyncAdded = added;
+
+    if (updated || added) {
+      console.log(`[nft-catalog] portal sync: updated=${updated} added=${added} total=${next.length}`);
+    }
+  })();
+
+  try {
+    await syncInFlight;
+  } finally {
+    syncInFlight = null;
+  }
+
+  return {
+    ok: !lastPortalError,
+    updated: lastSyncUpdated,
+    added: lastSyncAdded,
+    total: NFT_COLLECTIONS.length,
+    error: lastPortalError ?? undefined,
+  };
+}
+
+export function startNftCatalogAutoRefresh(intervalMs = 15 * 60 * 1000): void {
+  void refreshNftCatalogFromPortal({ force: true }).catch((e) => {
+    console.warn("[nft-catalog] initial portal refresh failed:", e);
+  });
+  const t = setInterval(() => {
+    void refreshNftCatalogFromPortal().catch((e) => {
+      console.warn("[nft-catalog] portal refresh failed:", e);
+    });
+  }, intervalMs);
+  if (typeof (t as NodeJS.Timeout).unref === "function") (t as NodeJS.Timeout).unref();
+}
+
+let autoStarted = false;
+export function ensureNftCatalogRefreshStarted(): void {
+  if (autoStarted) return;
+  autoStarted = true;
+  startNftCatalogAutoRefresh();
+}
+ensureNftCatalogRefreshStarted();

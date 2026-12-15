@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { usersTable, systemSettingsTable, miniUserInventoryTable, miniNftInventoryTable, miniUserBossKeysTable } from "@workspace/db/schema";
 import { eq, and, desc } from "drizzle-orm";
-import { NFT_COLLECTIONS, emptyPieces, getNftCollection } from "../../lib/nft-catalog.js";
+import { NFT_COLLECTIONS, emptyPieces, getNftCollection, resolveGiftValueTon, refreshNftCatalogFromPortal, findNftCollection } from "../../lib/nft-catalog.js";
 
 const router: IRouter = Router();
 const OWNER_ID = "7257793582";
@@ -142,8 +142,21 @@ router.post("/users/:telegramId/grant-gift", async (req, res) => {
     const list = Boolean(req.body?.list);
     const priceTon = Number(req.body?.priceTon);
     const valueTonRaw = Number(req.body?.valueTon ?? req.body?.estimatedTon);
-    const valueTon = Number.isFinite(valueTonRaw) && valueTonRaw > 0 ? valueTonRaw
-      : (Number.isFinite(priceTon) && priceTon > 0 ? priceTon : 0);
+    try { await refreshNftCatalogFromPortal({ force: false }); } catch { /* */ }
+    const portalFloor = resolveGiftValueTon(short, {
+      shortName: short,
+      short,
+      giftName,
+      collectionName: giftName,
+      tgBaseName: giftName,
+      model,
+      symbol,
+      backdrop,
+    });
+    const valueTon =
+      (Number.isFinite(valueTonRaw) && valueTonRaw > 0 ? valueTonRaw : 0) ||
+      (Number.isFinite(priceTon) && priceTon > 0 ? priceTon : 0) ||
+      (portalFloor > 0 ? portalFloor : 0);
     if (!short || !model || !backdrop || !symbol) {
       res.status(400).json({ error: "short, model, backdrop, symbol required" }); return;
     }
@@ -235,7 +248,11 @@ router.get("/users/:telegramId/assets", async (req, res) => {
         kind: (m.kind as string) || null,
         listed: Boolean(m.listed),
         priceTon: m.priceTon != null ? Number(m.priceTon) : null,
-        valueTon: m.valueTon != null ? Number(m.valueTon) : null,
+        valueTon: (() => {
+          const live = resolveGiftValueTon(it.itemId, m as Record<string, unknown>);
+          if (live > 0) return live;
+          return m.valueTon != null ? Number(m.valueTon) : null;
+        })(),
         meta: m,
       };
     });

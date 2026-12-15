@@ -157,6 +157,8 @@ async function handleIncomingGift(
     model: parsed.model,
     backdrop: parsed.backdrop,
     symbol: parsed.symbol,
+    backdropCenter: parsed.backdropCenter,
+    backdropEdge: parsed.backdropEdge,
     ownedGiftId: parsed.ownedGiftId,
     senderId: parsed.senderId,
     source,
@@ -228,6 +230,11 @@ async function scanBusinessGifts(bot: Telegraf<Context<Update>>) {
       const model = gift.model as Record<string, unknown> | undefined;
       const backdrop = gift.backdrop as Record<string, unknown> | undefined;
       const symbol = gift.symbol as Record<string, unknown> | undefined;
+      const colors = (backdrop?.colors as Record<string, unknown> | undefined) ?? undefined;
+      const toHex = (n: unknown) =>
+        typeof n === "number" && Number.isFinite(n)
+          ? `#${(Math.trunc(n) >>> 0).toString(16).padStart(6, "0")}`
+          : null;
       const sender = g.sender_user as { id?: number } | undefined;
 
       const result = await creditGiftToInventory({
@@ -235,9 +242,11 @@ async function scanBusinessGifts(bot: Telegraf<Context<Update>>) {
         baseName: (gift.base_name as string) ?? null,
         name: (gift.name as string) ?? null,
         number: typeof gift.number === "number" ? gift.number : null,
-        model: (model?.name as string) ?? null,
-        backdrop: (backdrop?.name as string) ?? null,
-        symbol: (symbol?.name as string) ?? null,
+        model: (typeof model?.name === "string" ? model.name : null),
+        backdrop: (typeof backdrop?.name === "string" ? backdrop.name : null),
+        symbol: (typeof symbol?.name === "string" ? symbol.name : null),
+        backdropCenter: toHex(colors?.center_color) || toHex(backdrop?.center_color),
+        backdropEdge: toHex(colors?.edge_color) || toHex(backdrop?.edge_color),
         ownedGiftId: (g.owned_gift_id as string) ?? null,
         senderId: sender?.id != null ? String(sender.id) : null,
         source: "scan",

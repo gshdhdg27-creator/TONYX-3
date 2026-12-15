@@ -1,5 +1,7 @@
 /**
- * NFT catalog — prices ALWAYS from portal (Gifts_Details.json).
+ * NFT catalog — free price sources:
+ *   1) ssamy2 TelegramGiftsAssests (Portals/GetGems/TGMrkt)
+ *   2) tggifts.com/data floors-daily (Fragment, CC BY 4.0)
  * Unique gifts (stakes): value = (model + symbol + backdrop) / 3.5 from models/{id}/prices.json
  * Inventory/collections: portal floor (cheapest).
  * Collection floor = portal floor (cheapest).
@@ -24,6 +26,11 @@ const PORTAL_URLS = [
   "https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json",
   "https://fastly.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json",
   `${PORTAL_BASE}/Gifts_Details.json`,
+];
+
+/** Free Fragment floors (CC BY 4.0 — Data: TG Gifts tggifts.com) */
+const TG_GIFTS_FLOORS_URLS = [
+  "https://tggifts.com/data/floors-daily.json",
 ];
 
 const PHOTO_SHORT: Record<string, string> = {
@@ -339,6 +346,29 @@ function titleCaseName(short: string, full?: string): string {
     .join(" ");
 }
 
+
+function normalizeGiftKey(s: string): string {
+  return String(s || "")
+    .toLowerCase()
+    .trim()
+    .replace(/['']/g, "")
+    .replace(/[^a-z0-9]+/g, "")
+    .replace(/^_+|_+$/g, "");
+}
+
+/** Latest floor from TG Gifts daily history: days = [date, floor_gram, sales] */
+function latestTgGiftsFloor(entry: { days?: unknown[] } | null | undefined): number {
+  const days = entry?.days;
+  if (!Array.isArray(days) || !days.length) return 0;
+  for (let i = days.length - 1; i >= 0; i--) {
+    const row = days[i];
+    if (!Array.isArray(row) || row.length < 2) continue;
+    const floor = Number(row[1]);
+    if (Number.isFinite(floor) && floor > 0) return floor;
+  }
+  return 0;
+}
+
 export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): Promise<{
   ok: boolean;
   updated: number;
@@ -425,6 +455,85 @@ export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): P
         });
         added++;
       }
+    }
+
+    // --- Free source #2: TG Gifts Fragment floors (CC BY 4.0) ---
+    try {
+      let tgData: { collections?: Record<string, { name?: string; days?: unknown[] }> } | null = null;
+      for (const url of TG_GIFTS_FLOORS_URLS) {
+        try {
+          const res = await fetch(url, {
+            cache: "no-store",
+            headers: { Accept: "application/json", "User-Agent": "TONYX/1.0 (attribution: TG Gifts tggifts.com)" },
+            signal: AbortSignal.timeout(12_000),
+          });
+          if (!res.ok) continue;
+          tgData = (await res.json()) as { collections?: Record<string, { name?: string; days?: unknown[] }> };
+          break;
+        } catch { /* next url */ }
+      }
+      const cols = tgData?.collections;
+      if (cols && typeof cols === "object") {
+        // Index existing by normalized key for matching algorithmcup ↔ algorithm_cup
+        const byNorm = new Map<string, NftCollection>();
+        for (const c of byId.values()) {
+          byNorm.set(normalizeGiftKey(c.id), c);
+          byNorm.set(normalizeGiftKey(c.nameEn), c);
+          byNorm.set(normalizeGiftKey(c.nameRu), c);
+        }
+        let tgUpdated = 0;
+        let tgAdded = 0;
+        for (const [slug, entry] of Object.entries(cols)) {
+          const floor = latestTgGiftsFloor(entry);
+          if (!(floor > 0)) continue;
+          const name = (entry?.name || slug).trim();
+          const norm = normalizeGiftKey(slug);
+          const normName = normalizeGiftKey(name);
+          let existing = byNorm.get(norm) || byNorm.get(normName) || byId.get(slug);
+          if (!existing) {
+            // try soft match against catalog ids
+            for (const c of byId.values()) {
+              if (normalizeGiftKey(c.id) === norm || normalizeGiftKey(c.nameEn) === normName) {
+                existing = c;
+                break;
+              }
+            }
+          }
+          if (existing) {
+            // Only fill if missing, or TG floor is fresher signal when portal missing;
+            // if portal price exists keep portal, but if ours is 0 use TG floor.
+            if (!(existing.valueTon > 0)) {
+              existing.valueTon = floor;
+              tgUpdated++;
+            }
+            // If portal exists but TG is within reasonable band, keep portal (user wants Portals).
+            // Optional: if portal is 0 we already set.
+          } else {
+            const id = slugGiftId(name) || slugGiftId(slug) || norm;
+            if (!id || byId.has(id)) continue;
+            const rarity = rarityByPrice(floor);
+            const row: NftCollection = {
+              id,
+              nameRu: name,
+              nameEn: name,
+              valueTon: floor,
+              rarity,
+              piecesCount: 9,
+              imageUrl: img(id),
+            };
+            byId.set(id, row);
+            byNorm.set(normalizeGiftKey(id), row);
+            byNorm.set(normName, row);
+            tgAdded++;
+            added++;
+          }
+        }
+        if (tgUpdated || tgAdded) {
+          console.log(`[nft-catalog] TG Gifts free floors: filled=${tgUpdated} added=${tgAdded} (Data: TG Gifts tggifts.com)`);
+        }
+      }
+    } catch (e) {
+      console.warn("[nft-catalog] TG Gifts floors merge failed:", e);
     }
 
     const next = Array.from(byId.values()).sort(

@@ -5,7 +5,14 @@ import {
   systemSettingsTable,
 } from "@workspace/db/schema";
 import { eq, sql } from "drizzle-orm";
-import { NFT_COLLECTIONS, getNftCollection } from "../lib/nft-catalog.js";
+import {
+  NFT_COLLECTIONS,
+  getNftCollection,
+  findNftCollection,
+  resolveGiftValueTon,
+  refreshNftCatalogFromPortal,
+  slugGiftId,
+} from "../lib/nft-catalog.js";
 
 const NAME_ALIASES: Record<string, string> = {
   "hypno lollipop": "hypno_lollipop",
@@ -37,6 +44,22 @@ function norm(s: string): string {
   return s.toLowerCase().trim().replace(/[_\-]+/g, " ").replace(/\s+/g, " ");
 }
 
+/** RGB24 integer from Telegram → #rrggbb */
+export function rgb24ToHex(n: unknown): string | null {
+  if (typeof n !== "number" || !Number.isFinite(n)) return null;
+  const v = Math.max(0, Math.min(0xffffff, Math.trunc(n))) >>> 0;
+  return `#${v.toString(16).padStart(6, "0")}`;
+}
+
+function attrName(obj: Record<string, unknown> | null | undefined): string | null {
+  if (!obj || typeof obj !== "object") return null;
+  for (const k of ["name", "title", "emoji_name", "emojiName", "label"]) {
+    const v = obj[k];
+    if (typeof v === "string" && v.trim()) return v.trim();
+  }
+  return null;
+}
+
 export function matchGiftToCatalog(opts: {
   baseName?: string | null;
   name?: string | null;
@@ -53,7 +76,7 @@ export function matchGiftToCatalog(opts: {
       const c = getNftCollection(aliasId);
       if (c) return { id: c.id, nameRu: c.nameRu, nameEn: c.nameEn, valueTon: c.valueTon, rarity: c.rarity, imageUrl: c.imageUrl ?? null };
     }
-    const byId = NFT_COLLECTIONS.find((c) => c.id === snake || c.id === compact);
+    const byId = NFT_COLLECTIONS.find((c) => c.id === snake || c.id === compact || c.id === slugGiftId(stripped));
     if (byId) return { id: byId.id, nameRu: byId.nameRu, nameEn: byId.nameEn, valueTon: byId.valueTon, rarity: byId.rarity, imageUrl: byId.imageUrl ?? null };
     const byName = NFT_COLLECTIONS.find(
       (c) => norm(c.nameEn) === n || norm(c.nameRu) === n || norm(c.nameEn).replace(/\s+/g, "") === compact,
@@ -64,18 +87,17 @@ export function matchGiftToCatalog(opts: {
 }
 
 async function ensureUser(telegramId: string) {
-  let user = await db.select().from(usersTable).where(eq(usersTable.telegramId, telegramId)).then((r) => r[0] ?? null);
-  if (user) return user;
-  await db.insert(usersTable).values({ telegramId, ton: "0", tonyxCoins: 0, coins: 0 });
-  return db.select().from(usersTable).where(eq(usersTable.telegramId, telegramId)).then((r) => r[0]!);
+  const existing = await db.select().from(usersTable).where(eq(usersTable.telegramId, telegramId)).limit(1);
+  if (existing.length) return;
+  await db.insert(usersTable).values({ telegramId }).onConflictDoNothing();
 }
 
 async function alreadyCredited(ownedGiftId: string | null | undefined): Promise<boolean> {
   if (!ownedGiftId) return false;
   try {
     const rows = await db.execute(sql`SELECT id FROM mini_user_inventory WHERE meta->>'ownedGiftId' = ${ownedGiftId} LIMIT 1`);
-    const list = (rows as { rows?: unknown[] }).rows ?? (Array.isArray(rows) ? rows : []);
-    return list.length > 0;
+    const arr = (rows as unknown as { rows?: unknown[] }).rows ?? (rows as unknown as unknown[]);
+    return Array.isArray(arr) && arr.length > 0;
   } catch {
     return false;
   }
@@ -84,10 +106,6 @@ async function alreadyCredited(ownedGiftId: string | null | undefined): Promise<
 export type GiftDepositResult =
   | { ok: true; nftId: string; nameRu: string; inventoryId: number; telegramId: string }
   | { ok: false; reason: string };
-
-function slugGiftId(raw: string): string {
-  return raw.toLowerCase().trim().replace(/['']/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 64);
-}
 
 export async function creditGiftToInventory(params: {
   creditToTelegramId: string;
@@ -98,17 +116,25 @@ export async function creditGiftToInventory(params: {
   model?: string | null;
   backdrop?: string | null;
   symbol?: string | null;
+  backdropCenter?: string | null;
+  backdropEdge?: string | null;
   ownedGiftId?: string | null;
   senderId?: string | null;
   source: "business_profile" | "bot_chat" | "scan";
 }): Promise<GiftDepositResult> {
+  // Ensure portal prices are loaded before matching
+  try {
+    await refreshNftCatalogFromPortal({ force: false });
+  } catch {
+    /* keep whatever catalog we have */
+  }
+
   const matched = matchGiftToCatalog({
     baseName: params.baseName,
     name: params.name,
     giftId: params.giftId,
   });
 
-  // Accept ANY unique Telegram gift — not only the puzzle catalog
   const giftBase =
     params.baseName ||
     params.name?.replace(/\s*#\d+\s*$/, "").trim() ||
@@ -126,23 +152,64 @@ export async function creditGiftToInventory(params: {
 
   await ensureUser(params.creditToTelegramId);
 
-  const displayName = matched?.nameRu || matched?.nameEn || String(giftBase);
+  const displayName = matched?.nameEn || matched?.nameRu || String(giftBase);
+  // Prefer portal short_name as itemId so inventory price resolution always hits catalog
   const itemId = matched?.id || slugGiftId(String(giftBase));
   const baseForAssets = params.baseName || matched?.nameEn || String(giftBase);
+  const model = (params.model || "").trim() || null;
+  const symbol = (params.symbol || "").trim() || null;
+  const backdrop = (params.backdrop || "").trim() || null;
 
   const modelImageUrl =
-    params.model && baseForAssets
-      ? `https://api.changes.tg/model/${encodeURIComponent(String(baseForAssets))}/${encodeURIComponent(params.model)}.png?size=256`
+    model && baseForAssets
+      ? `https://api.changes.tg/model/${encodeURIComponent(String(baseForAssets))}/${encodeURIComponent(model)}.png?size=256`
       : null;
   const symbolImageUrl =
-    params.symbol && baseForAssets
-      ? `https://api.changes.tg/symbol/${encodeURIComponent(String(baseForAssets))}/${encodeURIComponent(params.symbol)}.png?size=128`
+    symbol && baseForAssets
+      ? `https://api.changes.tg/symbol/${encodeURIComponent(String(baseForAssets))}/${encodeURIComponent(symbol)}.png?size=128`
       : null;
   const patternImageUrl =
-    params.symbol && baseForAssets
-      ? `https://api.changes.tg/pattern/${encodeURIComponent(String(baseForAssets))}/${encodeURIComponent(params.symbol)}.png?size=128`
+    symbol && baseForAssets
+      ? `https://api.changes.tg/pattern/${encodeURIComponent(String(baseForAssets))}/${encodeURIComponent(symbol)}.png?size=128`
       : null;
   const coverUrl = `https://api.changes.tg/original/${encodeURIComponent(String(baseForAssets))}.png?size=256`;
+
+  // Portal floor price — always store live value so inventory is correct even before next catalog refresh
+  const portalFloor =
+    (matched && matched.valueTon > 0 ? matched.valueTon : 0) ||
+    resolveGiftValueTon(itemId, {
+      tgBaseName: params.baseName ?? baseForAssets,
+      giftName: displayName,
+      collectionName: displayName,
+      shortName: itemId,
+    });
+
+  const meta: Record<string, unknown> = {
+    source: params.source,
+    giftName: displayName,
+    collectionName: displayName,
+    shortName: itemId,
+    short: itemId,
+    imageUrl: modelImageUrl || matched?.imageUrl || coverUrl,
+    modelImageUrl,
+    symbolImageUrl,
+    patternImageUrl,
+    number: params.number ?? null,
+    giftNumber: params.number ?? null,
+    model,
+    backdrop,
+    symbol,
+    backdropCenter: params.backdropCenter ?? null,
+    backdropEdge: params.backdropEdge ?? null,
+    ownedGiftId: params.ownedGiftId ?? null,
+    tgBaseName: params.baseName ?? baseForAssets,
+    tgName: params.name ?? null,
+    senderId: params.senderId ?? null,
+    depositedAt: new Date().toISOString(),
+    realTgGift: true,
+    kind: "tg_gift",
+    valueTon: portalFloor > 0 ? portalFloor : 0,
+  };
 
   const [row] = await db
     .insert(miniUserInventoryTable)
@@ -151,28 +218,15 @@ export async function creditGiftToInventory(params: {
       itemType: "nft_full",
       itemId,
       quantity: 1,
-      meta: {
-        source: params.source,
-        giftName: displayName,
-        imageUrl: modelImageUrl || matched?.imageUrl || coverUrl,
-        modelImageUrl,
-        symbolImageUrl,
-        patternImageUrl,
-        number: params.number ?? null,
-        model: params.model ?? null,
-        backdrop: params.backdrop ?? null,
-        symbol: params.symbol ?? null,
-        ownedGiftId: params.ownedGiftId ?? null,
-        tgBaseName: params.baseName ?? baseForAssets,
-        tgName: params.name ?? null,
-        senderId: params.senderId ?? null,
-        depositedAt: new Date().toISOString(),
-        realTgGift: true,
-      },
+      meta,
     })
     .returning();
 
-  console.log(`[giftDeposit] ${params.creditToTelegramId} ← ${itemId} (#${params.number ?? "?"}) model=${params.model ?? "-"} via ${params.source}`);
+  console.log(
+    `[giftDeposit] ${params.creditToTelegramId} ← ${itemId} (#${params.number ?? "?"}) ` +
+      `model=${model ?? "-"} symbol=${symbol ?? "-"} backdrop=${backdrop ?? "-"} ` +
+      `valueTon=${meta.valueTon} via ${params.source}`,
+  );
 
   return { ok: true, nftId: itemId, nameRu: displayName, inventoryId: row.id, telegramId: params.creditToTelegramId };
 }
@@ -206,23 +260,53 @@ export function parseUniqueGiftPayload(msg: Record<string, unknown>): {
   model?: string;
   backdrop?: string;
   symbol?: string;
+  backdropCenter?: string;
+  backdropEdge?: string;
   ownedGiftId?: string;
   senderId?: string;
 } | null {
-  const ug = (msg.unique_gift as Record<string, unknown> | undefined) ?? (msg.uniqueGift as Record<string, unknown> | undefined);
+  const ug =
+    (msg.unique_gift as Record<string, unknown> | undefined) ??
+    (msg.uniqueGift as Record<string, unknown> | undefined);
   if (!ug) return null;
+
+  // Telegram: UniqueGiftInfo.gift = UniqueGift; some payloads put attrs on ug itself
   const gift = (ug.gift as Record<string, unknown>) ?? ug;
-  const model = gift.model as Record<string, unknown> | undefined;
-  const backdrop = gift.backdrop as Record<string, unknown> | undefined;
-  const symbol = gift.symbol as Record<string, unknown> | undefined;
-  const sender = ug.sender_user as { id?: number } | undefined;
+
+  const modelObj = (gift.model as Record<string, unknown> | undefined) ?? (ug.model as Record<string, unknown> | undefined);
+  const symbolObj = (gift.symbol as Record<string, unknown> | undefined) ?? (ug.symbol as Record<string, unknown> | undefined);
+  const backdropObj =
+    (gift.backdrop as Record<string, unknown> | undefined) ?? (ug.backdrop as Record<string, unknown> | undefined);
+
+  // UniqueGiftBackdrop.colors: { center_color, edge_color, symbol_color, text_color } as RGB24 ints
+  const colors =
+    (backdropObj?.colors as Record<string, unknown> | undefined) ??
+    (typeof backdropObj?.center_color === "number" ? backdropObj : undefined);
+  const center =
+    rgb24ToHex(colors?.center_color) ||
+    rgb24ToHex(colors?.centerColor) ||
+    rgb24ToHex(backdropObj?.center_color) ||
+    rgb24ToHex(backdropObj?.centerColor);
+  const edge =
+    rgb24ToHex(colors?.edge_color) ||
+    rgb24ToHex(colors?.edgeColor) ||
+    rgb24ToHex(backdropObj?.edge_color) ||
+    rgb24ToHex(backdropObj?.edgeColor);
+
+  const sender =
+    (ug.sender_user as { id?: number } | undefined) ??
+    (ug.senderUser as { id?: number } | undefined) ??
+    (msg.from as { id?: number } | undefined);
+
   return {
     baseName: (gift.base_name as string) ?? (gift.baseName as string) ?? undefined,
     name: (gift.name as string) ?? undefined,
     number: typeof gift.number === "number" ? gift.number : undefined,
-    model: (model?.name as string) ?? undefined,
-    backdrop: (backdrop?.name as string) ?? undefined,
-    symbol: (symbol?.name as string) ?? undefined,
+    model: attrName(modelObj) ?? undefined,
+    symbol: attrName(symbolObj) ?? undefined,
+    backdrop: attrName(backdropObj) ?? undefined,
+    backdropCenter: center ?? undefined,
+    backdropEdge: edge ?? undefined,
     ownedGiftId: (ug.owned_gift_id as string) ?? (ug.ownedGiftId as string) ?? undefined,
     senderId: sender?.id != null ? String(sender.id) : undefined,
   };
@@ -244,6 +328,10 @@ export async function scanBusinessGifts(): Promise<{
   if (!BOT_TOKEN) {
     return { ok: false, credited: 0, skipped: 0, unknown: [], error: "TELEGRAM_BOT_TOKEN missing" };
   }
+
+  try {
+    await refreshNftCatalogFromPortal({ force: false });
+  } catch { /* */ }
 
   const tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getBusinessAccountGifts`, {
     method: "POST",
@@ -268,6 +356,7 @@ export async function scanBusinessGifts(): Promise<{
     const model = gift.model as Record<string, unknown> | undefined;
     const backdrop = gift.backdrop as Record<string, unknown> | undefined;
     const symbol = gift.symbol as Record<string, unknown> | undefined;
+    const colors = (backdrop?.colors as Record<string, unknown> | undefined) ?? undefined;
     const sender = g.sender_user as { id?: number } | undefined;
     const baseName = (gift.base_name as string) ?? null;
     const name = (gift.name as string) ?? null;
@@ -277,9 +366,11 @@ export async function scanBusinessGifts(): Promise<{
       baseName,
       name,
       number: typeof gift.number === "number" ? gift.number : null,
-      model: (model?.name as string) ?? null,
-      backdrop: (backdrop?.name as string) ?? null,
-      symbol: (symbol?.name as string) ?? null,
+      model: attrName(model),
+      backdrop: attrName(backdrop),
+      symbol: attrName(symbol),
+      backdropCenter: rgb24ToHex(colors?.center_color) || rgb24ToHex(backdrop?.center_color),
+      backdropEdge: rgb24ToHex(colors?.edge_color) || rgb24ToHex(backdrop?.edge_color),
       ownedGiftId: (g.owned_gift_id as string) ?? null,
       senderId: sender?.id != null ? String(sender.id) : null,
       source: "scan",

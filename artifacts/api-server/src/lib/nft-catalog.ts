@@ -245,10 +245,10 @@ async function loadComponentPrices(collectionId: string): Promise<ComponentPrice
 }
 
 /**
- * Unique gift valuation:
- *   (modelPrice + symbolPrice + backdropPrice) / 3.5   ← stakes only
- * Missing parts are skipped; if none found → collection floor from portal.
- * Prefer portal floor over frozen meta.
+ * Unique gift valuation (stakes + live inventory estimate):
+ *   (modelPrice + symbolPrice + backdropPrice) / 3.5
+ * Never below collection floor (common attributes used to print ~0.86× floor).
+ * Missing parts skipped; if none → collection floor from free sources.
  */
 export async function resolveUniqueGiftValueTon(
   itemId: string | null | undefined,
@@ -258,11 +258,13 @@ export async function resolveUniqueGiftValueTon(
   const m = meta ?? {};
   const col = findNftCollection({ itemId, meta: m });
   const collectionId = col?.id || slugGiftId(String(itemId || m.tgBaseName || m.collectionName || ""));
+  const floor = col && col.valueTon > 0 ? col.valueTon : 0;
   const modelName = (m.model as string) || (m.modelName as string) || null;
   const symbolName = (m.symbol as string) || (m.symbolName as string) || null;
   const backdropName = (m.backdrop as string) || (m.backdropName as string) || null;
   const hasParts = Boolean(modelName || symbolName || backdropName);
 
+  let fromParts = 0;
   if (collectionId && hasParts) {
     try {
       const parts = await loadComponentPrices(collectionId);
@@ -274,19 +276,17 @@ export async function resolveUniqueGiftValueTon(
       if (sp != null) prices.push(sp);
       if (bp != null) prices.push(bp);
       if (prices.length > 0) {
-        // Stakes: sum of available parts / 3.5
-        const avg = prices.reduce((a, b) => a + b, 0) / 3.5;
-        const v = Math.round(avg * 1000) / 1000;
-        if (v > 0) return Math.max(opts?.min ?? 0, v);
+        fromParts = prices.reduce((a, b) => a + b, 0) / 3.5;
       }
     } catch (e) {
       console.warn("[nft-catalog] component prices failed:", collectionId, e);
     }
   }
 
-  // Floor from portal catalog
-  if (col && col.valueTon > 0) {
-    return Math.max(opts?.min ?? 0, Math.round(col.valueTon * 1000) / 1000);
+  // Model formula, but never under collection floor (avoids 4 TON when floor is 8)
+  const raw = Math.max(fromParts, floor);
+  if (raw > 0) {
+    return Math.max(opts?.min ?? 0, Math.round(raw * 1000) / 1000);
   }
 
   // Last resort: meta (deposit-time estimate)
@@ -349,18 +349,15 @@ type PortalGift = {
 };
 
 /**
- * Price priority for inventory (match Portals market first):
- * 1) portal_price_ton  — Portals marketplace
- * 2) floor_price_ton   — aggregate floor from data pack
- * 3) getgems / tgmrkt
- * User complained min-of-all was lower than Portals UI.
+ * Collection floor from free packs: strongest market signal.
+ * ssamy2 portal_price can lag live Portals/Fragment (e.g. 4.75 vs ≥7.6 on UI).
  */
 function pickPortalPrice(g: PortalGift): number {
-  const preferred = [g.portal_price_ton, g.floor_price_ton, g.getgems_price_ton, g.tgmrkt_price_ton];
-  for (const v of preferred) {
-    if (typeof v === "number" && Number.isFinite(v) && v > 0) return v;
-  }
-  return 0;
+  const vals = [g.portal_price_ton, g.floor_price_ton, g.getgems_price_ton, g.tgmrkt_price_ton]
+    .map((v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0))
+    .filter((v) => v > 0);
+  if (!vals.length) return 0;
+  return Math.max(...vals);
 }
 
 function titleCaseName(short: string, full?: string): string {
@@ -526,10 +523,13 @@ export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): P
             }
           }
           if (existing) {
-            // Fill missing / broken (0.1 fallback) prices from free TG Gifts floor
-            if (!(existing.valueTon > 0.5)) {
-              existing.valueTon = floor;
-              tgUpdated++;
+            // Fill missing / low pack prices from free TG Gifts floor (Fragment)
+            // If TG floor is meaningfully higher — trust it (ssamy2 can lag live markets)
+            if (!(existing.valueTon > 0.5) || floor > existing.valueTon * 1.15) {
+              if (floor > existing.valueTon) {
+                existing.valueTon = floor;
+                tgUpdated++;
+              }
             }
           } else {
             // Prefer singular snake id: "Myth Masks" → myth_mask (matches deposit itemId)

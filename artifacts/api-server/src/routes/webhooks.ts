@@ -80,6 +80,8 @@ async function handleUniqueGiftMsg(
       model: parsed.model,
       backdrop: parsed.backdrop,
       symbol: parsed.symbol,
+      backdropCenter: parsed.backdropCenter,
+      backdropEdge: parsed.backdropEdge,
       ownedGiftId: t.ownedKey,
       senderId: parsed.senderId,
       source,

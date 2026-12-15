@@ -273,15 +273,13 @@ router.get("/", async (_req: Request, res: Response) => {
         .orderBy(desc(miniUserInventoryTable.acquiredAt)),
     ]);
 
-    // valueTon = portal floor (inventory UI)
-    // stakeValueTon = (model+symbol+backdrop)/3.5 (for arena/spin bets)
+    // valueTon + stakeValueTon: (model+symbol+backdrop)/3.5, never below collection floor
     // Also repair old gifts: images + backdrop colors
     const mapped = [];
     for (const it of allItems) {
       const base = mapInvItem(it) as ReturnType<typeof mapInvItem> & { stakeValueTon?: number };
       const meta = { ...((it.meta ?? {}) as Record<string, unknown>) };
       const floor = resolveGiftValueTon(it.itemId, meta);
-      if (floor > 0) base.valueTon = floor;
 
       // Fill missing backdrop colors from changes.tg for old deposits
       let colorsRepaired = false;
@@ -298,18 +296,28 @@ router.get("/", async (_req: Request, res: Response) => {
         } catch { /* keep defaults */ }
       }
 
+      let live = floor;
+      try {
+        const byModel = await resolveUniqueGiftValueTon(it.itemId, meta, { min: 0.1 });
+        if (byModel > 0) live = byModel;
+      } catch {
+        /* keep floor */
+      }
+      if (live > 0) base.valueTon = live;
+      base.stakeValueTon = live > 0 ? live : floor;
+
       // Persist repaired images/colors/price into meta (best-effort, non-blocking)
       const modelUrl = base.modelImageUrl;
       const symbolUrl = base.symbolImageUrl;
       const patternUrl = base.patternImageUrl;
       const needPersist =
         colorsRepaired ||
-        (floor > 0 && Number(meta.valueTon) !== floor) ||
+        (live > 0 && Number(meta.valueTon) !== live) ||
         (modelUrl && meta.modelImageUrl !== modelUrl) ||
         (symbolUrl && meta.symbolImageUrl !== symbolUrl) ||
         (patternUrl && meta.patternImageUrl !== patternUrl);
       if (needPersist) {
-        if (floor > 0) meta.valueTon = floor;
+        if (live > 0) meta.valueTon = live;
         if (modelUrl) meta.modelImageUrl = modelUrl;
         if (symbolUrl) meta.symbolImageUrl = symbolUrl;
         if (patternUrl) meta.patternImageUrl = patternUrl;
@@ -324,12 +332,6 @@ router.get("/", async (_req: Request, res: Response) => {
           .catch(() => {});
       }
 
-      try {
-        const stake = await resolveUniqueGiftValueTon(it.itemId, meta, { min: 0.1 });
-        base.stakeValueTon = stake > 0 ? stake : floor;
-      } catch {
-        base.stakeValueTon = floor;
-      }
       mapped.push(base);
     }
     const inventory = mapped.filter((x) => !x.listed);

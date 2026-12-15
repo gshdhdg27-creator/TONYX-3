@@ -277,27 +277,54 @@ function AssembledPanel({ built, onBack, onReset }: { built: BuiltGift; onBack: 
     let cancelled = false;
     (async () => {
       const short = giftShortName(gift.name);
-      const urls = [
-        `https://raw.githubusercontent.com/ssamy2/TelegramGiftsAssests/main/models/${short}/prices.json`,
-        `https://fastly.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/models/${short}/prices.json`,
-        `https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/models/${short}/prices.json`,
-      ];
+      const shorts = Array.from(new Set([
+        short,
+        gift.name.trim().toLowerCase().replace(/\s+/g, "_"),
+        gift.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""),
+      ].filter(Boolean)));
       let data: { models?: Record<string, number>; symbols?: Record<string, number>; backdrops?: Record<string, number> } | null = null;
-      for (const url of urls) {
-        try {
-          const res = await fetch(url, { cache: "force-cache" });
-          if (!res.ok) continue;
-          data = await res.json();
-          break;
-        } catch { /* */ }
+      let portalFloor: number | null = null;
+      outer: for (const sname of shorts) {
+        const urls = [
+          `https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/models/${sname}/prices.json`,
+          `https://fastly.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/models/${sname}/prices.json`,
+          `https://raw.githubusercontent.com/ssamy2/TelegramGiftsAssests/main/models/${sname}/prices.json`,
+        ];
+        for (const url of urls) {
+          try {
+            const res = await fetch(url, { cache: "no-store" });
+            if (!res.ok) continue;
+            data = await res.json();
+            break outer;
+          } catch { /* */ }
+        }
       }
+      try {
+        const res = await fetch("https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json", { cache: "no-store" });
+        if (res.ok) {
+          const gd = await res.json();
+          const list = Array.isArray(gd?.upgraded) ? gd.upgraded : [];
+          const hit = list.find((g: { short_name?: string; full_name?: string }) => {
+            const sn = String(g.short_name || "").toLowerCase();
+            const fn = String(g.full_name || "").toLowerCase();
+            return shorts.includes(sn) || fn === gift.name.toLowerCase();
+          });
+          if (hit) {
+            const candidates = [hit.portal_price_ton, hit.floor_price_ton, hit.getgems_price_ton, hit.tgmrkt_price_ton]
+              .map((x: unknown) => Number(x))
+              .filter((x: number) => Number.isFinite(x) && x > 0);
+            if (candidates.length) portalFloor = Math.min(...candidates);
+          }
+        }
+      } catch { /* */ }
       if (cancelled) return;
       const m = lookupPrice(data?.models, model.name) ?? rarityToTon(model.rarity, "model");
       const s = lookupPrice(data?.symbols, symbol.name) ?? rarityToTon(symbol.rarity, "symbol");
       const b = lookupPrice(data?.backdrops, backdrop.name) ?? rarityToTon(backdrop.rarity, "backdrop");
       setModelPrice(m); setSymbolPrice(s); setBackdropPrice(b);
-      const fl = Math.max(m, s, b);
-      setPrice(String(Number(fl.toFixed(2))));
+      const fromParts = Math.max(m || 0, s || 0, b || 0);
+      const suggested = fromParts > 0 ? fromParts : (portalFloor ?? 0);
+      if (suggested > 0) setPrice(String(Number(suggested.toFixed(2))));
     })();
     return () => { cancelled = true; };
   }, [gift.name, model.name, model.rarity, symbol.name, symbol.rarity, backdrop.name, backdrop.rarity]);

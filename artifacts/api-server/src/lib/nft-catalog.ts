@@ -86,7 +86,13 @@ const componentInFlight = new Map<string, Promise<ComponentPrices>>();
 export function getNftCollection(id: string): NftCollection | undefined {
   if (!id) return undefined;
   const key = String(id).trim().toLowerCase();
-  return NFT_COLLECTIONS.find((c) => c.id === key) ?? NFT_COLLECTIONS.find((c) => c.id === id);
+  const compact = normalizeGiftKey(key);
+  return (
+    NFT_COLLECTIONS.find((c) => c.id === key) ??
+    NFT_COLLECTIONS.find((c) => c.id === id) ??
+    NFT_COLLECTIONS.find((c) => normalizeGiftKey(c.id) === compact) ??
+    NFT_COLLECTIONS.find((c) => normalizeGiftKey(c.nameEn) === compact || normalizeGiftKey(c.nameRu) === compact)
+  );
 }
 
 export function slugGiftId(raw: string): string {
@@ -97,6 +103,17 @@ export function slugGiftId(raw: string): string {
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_|_$/g, "")
     .slice(0, 64);
+}
+
+/** "Myth Masks" → "Myth Mask", "Lol Pops" → "Lol Pop" */
+function singularGiftName(name: string): string {
+  const s = String(name || "").trim();
+  if (!s) return s;
+  // common English plurals used by TG Gifts ("Myth Masks", "Mirage Lamps")
+  if (/ies$/i.test(s)) return s.replace(/ies$/i, "y");
+  if (/ses$/i.test(s)) return s.replace(/es$/i, "");
+  if (/s$/i.test(s) && !/ss$/i.test(s)) return s.replace(/s$/i, "");
+  return s;
 }
 
 export function findNftCollection(opts: {
@@ -116,23 +133,32 @@ export function findNftCollection(opts: {
     m.nameEn,
     m.short,
     m.shortName,
+    m.short_name,
   ]
     .filter((x) => typeof x === "string" && String(x).trim())
     .map((x) => String(x).replace(/\s*#\d+\s*$/, "").trim());
 
   for (const raw of candidates) {
-    const byId = getNftCollection(raw) || getNftCollection(slugGiftId(raw));
+    const byId =
+      getNftCollection(raw) ||
+      getNftCollection(slugGiftId(raw)) ||
+      getNftCollection(slugGiftId(singularGiftName(raw)));
     if (byId) return byId;
-    const norm = raw.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
-    const compact = norm.replace(/\s+/g, "");
-    const hit = NFT_COLLECTIONS.find(
-      (c) =>
-        c.id === slugGiftId(raw) ||
-        c.nameEn.toLowerCase() === norm ||
-        c.nameRu.toLowerCase() === norm ||
-        c.nameEn.toLowerCase().replace(/\s+/g, "") === compact ||
-        c.nameRu.toLowerCase().replace(/\s+/g, "") === compact,
-    );
+    const compact = normalizeGiftKey(raw);
+    const compactSing = normalizeGiftKey(singularGiftName(raw));
+    const hit = NFT_COLLECTIONS.find((c) => {
+      const cid = normalizeGiftKey(c.id);
+      const cen = normalizeGiftKey(c.nameEn);
+      const cru = normalizeGiftKey(c.nameRu);
+      return (
+        cid === compact ||
+        cid === compactSing ||
+        cen === compact ||
+        cen === compactSing ||
+        cru === compact ||
+        cru === compactSing
+      );
+    });
     if (hit) return hit;
   }
   return undefined;
@@ -500,22 +526,41 @@ export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): P
             }
           }
           if (existing) {
-            // Only fill if missing, or TG floor is fresher signal when portal missing;
-            // if portal price exists keep portal, but if ours is 0 use TG floor.
-            if (!(existing.valueTon > 0)) {
+            // Fill missing / broken (0.1 fallback) prices from free TG Gifts floor
+            if (!(existing.valueTon > 0.5)) {
               existing.valueTon = floor;
               tgUpdated++;
             }
-            // If portal exists but TG is within reasonable band, keep portal (user wants Portals).
-            // Optional: if portal is 0 we already set.
           } else {
-            const id = slugGiftId(name) || slugGiftId(slug) || norm;
-            if (!id || byId.has(id)) continue;
+            // Prefer singular snake id: "Myth Masks" → myth_mask (matches deposit itemId)
+            const singular = singularGiftName(name);
+            const id =
+              slugGiftId(singular) ||
+              slugGiftId(name) ||
+              slugGiftId(slug) ||
+              norm;
+            if (!id) continue;
+            // Avoid duplicate under different spelling (myth_mask vs mythmask)
+            let dup: NftCollection | undefined;
+            for (const c of byId.values()) {
+              if (normalizeGiftKey(c.id) === normalizeGiftKey(id) || normalizeGiftKey(c.nameEn) === normName) {
+                dup = c;
+                break;
+              }
+            }
+            if (dup) {
+              if (!(dup.valueTon > 0.5)) {
+                dup.valueTon = floor;
+                tgUpdated++;
+              }
+              continue;
+            }
+            const displayName = singular || name;
             const rarity = rarityByPrice(floor);
             const row: NftCollection = {
               id,
-              nameRu: name,
-              nameEn: name,
+              nameRu: displayName,
+              nameEn: displayName,
               valueTon: floor,
               rarity,
               piecesCount: 9,
@@ -523,7 +568,9 @@ export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): P
             };
             byId.set(id, row);
             byNorm.set(normalizeGiftKey(id), row);
+            byNorm.set(norm, row);
             byNorm.set(normName, row);
+            byNorm.set(normalizeGiftKey(displayName), row);
             tgAdded++;
             added++;
           }

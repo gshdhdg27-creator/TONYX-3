@@ -315,16 +315,19 @@ type PortalGift = {
   tgmrkt_price_ton?: number;
 };
 
-/** Prefer cheapest available floor-style price from portal */
+/**
+ * Price priority for inventory (match Portals market first):
+ * 1) portal_price_ton  — Portals marketplace
+ * 2) floor_price_ton   — aggregate floor from data pack
+ * 3) getgems / tgmrkt
+ * User complained min-of-all was lower than Portals UI.
+ */
 function pickPortalPrice(g: PortalGift): number {
-  const candidates = [
-    g.floor_price_ton,
-    g.portal_price_ton,
-    g.getgems_price_ton,
-    g.tgmrkt_price_ton,
-  ].filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v > 0);
-  if (!candidates.length) return 0;
-  return Math.min(...candidates);
+  const preferred = [g.portal_price_ton, g.floor_price_ton, g.getgems_price_ton, g.tgmrkt_price_ton];
+  for (const v of preferred) {
+    if (typeof v === "number" && Number.isFinite(v) && v > 0) return v;
+  }
+  return 0;
 }
 
 function titleCaseName(short: string, full?: string): string {

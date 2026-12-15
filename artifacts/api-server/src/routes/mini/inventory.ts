@@ -84,6 +84,115 @@ function buildCollections(progress: NftCollections | null | undefined) {
   });
 }
 
+
+/** Rebuild changes.tg asset URLs from gift base + attr names (fixes old deposits). */
+function giftAssetBase(m: Record<string, unknown>, colName?: string | null): string {
+  const candidates = [
+    m.tgBaseName,
+    m.collectionName,
+    typeof m.giftName === "string" ? String(m.giftName).replace(/\s*#\d+\s*$/, "").trim() : null,
+    colName,
+  ];
+  for (const c of candidates) {
+    if (typeof c === "string" && c.trim()) return c.trim();
+  }
+  return "";
+}
+
+function rebuildModelUrl(base: string, model: string | null | undefined): string | null {
+  if (!base || !model) return null;
+  return `https://api.changes.tg/model/${encodeURIComponent(base)}/${encodeURIComponent(model)}.png?size=256`;
+}
+function rebuildSymbolUrl(base: string, symbol: string | null | undefined): string | null {
+  if (!base || !symbol) return null;
+  return `https://api.changes.tg/symbol/${encodeURIComponent(base)}/${encodeURIComponent(symbol)}.png?size=128`;
+}
+function rebuildPatternUrl(base: string, symbol: string | null | undefined): string | null {
+  if (!base || !symbol) return null;
+  return `https://api.changes.tg/pattern/${encodeURIComponent(base)}/${encodeURIComponent(symbol)}.png?size=128`;
+}
+
+type BackdropColors = { center: string; edge: string };
+const backdropColorCache = new Map<string, BackdropColors | null>();
+const backdropFetchInflight = new Map<string, Promise<BackdropColors | null>>();
+
+function rgbOrHexToCss(v: unknown): string | null {
+  if (typeof v === "string" && /^#?[0-9a-fA-F]{6}$/.test(v.trim())) {
+    return v.startsWith("#") ? v : `#${v}`;
+  }
+  if (typeof v === "number" && Number.isFinite(v)) {
+    const n = Math.max(0, Math.min(0xffffff, Math.trunc(v))) >>> 0;
+    return `#${n.toString(16).padStart(6, "0")}`;
+  }
+  return null;
+}
+
+function normAttr(s: string): string {
+  return s.toLowerCase().replace(/[''`]/g, "").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+}
+
+/** Look up backdrop center/edge colors from changes.tg (cached). */
+async function lookupBackdropColors(giftBase: string, backdropName: string): Promise<BackdropColors | null> {
+  if (!giftBase || !backdropName) return null;
+  const key = `${giftBase}::${backdropName}`.toLowerCase();
+  if (backdropColorCache.has(key)) return backdropColorCache.get(key) ?? null;
+  const existing = backdropFetchInflight.get(key);
+  if (existing) return existing;
+
+  const p = (async (): Promise<BackdropColors | null> => {
+    const bases = Array.from(new Set([
+      giftBase,
+      giftBase.replace(/\s+/g, " ").trim(),
+    ]));
+    for (const b of bases) {
+      const urls = [
+        `https://api.changes.tg/backdrops/${encodeURIComponent(b)}?sorted`,
+        `https://api.changes.tg/backdrops/${encodeURIComponent(b.toLowerCase().replace(/\s+/g, "_"))}?sorted`,
+      ];
+      for (const url of urls) {
+        try {
+          const res = await fetch(url, {
+            headers: { Accept: "application/json", "User-Agent": "TONYX/1.0" },
+            signal: AbortSignal.timeout(8_000),
+          });
+          if (!res.ok) continue;
+          const rows = (await res.json()) as Array<Record<string, unknown>>;
+          if (!Array.isArray(rows)) continue;
+          const target = normAttr(backdropName);
+          const hit = rows.find((r) => normAttr(String(r.name || "")) === target);
+          if (!hit) continue;
+          const hex = (hit.hex as Record<string, unknown> | undefined) ?? {};
+          const center =
+            rgbOrHexToCss(hex.centerColor) ||
+            rgbOrHexToCss(hit.centerColor) ||
+            rgbOrHexToCss(hit.center_color);
+          const edge =
+            rgbOrHexToCss(hex.edgeColor) ||
+            rgbOrHexToCss(hit.edgeColor) ||
+            rgbOrHexToCss(hit.edge_color);
+          if (center && edge) {
+            const out = { center, edge };
+            backdropColorCache.set(key, out);
+            return out;
+          }
+        } catch {
+          /* try next */
+        }
+      }
+    }
+    backdropColorCache.set(key, null);
+    return null;
+  })();
+
+  backdropFetchInflight.set(key, p);
+  try {
+    return await p;
+  } finally {
+    backdropFetchInflight.delete(key);
+  }
+}
+
+
 function mapInvItem(it: {
   id: number;
   itemType: string;
@@ -102,8 +211,19 @@ function mapInvItem(it: {
     col?.nameEn ||
     col?.nameRu ||
     null;
-  // Live portal price first — never freeze on old meta.valueTon when catalog has gift
+  const model = typeof m.model === "string" && m.model.trim() ? m.model.trim() : null;
+  const symbol = typeof m.symbol === "string" && m.symbol.trim() ? m.symbol.trim() : null;
+  const backdrop = typeof m.backdrop === "string" && m.backdrop.trim() ? m.backdrop.trim() : null;
+  const base = giftAssetBase(m, collectionName);
+
+  // Always rebuild image URLs from names — fixes broken/old deposit links
+  const modelImageUrl = rebuildModelUrl(base, model) || (typeof m.modelImageUrl === "string" ? m.modelImageUrl : null);
+  const symbolImageUrl = rebuildSymbolUrl(base, symbol) || (typeof m.symbolImageUrl === "string" ? m.symbolImageUrl : null);
+  const patternImageUrl = rebuildPatternUrl(base, symbol) || (typeof m.patternImageUrl === "string" ? m.patternImageUrl : null);
+
+  // Live portal price first — never freeze on old meta.valueTon
   const v = resolveGiftValueTon(it.itemId, m);
+
   return {
     id: it.id,
     itemType: it.itemType,
@@ -113,19 +233,19 @@ function mapInvItem(it: {
     nameRu: (m.giftName as string) || col?.nameRu || it.itemId,
     nameEn: collectionName || col?.nameEn || it.itemId,
     valueTon: Number.isFinite(v) && v > 0 ? v : 0,
-    imageUrl: (m.modelImageUrl as string) || (m.imageUrl as string) || col?.imageUrl || null,
-    modelImageUrl: (m.modelImageUrl as string) || null,
-    symbolImageUrl: (m.symbolImageUrl as string) || null,
-    patternImageUrl: (m.patternImageUrl as string) || null,
+    imageUrl: modelImageUrl || (m.imageUrl as string) || col?.imageUrl || null,
+    modelImageUrl,
+    symbolImageUrl,
+    patternImageUrl,
     rarity: col?.rarity ?? null,
     number: m.giftNumber != null ? Number(m.giftNumber) : m.number != null ? Number(m.number) : null,
-    model: (m.model as string) || null,
-    backdrop: (m.backdrop as string) || null,
-    symbol: (m.symbol as string) || null,
+    model,
+    backdrop,
+    symbol,
     backdropCenter: (m.backdropCenter as string) || null,
     backdropEdge: (m.backdropEdge as string) || null,
     collectionName,
-    kind: m.kind === "tg_gift" || Boolean(m.model && m.symbol && m.backdrop) ? "tg_gift" : null,
+    kind: m.kind === "tg_gift" || Boolean(model && symbol && backdrop) ? "tg_gift" : null,
     ownedGiftId: (m.ownedGiftId as string) || null,
     realTgGift: Boolean(m.realTgGift),
     listed,
@@ -155,12 +275,55 @@ router.get("/", async (_req: Request, res: Response) => {
 
     // valueTon = portal floor (inventory UI)
     // stakeValueTon = (model+symbol+backdrop)/3.5 (for arena/spin bets)
+    // Also repair old gifts: images + backdrop colors
     const mapped = [];
     for (const it of allItems) {
       const base = mapInvItem(it) as ReturnType<typeof mapInvItem> & { stakeValueTon?: number };
-      const meta = (it.meta ?? {}) as Record<string, unknown>;
+      const meta = { ...((it.meta ?? {}) as Record<string, unknown>) };
       const floor = resolveGiftValueTon(it.itemId, meta);
       if (floor > 0) base.valueTon = floor;
+
+      // Fill missing backdrop colors from changes.tg for old deposits
+      let colorsRepaired = false;
+      const giftBase = giftAssetBase(meta, base.collectionName);
+      const backdropName = typeof base.backdrop === "string" ? base.backdrop : "";
+      if (giftBase && backdropName && (!base.backdropCenter || !base.backdropEdge)) {
+        try {
+          const colors = await lookupBackdropColors(giftBase, backdropName);
+          if (colors) {
+            base.backdropCenter = colors.center;
+            base.backdropEdge = colors.edge;
+            colorsRepaired = true;
+          }
+        } catch { /* keep defaults */ }
+      }
+
+      // Persist repaired images/colors/price into meta (best-effort, non-blocking)
+      const modelUrl = base.modelImageUrl;
+      const symbolUrl = base.symbolImageUrl;
+      const patternUrl = base.patternImageUrl;
+      const needPersist =
+        colorsRepaired ||
+        (floor > 0 && Number(meta.valueTon) !== floor) ||
+        (modelUrl && meta.modelImageUrl !== modelUrl) ||
+        (symbolUrl && meta.symbolImageUrl !== symbolUrl) ||
+        (patternUrl && meta.patternImageUrl !== patternUrl);
+      if (needPersist) {
+        if (floor > 0) meta.valueTon = floor;
+        if (modelUrl) meta.modelImageUrl = modelUrl;
+        if (symbolUrl) meta.symbolImageUrl = symbolUrl;
+        if (patternUrl) meta.patternImageUrl = patternUrl;
+        if (base.imageUrl) meta.imageUrl = base.imageUrl;
+        if (base.backdropCenter) meta.backdropCenter = base.backdropCenter;
+        if (base.backdropEdge) meta.backdropEdge = base.backdropEdge;
+        meta.kind = "tg_gift";
+        void db
+          .update(miniUserInventoryTable)
+          .set({ meta })
+          .where(eq(miniUserInventoryTable.id, it.id))
+          .catch(() => {});
+      }
+
       try {
         const stake = await resolveUniqueGiftValueTon(it.itemId, meta, { min: 0.1 });
         base.stakeValueTon = stake > 0 ? stake : floor;

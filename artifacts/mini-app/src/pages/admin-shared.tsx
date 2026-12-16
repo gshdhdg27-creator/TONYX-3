@@ -127,6 +127,7 @@ export const TABS = [
   { id:5, icon:"🔍", label:"Игроки" },
   { id:6, icon:"📦", label:"Кейсы" },
   { id:7, icon:"🎁", label:"NFT" },
+  { id:8, icon:"🌐", label:"Portals" },
 ];
 
 export function TabNav({ active, onChange }: { active: number; onChange: (n: number)=>void }) {

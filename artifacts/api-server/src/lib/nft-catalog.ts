@@ -267,7 +267,13 @@ export async function resolveUniqueGiftValueTon(
   opts?: { min?: number },
 ): Promise<number> {
   const m = meta ?? {};
-  const col = findNftCollection({ itemId, meta: m });
+  const col =
+    findNftCollection({ itemId, meta: m }) ||
+    findNftCollection({
+      itemId: (m.tgBaseName as string) || (m.short_name as string) || itemId,
+      meta: m,
+      name: (m.collectionName as string) || (m.giftName as string) || null,
+    });
   const collectionId = col?.id || slugGiftId(String(itemId || m.tgBaseName || m.collectionName || ""));
   const floor = col && col.valueTon > 0 ? col.valueTon : 0;
   const modelName = (m.model as string) || (m.modelName as string) || null;
@@ -406,12 +412,15 @@ function applyLiveFloor(
     }
   }
   if (existing) {
-    // Live market wins when higher or when current is missing/stale low
-    if (!(existing.valueTon > 0.5) || floor > existing.valueTon * 1.02 || existing.valueTon < floor * 0.85) {
+    // Live market wins whenever it is higher (fixes stale ssamy2 3–5 TON)
+    if (floor > 0 && floor >= existing.valueTon) {
       if (Math.abs(existing.valueTon - floor) > 1e-6) {
         existing.valueTon = Math.round(floor * 10000) / 10000;
         return { updated: true, added: false };
       }
+    } else if (!(existing.valueTon > 0.5) && floor > 0) {
+      existing.valueTon = Math.round(floor * 10000) / 10000;
+      return { updated: true, added: false };
     }
     return { updated: false, added: false };
   }
@@ -530,32 +539,35 @@ export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): P
     let updated = 0;
     let added = 0;
 
+    // ssamy2: names/images. Price often STALE (3–5 TON) — live sources overwrite below.
     for (const g of data.upgraded) {
       const id = (g.short_name || "").trim().toLowerCase();
       if (!id) continue;
       const price = pickPortalPrice(g);
-      if (!(price > 0)) continue;
-
+      const name = titleCaseName(id, g.full_name);
       const existing = byId.get(id);
       if (existing) {
-        if (Math.abs(existing.valueTon - price) > 1e-6) {
-          existing.valueTon = price;
-          updated++;
-        }
         if (RARITY_OVERRIDE[id]) existing.rarity = RARITY_OVERRIDE[id];
         if (g.full_name) {
           existing.nameEn = g.full_name;
           existing.nameRu = g.full_name;
         }
         if (!existing.imageUrl) existing.imageUrl = img(id);
+        // only fill missing price from ssamy2; never clobber a higher live floor
+        if (price > 0 && !(existing.valueTon > 0.5)) {
+          existing.valueTon = price;
+          updated++;
+        } else if (price > existing.valueTon * 1.05) {
+          existing.valueTon = price;
+          updated++;
+        }
       } else {
-        const name = titleCaseName(id, g.full_name);
-        const rarity = RARITY_OVERRIDE[id] ?? rarityByPrice(price);
+        const rarity = RARITY_OVERRIDE[id] ?? rarityByPrice(price > 0 ? price : 8);
         byId.set(id, {
           id,
           nameRu: name,
           nameEn: name,
-          valueTon: price,
+          valueTon: price > 0 ? price : 0,
           rarity,
           piecesCount: 9,
           imageUrl: img(id),
@@ -688,14 +700,25 @@ export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): P
       console.warn("[nft-catalog] TG Gifts floors failed:", e);
     }
 
+    // CRITICAL: commit byId into the exported catalog (was missing — prices never applied!)
+    const next = Array.from(byId.values()).sort((a, b) => a.id.localeCompare(b.id));
+    NFT_COLLECTIONS = next;
+    NFT_COLLECTION_IDS = next.map((c) => c.id);
+
     lastPortalSyncAt = Date.now();
     lastPortalError = null;
     lastSyncUpdated = updated;
     lastSyncAdded = added;
 
-    if (updated || added) {
-      console.log(`[nft-catalog] portal sync: updated=${updated} added=${added} total=${next.length}`);
-    }
+    const sample = next.filter((c) =>
+      ["chill_flame", "lol_pop", "jolly_chimp", "bday_candle"].includes(c.id),
+    );
+    console.log(
+      `[nft-catalog] portal sync: updated=${updated} added=${added} total=${next.length}` +
+        (sample.length
+          ? ` sample=${sample.map((c) => c.id + "=" + c.valueTon).join(",")}`
+          : ""),
+    );
   })();
 
   try {

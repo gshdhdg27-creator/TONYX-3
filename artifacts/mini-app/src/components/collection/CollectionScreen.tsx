@@ -45,6 +45,22 @@ const PUZZLE_SIZE = 152;
 const SEEN_KEY = "tonyx_collection_seen_v1";
 
 type SeenMap = Record<string, number[]>;
+type SortFilter =
+  | "cheap"
+  | "expensive"
+  | "almost"
+  | "has_parts"
+  | "ready"
+  | "all";
+
+const FILTERS: { key: SortFilter; label: string }[] = [
+  { key: "cheap", label: "Дешёвые" },
+  { key: "expensive", label: "Дорогие" },
+  { key: "almost", label: "Почти собраны" },
+  { key: "has_parts", label: "Есть части" },
+  { key: "ready", label: "Готово" },
+  { key: "all", label: "Все" },
+];
 
 function loadSeen(): SeenMap {
   try {
@@ -193,6 +209,44 @@ function PuzzleBoard({
   );
 }
 
+function sortCollections(list: InventoryCollection[], filter: SortFilter): InventoryCollection[] {
+  let items = [...list];
+
+  if (filter === "has_parts") {
+    items = items.filter((c) => (c.owned ?? 0) > 0 && !c.canClaim);
+  } else if (filter === "almost") {
+    items = items.filter((c) => (c.owned ?? 0) >= 6 && (c.owned ?? 0) < 9);
+  } else if (filter === "ready") {
+    items = items.filter((c) => c.canClaim);
+  }
+
+  if (filter === "expensive") {
+    items.sort((a, b) => (b.valueTon ?? 0) - (a.valueTon ?? 0));
+  } else if (filter === "almost") {
+    // closest to complete first, then by price asc
+    items.sort((a, b) => {
+      const da = 9 - (a.owned ?? 0);
+      const db = 9 - (b.owned ?? 0);
+      if (da !== db) return da - db;
+      return (a.valueTon ?? 0) - (b.valueTon ?? 0);
+    });
+  } else if (filter === "has_parts") {
+    items.sort((a, b) => {
+      const oa = a.owned ?? 0;
+      const ob = b.owned ?? 0;
+      if (ob !== oa) return ob - oa;
+      return (a.valueTon ?? 0) - (b.valueTon ?? 0);
+    });
+  } else if (filter === "ready") {
+    items.sort((a, b) => (a.valueTon ?? 0) - (b.valueTon ?? 0));
+  } else {
+    // cheap / all — от дешёвых к дорогим
+    items.sort((a, b) => (a.valueTon ?? 0) - (b.valueTon ?? 0));
+  }
+
+  return items;
+}
+
 export default function CollectionScreen() {
   const setView = useGameStore((s) => s.setView);
   const cached = getInventoryCache();
@@ -201,6 +255,7 @@ export default function CollectionScreen() {
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [animMap, setAnimMap] = useState<Record<string, number[]>>({});
+  const [filter, setFilter] = useState<SortFilter>("cheap");
   const seenRef = useRef<SeenMap>(loadSeen());
 
   async function load() {
@@ -279,6 +334,8 @@ export default function CollectionScreen() {
     }
   }
 
+  const visible = useMemo(() => sortCollections(list, filter), [list, filter]);
+
   const styles = useMemo(
     () => `
       @keyframes nftPulse {
@@ -313,6 +370,7 @@ export default function CollectionScreen() {
       }
       .puzzle-side-fx.left { left: -6px; }
       .puzzle-side-fx.right { right: -6px; animation-delay: 0.08s; }
+      .collection-filters::-webkit-scrollbar { display: none; }
     `,
     [],
   );
@@ -322,161 +380,296 @@ export default function CollectionScreen() {
       className="collection-screen"
       style={{
         height: "calc(100dvh - 74px)",
-        overflowY: "auto",
-        WebkitOverflowScrolling: "touch",
-        touchAction: "pan-y",
-        paddingBottom: 24,
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
       }}
     >
       <style>{styles}</style>
 
+      {/* Header */}
       <div
         style={{
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: "14px 16px",
-          position: "sticky",
-          top: 0,
-          zIndex: 5,
-          background: "rgba(11,15,20,0.92)",
-          backdropFilter: "blur(8px)",
+          padding: "12px 16px 8px",
+          flexShrink: 0,
+          background: "rgba(11,15,20,0.96)",
         }}
       >
         <span style={{ fontWeight: 800, fontSize: 17, color: "#f1f5f9" }}>
           🏆 NFT Collection
         </span>
+        <span style={{ fontSize: 12, fontWeight: 700, color: "#94a3b8" }}>
+          {list.length} подарков
+        </span>
+      </div>
+
+      {/* Filters — как у карточек магов */}
+      <div
+        className="collection-filters"
+        style={{
+          display: "flex",
+          gap: 6,
+          padding: "8px 12px 10px",
+          flexShrink: 0,
+          background: "rgba(11,15,20,0.96)",
+          overflowX: "auto",
+          WebkitOverflowScrolling: "touch",
+          scrollbarWidth: "none",
+        }}
+      >
+        {FILTERS.map((f) => {
+          const active = filter === f.key;
+          return (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => {
+                haptic("light");
+                setFilter(f.key);
+              }}
+              style={{
+                flexShrink: 0,
+                padding: "7px 12px",
+                borderRadius: 10,
+                border: active
+                  ? "1px solid rgba(168,85,247,0.55)"
+                  : "1px solid rgba(255,255,255,0.07)",
+                background: active
+                  ? "linear-gradient(135deg,#7c3aed,#a855f7)"
+                  : "rgba(255,255,255,0.03)",
+                color: active ? "#fff" : "#8b8ba8",
+                fontSize: 11,
+                fontWeight: 800,
+                cursor: "pointer",
+                letterSpacing: 0.3,
+                transition: "all 0.15s",
+                whiteSpace: "nowrap",
+                fontFamily: "inherit",
+              }}
+            >
+              {f.label}
+            </button>
+          );
+        })}
       </div>
 
       {msg && (
         <div
           style={{
-            margin: "0 16px 12px",
-            padding: "12px 14px",
+            margin: "0 14px 8px",
+            padding: "10px 14px",
             borderRadius: 14,
             background: "rgba(34,197,94,0.16)",
             color: "#4ade80",
             fontSize: 13,
             fontWeight: 700,
+            flexShrink: 0,
           }}
         >
           {msg}
         </div>
       )}
 
-      <div style={{ padding: "4px 14px 20px", display: "flex", flexDirection: "column", gap: 16 }}>
-        {list.map((c) => {
-          const can = c.canClaim;
-          const busy = claimingId === c.id;
-          const progress = Math.round((c.owned / 9) * 100);
-          const animIdx = new Set(animMap[c.id] ?? []);
-
-          return (
-            <div
-              key={c.id}
-              style={{
-                display: "flex",
-                gap: 14,
-                background: "linear-gradient(145deg, rgba(17,24,39,0.98), rgba(15,23,42,0.95))",
-                border: can
-                  ? "1px solid rgba(34,197,94,0.55)"
-                  : "1px solid rgba(168,85,247,0.28)",
-                borderRadius: 22,
-                padding: 14,
-                minHeight: 172,
-                boxShadow: can
-                  ? "0 0 24px rgba(34,197,94,0.12)"
-                  : "0 8px 24px rgba(0,0,0,0.25)",
-              }}
-            >
-              <PuzzleBoard
-                nftId={c.id}
-                imageUrl={c.imageUrl}
-                pieces={c.pieces ?? []}
-                animateIdx={animIdx}
-              />
-
-              <div
+      {/* Scrollable list — большой padding снизу, чтобы меню не перекрывало */}
+      <div
+        style={{
+          flex: 1,
+          overflowY: "auto",
+          WebkitOverflowScrolling: "touch",
+          touchAction: "pan-y",
+          padding: "4px 14px",
+          paddingBottom: "calc(110px + env(safe-area-inset-bottom, 0px))",
+          display: "flex",
+          flexDirection: "column",
+          gap: 16,
+        }}
+      >
+        {visible.length === 0 ? (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              paddingTop: 48,
+              gap: 10,
+            }}
+          >
+            <div style={{ fontSize: 36 }}>🧩</div>
+            <div style={{ fontSize: 14, color: "#64748b", fontWeight: 700, textAlign: "center" }}>
+              {filter === "ready"
+                ? "Нет готовых к сборке"
+                : filter === "has_parts" || filter === "almost"
+                  ? "Пока нет подходящих коллекций"
+                  : "Коллекция пуста"}
+            </div>
+            {filter !== "cheap" && filter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setFilter("cheap")}
                 style={{
-                  flex: 1,
-                  minWidth: 0,
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "space-between",
+                  marginTop: 4,
+                  padding: "9px 18px",
+                  borderRadius: 12,
+                  border: "none",
+                  background: "linear-gradient(135deg,#7c3aed,#a855f7)",
+                  color: "#fff",
+                  fontSize: 13,
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  fontFamily: "inherit",
                 }}
               >
-                <div>
-                  <div style={{ fontSize: 15, fontWeight: 800, color: "#f8fafc", marginBottom: 4, lineHeight: 1.25 }}>
-                    {c.nameRu}
-                  </div>
-                  <div style={{ fontSize: 11, color: "#94a3b8", lineHeight: 1.4, marginBottom: 8 }}>
-                    {DESC[c.id] ?? "Коллекционный NFT. Собери 9 частей."}
-                  </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-                    <span
-                      style={{
-                        fontSize: 12,
-                        fontWeight: 800,
-                        color: "#fbbf24",
-                        background: "rgba(251,191,36,0.12)",
-                        border: "1px solid rgba(251,191,36,0.25)",
-                        borderRadius: 8,
-                        padding: "3px 8px",
-                      }}
-                    >
-                      ≈ {c.valueTon} TON
-                    </span>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: "#c4b5fd" }}>
-                      Собрано {c.owned}/9
-                    </span>
-                  </div>
-                </div>
+                Показать все →
+              </button>
+            )}
+          </div>
+        ) : (
+          visible.map((c) => {
+            const can = c.canClaim;
+            const busy = claimingId === c.id;
+            const progress = Math.round((c.owned / 9) * 100);
+            const animIdx = new Set(animMap[c.id] ?? []);
 
-                <div style={{ marginTop: 8, marginBottom: 8 }}>
-                  <div style={{ height: 6, borderRadius: 99, background: "rgba(51,65,85,0.6)", overflow: "hidden" }}>
-                    <div
-                      style={{
-                        width: `${progress}%`,
-                        height: "100%",
-                        background: can
-                          ? "linear-gradient(90deg,#16a34a,#22c55e)"
-                          : "linear-gradient(90deg,#7c3aed,#a855f7)",
-                        transition: "width 0.4s ease",
-                      }}
-                    />
-                  </div>
-                </div>
+            return (
+              <div
+                key={c.id}
+                style={{
+                  display: "flex",
+                  gap: 14,
+                  background: "linear-gradient(145deg, rgba(17,24,39,0.98), rgba(15,23,42,0.95))",
+                  border: can
+                    ? "1px solid rgba(34,197,94,0.55)"
+                    : "1px solid rgba(168,85,247,0.28)",
+                  borderRadius: 22,
+                  padding: 14,
+                  minHeight: 172,
+                  boxShadow: can
+                    ? "0 0 24px rgba(34,197,94,0.12)"
+                    : "0 8px 24px rgba(0,0,0,0.25)",
+                }}
+              >
+                <PuzzleBoard
+                  nftId={c.id}
+                  imageUrl={c.imageUrl}
+                  pieces={c.pieces ?? []}
+                  animateIdx={animIdx}
+                />
 
-                <button
-                  type="button"
-                  disabled={!can || busy}
-                  onClick={() => {
-                    haptic("light");
-                    onClaim(c.id);
-                  }}
+                <div
                   style={{
-                    width: "100%",
-                    padding: "11px 0",
-                    borderRadius: 12,
-                    border: "none",
-                    fontFamily: "inherit",
-                    fontWeight: 800,
-                    fontSize: 13,
-                    cursor: can ? "pointer" : "not-allowed",
-                    color: can ? "#fff" : "#64748b",
-                    background: can
-                      ? "linear-gradient(135deg,#16a34a,#22c55e)"
-                      : "rgba(51,65,85,0.55)",
-                    animation: can ? "nftPulse 1.6s ease infinite" : "none",
-                    opacity: busy ? 0.7 : 1,
+                    flex: 1,
+                    minWidth: 0,
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
                   }}
                 >
-                  {busy ? "…" : can ? "Получить" : "Собери 9/9"}
-                </button>
+                  <div>
+                    <div
+                      style={{
+                        fontSize: 15,
+                        fontWeight: 800,
+                        color: "#f8fafc",
+                        marginBottom: 4,
+                        lineHeight: 1.25,
+                      }}
+                    >
+                      {c.nameRu}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        color: "#94a3b8",
+                        lineHeight: 1.4,
+                        marginBottom: 8,
+                      }}
+                    >
+                      {DESC[c.id] ?? "Коллекционный NFT. Собери 9 частей."}
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: 8,
+                        alignItems: "center",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 800,
+                          color: "#fbbf24",
+                          background: "rgba(251,191,36,0.12)",
+                          border: "1px solid rgba(251,191,36,0.25)",
+                          borderRadius: 8,
+                          padding: "3px 8px",
+                        }}
+                      >
+                        ≈ {c.valueTon} TON
+                      </span>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: "#c4b5fd" }}>
+                        Собрано {c.owned}/9
+                      </span>
+                    </div>
+                  </div>
+
+                  <div style={{ marginTop: 8, marginBottom: 8 }}>
+                    <div
+                      style={{
+                        height: 6,
+                        borderRadius: 99,
+                        background: "rgba(51,65,85,0.6)",
+                        overflow: "hidden",
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: `${progress}%`,
+                          height: "100%",
+                          background: can
+                            ? "linear-gradient(90deg,#16a34a,#22c55e)"
+                            : "linear-gradient(90deg,#7c3aed,#a855f7)",
+                          transition: "width 0.4s ease",
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={!can || busy}
+                    onClick={() => {
+                      haptic("light");
+                      onClaim(c.id);
+                    }}
+                    style={{
+                      width: "100%",
+                      padding: "11px 0",
+                      borderRadius: 12,
+                      border: "none",
+                      fontFamily: "inherit",
+                      fontWeight: 800,
+                      fontSize: 13,
+                      cursor: can ? "pointer" : "not-allowed",
+                      color: can ? "#fff" : "#64748b",
+                      background: can
+                        ? "linear-gradient(135deg,#16a34a,#22c55e)"
+                        : "rgba(51,65,85,0.55)",
+                      animation: can ? "nftPulse 1.6s ease infinite" : "none",
+                      opacity: busy ? 0.7 : 1,
+                    }}
+                  >
+                    {busy ? "…" : can ? "Получить" : "Собери 9/9"}
+                  </button>
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
     </div>
   );

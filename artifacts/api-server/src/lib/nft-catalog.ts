@@ -213,10 +213,17 @@ async function loadComponentPrices(collectionId: string): Promise<ComponentPrice
   if (inflight) return inflight;
 
   const p = (async (): Promise<ComponentPrices> => {
+    // Main path + quarantine (myth_mask / mirage_lamp / etc. live only under quarantine/)
     const urls = [
       `https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/models/${id}/prices.json`,
       `https://fastly.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/models/${id}/prices.json`,
       `${PORTAL_BASE}/models/${id}/prices.json`,
+      `https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/quarantine/resolved_orphans/models_${id}/${id}/prices.json`,
+      `https://fastly.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/quarantine/resolved_orphans/models_${id}/${id}/prices.json`,
+      `${PORTAL_BASE}/quarantine/resolved_orphans/models_${id}/${id}/prices.json`,
+      `https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/quarantine/resolved_orphans/models_${id}/prices.json`,
+      `https://fastly.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/quarantine/resolved_orphans/models_${id}/prices.json`,
+      `${PORTAL_BASE}/quarantine/resolved_orphans/models_${id}/prices.json`,
     ];
     let models: Record<string, number> = {};
     let symbols: Record<string, number> = {};
@@ -234,10 +241,16 @@ async function loadComponentPrices(collectionId: string): Promise<ComponentPrice
           symbols?: Record<string, number>;
           backdrops?: Record<string, number>;
         };
-        models = data.models && typeof data.models === "object" ? data.models : {};
-        symbols = data.symbols && typeof data.symbols === "object" ? data.symbols : {};
-        backdrops = data.backdrops && typeof data.backdrops === "object" ? data.backdrops : {};
-        break;
+        const m = data.models && typeof data.models === "object" ? data.models : {};
+        const s = data.symbols && typeof data.symbols === "object" ? data.symbols : {};
+        const b = data.backdrops && typeof data.backdrops === "object" ? data.backdrops : {};
+        // Accept only if we actually got model prices (empty quarantine junk skipped)
+        if (Object.keys(m).length > 0 || Object.keys(s).length > 0 || Object.keys(b).length > 0) {
+          models = m;
+          symbols = s;
+          backdrops = b;
+          break;
+        }
       } catch {
         /* try next */
       }
@@ -256,10 +269,11 @@ async function loadComponentPrices(collectionId: string): Promise<ComponentPrice
 }
 
 /**
- * Unique gift valuation (stakes + inventory + sales):
+ * Unique gift valuation (inventory + stakes + sales + admin):
  *   (modelPrice + symbolPrice + backdropPrice) / 3.5
- * Precise to 4 decimals. Missing parts skipped.
- * If no parts → precise portal collection price (not integer Fragment floors).
+ * Exact to 4 decimals — no whole-number rounding.
+ * Expensive models raise the gift above collection floor.
+ * If no component prices → live collection floor.
  */
 export async function resolveUniqueGiftValueTon(
   itemId: string | null | undefined,

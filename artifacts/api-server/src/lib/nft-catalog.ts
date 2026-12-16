@@ -1,12 +1,15 @@
 /**
- * NFT catalog — live free floors (ssamy2 portal prices are often STALE):
- *   1) GiftsWatch tracker (Getgems floors with decimals, e.g. 7.39 / 7.46)
- *   2) Atlannn Fragment daily floors (https://atlannn.github.io/...)
+ * NFT catalog — live floors:
+ *   0) Portals Partners API (env PORTALS_PARTNER_TOKEN) — primary when available
+ *   1) GiftsWatch tracker (Getgems floors with decimals)
+ *   2) Atlannn Fragment daily floors
  *   3) tggifts.com floors-daily (Fragment, CC BY 4.0)
- *   4) ssamy2 Gifts_Details — names/images + only if not below live market
+ *   4) ssamy2 Gifts_Details — names/images only (prices often STALE)
  *
- * Inventory / sales: live market floor (precise decimals when available).
- * Stakes: (model + symbol + backdrop) / 3.5, never below live collection floor.
+ * Inventory / sales: live market floor.
+ * Stakes / unique: (model + symbol + backdrop) / 3.5, never below collection floor.
+ *
+ * Portals free tier: 1 req/s — we call floors + attribute-floors at most once per sync.
  */
 
 export type NftRarity = "common" | "rare" | "epic" | "legendary";
@@ -43,6 +46,17 @@ const ATLANNN_FLOORS_URLS = [
 
 /** GiftsWatch floor tracker — Getgems decimals (live-ish HTML) */
 const GIFTSWATCH_TRACKER_URL = "https://giftswatchdata.com/telegram-gift-floor-tracker";
+
+/** Portals Partners API — set PORTALS_PARTNER_TOKEN in Vercel env (never commit the key). */
+const PORTALS_API_BASE = "https://portal-market.com/partners";
+function portalsAuthHeader(): string | null {
+  const tok = (process.env.PORTALS_PARTNER_TOKEN || process.env.PORTALS_API_KEY || "").trim();
+  if (!tok) return null;
+  // accept raw key or already-prefixed
+  if (/^partners\s+/i.test(tok)) return tok;
+  return `partners ${tok}`;
+}
+
 
 const PHOTO_SHORT: Record<string, string> = {
   durov_cap: "durovs_cap",
@@ -93,6 +107,13 @@ type ComponentPrices = {
 };
 const componentCache = new Map<string, ComponentPrices>();
 const componentInFlight = new Map<string, Promise<ComponentPrices>>();
+
+/** Cached Portals attribute floors (models/symbols/backdrops) by collection short name */
+let portalsAttrCache: {
+  fetchedAt: number;
+  byCollection: Map<string, ComponentPrices>;
+} | null = null;
+
 
 export function getNftCollection(id: string): NftCollection | undefined {
   if (!id) return undefined;
@@ -213,6 +234,18 @@ async function loadComponentPrices(collectionId: string): Promise<ComponentPrice
   if (inflight) return inflight;
 
   const p = (async (): Promise<ComponentPrices> => {
+    // Prefer Portals attribute floors if we already synced them
+    if (portalsAttrCache && Date.now() - portalsAttrCache.fetchedAt < 20 * 60 * 1000) {
+      const hit =
+        portalsAttrCache.byCollection.get(normalizeGiftKey(id)) ||
+        portalsAttrCache.byCollection.get(id) ||
+        portalsAttrCache.byCollection.get(normalizeGiftKey(collectionId));
+      if (hit && (Object.keys(hit.models).length || Object.keys(hit.symbols).length || Object.keys(hit.backdrops).length)) {
+        componentCache.set(id, hit);
+        return hit;
+      }
+    }
+
     // Main path + quarantine (myth_mask / mirage_lamp / etc. live only under quarantine/)
     const urls = [
       `https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/models/${id}/prices.json`,
@@ -587,6 +620,129 @@ export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): P
         });
         added++;
       }
+    }
+
+    // --- 0) Portals Partners API (primary when token + subscription active) ---
+    try {
+      const auth = portalsAuthHeader();
+      if (auth) {
+        const res = await fetch(`${PORTALS_API_BASE}/collections/floors`, {
+          cache: "no-store",
+          headers: {
+            Accept: "application/json",
+            Authorization: auth,
+            "User-Agent": "TONYX/1.0",
+          },
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (res.status === 403) {
+          const body = await res.text().catch(() => "");
+          console.warn("[nft-catalog] Portals floors 403 (subscription/key not ready yet):", body.slice(0, 200));
+        } else if (res.ok) {
+          const data = (await res.json()) as Record<string, unknown>;
+          // Response shapes vary: { floorPrices: { plush_pepe: "8870" } } or { floors: {...} } or flat map
+          const raw =
+            (data.floorPrices as Record<string, unknown>) ||
+            (data.floor_prices as Record<string, unknown>) ||
+            (data.floors as Record<string, unknown>) ||
+            data;
+          let n = 0;
+          if (raw && typeof raw === "object") {
+            for (const [slug, val] of Object.entries(raw)) {
+              if (slug === "updated_at" || slug === "updatedAt") continue;
+              let floor = 0;
+              if (typeof val === "number") floor = val;
+              else if (typeof val === "string") floor = Number(val);
+              else if (val && typeof val === "object") {
+                const o = val as Record<string, unknown>;
+                floor = Number(o.floor_price ?? o.floor ?? o.price ?? o.gram ?? 0);
+              }
+              if (!(floor > 0)) continue;
+              const r = applyLiveFloor(byId, byNorm, slug, slug, floor);
+              if (r.updated || r.added) {
+                n++;
+                if (r.updated) updated++;
+                if (r.added) added++;
+              }
+            }
+          }
+          if (n) console.log(`[nft-catalog] Portals floors applied: ${n}`);
+
+          // Free tier 1 req/s — wait before attribute-floors
+          await new Promise((r) => setTimeout(r, 1100));
+          try {
+            const ar = await fetch(`${PORTALS_API_BASE}/collections/attribute-floors`, {
+              cache: "no-store",
+              headers: {
+                Accept: "application/json",
+                Authorization: auth,
+                "User-Agent": "TONYX/1.0",
+              },
+              signal: AbortSignal.timeout(20_000),
+            });
+            if (ar.ok) {
+              const ad = (await ar.json()) as {
+                attribute_floors?: Record<
+                  string,
+                  {
+                    models?: Record<string, string | number>;
+                    symbols?: Record<string, string | number>;
+                    backdrops?: Record<string, string | number>;
+                    backgrounds?: Record<string, string | number>;
+                  }
+                >;
+              };
+              const attr = ad.attribute_floors || (ad as unknown as Record<string, unknown>);
+              const byCollection = new Map<string, ComponentPrices>();
+              const toNumMap = (src?: Record<string, string | number>) => {
+                const out: Record<string, number> = {};
+                if (!src || typeof src !== "object") return out;
+                for (const [k, v] of Object.entries(src)) {
+                  const n = typeof v === "number" ? v : Number(v);
+                  if (Number.isFinite(n) && n > 0) out[k] = n;
+                }
+                return out;
+              };
+              if (attr && typeof attr === "object") {
+                for (const [coll, row] of Object.entries(attr as Record<string, any>)) {
+                  if (!row || typeof row !== "object") continue;
+                  if (coll === "updated_at" || coll === "models") continue;
+                  const models = toNumMap(row.models);
+                  const symbols = toNumMap(row.symbols);
+                  const backdrops = toNumMap(row.backdrops || row.backgrounds);
+                  byCollection.set(normalizeGiftKey(coll), {
+                    models,
+                    symbols,
+                    backdrops,
+                    fetchedAt: Date.now(),
+                  });
+                  // also by slug id form
+                  byCollection.set(slugGiftId(coll), {
+                    models,
+                    symbols,
+                    backdrops,
+                    fetchedAt: Date.now(),
+                  });
+                }
+              }
+              if (byCollection.size) {
+                portalsAttrCache = { fetchedAt: Date.now(), byCollection };
+                console.log(`[nft-catalog] Portals attribute-floors cached: ${byCollection.size} collections`);
+              }
+            } else {
+              console.warn("[nft-catalog] Portals attribute-floors HTTP", ar.status);
+            }
+          } catch (e) {
+            console.warn("[nft-catalog] Portals attribute-floors failed:", e);
+          }
+        } else {
+          console.warn("[nft-catalog] Portals floors HTTP", res.status);
+        }
+      } else {
+        console.log("[nft-catalog] PORTALS_PARTNER_TOKEN not set — skipping Portals API");
+      }
+    } catch (e) {
+      console.warn("[nft-catalog] Portals floors failed:", e);
     }
 
     // --- Live floors (primary): GiftsWatch Getgems + Atlannn Fragment + TG Gifts ---

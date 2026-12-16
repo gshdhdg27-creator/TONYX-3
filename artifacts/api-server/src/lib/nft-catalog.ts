@@ -507,7 +507,7 @@ export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): P
   error?: string;
 }> {
   const now = Date.now();
-  if (!opts?.force && lastPortalSyncAt > 0 && now - lastPortalSyncAt < 60_000 && !lastPortalError) {
+  if (!opts?.force && lastPortalSyncAt > 0 && now - lastPortalSyncAt < 30_000 && !lastPortalError) {
     return { ok: true, updated: 0, added: 0, total: NFT_COLLECTIONS.length };
   }
   if (syncInFlight) {
@@ -567,14 +567,13 @@ export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): P
           existing.nameRu = g.full_name;
         }
         if (!existing.imageUrl) existing.imageUrl = img(id);
-        // only fill missing price from ssamy2; never clobber a higher live floor
+        // ssamy2 prices are often STALE (4–5 TON). Only fill EMPTY slots.
+        // Live sources (Atlannn / TG Gifts / GiftsWatch) overwrite below.
         if (price > 0 && !(existing.valueTon > 0.5)) {
           existing.valueTon = price;
           updated++;
-        } else if (price > existing.valueTon * 1.05) {
-          existing.valueTon = price;
-          updated++;
         }
+        // NEVER raise from ssamy2 alone — live market may be higher or lower than pack
       } else {
         const rarity = RARITY_OVERRIDE[id] ?? rarityByPrice(price > 0 ? price : 8);
         byId.set(id, {
@@ -712,6 +711,73 @@ export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): P
       }
     } catch (e) {
       console.warn("[nft-catalog] TG Gifts floors failed:", e);
+    }
+
+    // --- Final pass: for every collection, take MAX with Atlannn+TG again by normalized key ---
+    // Fixes cases where first applyLiveFloor missed due to slug mismatch timing.
+    try {
+      const liveMax = new Map<string, number>();
+      const put = (key: string, floor: number) => {
+        if (!(floor > 0) || !key) return;
+        const n = normalizeGiftKey(key);
+        if (!n) return;
+        const prev = liveMax.get(n) || 0;
+        if (floor > prev) liveMax.set(n, floor);
+      };
+      // Atlannn
+      for (const url of ATLANNN_FLOORS_URLS) {
+        try {
+          const res = await fetch(url, {
+            cache: "no-store",
+            headers: { Accept: "application/json", "User-Agent": "TONYX/1.0" },
+            signal: AbortSignal.timeout(12_000),
+          });
+          if (!res.ok) continue;
+          const atl = (await res.json()) as { floors?: Record<string, { floor_gram?: number; floor_fixed_gram?: number }> };
+          if (!atl?.floors) continue;
+          for (const [slug, row] of Object.entries(atl.floors)) {
+            put(slug, Number(row?.floor_fixed_gram ?? row?.floor_gram ?? 0));
+          }
+          break;
+        } catch { /* next */ }
+      }
+      // TG Gifts
+      for (const url of TG_GIFTS_FLOORS_URLS) {
+        try {
+          const res = await fetch(url, {
+            cache: "no-store",
+            headers: {
+              Accept: "application/json",
+              "User-Agent": "TONYX/1.0 (attribution: TG Gifts tggifts.com)",
+            },
+            signal: AbortSignal.timeout(12_000),
+          });
+          if (!res.ok) continue;
+          const tgData = (await res.json()) as { collections?: Record<string, { name?: string; days?: unknown[] }> };
+          const cols = tgData?.collections;
+          if (!cols) continue;
+          for (const [slug, entry] of Object.entries(cols)) {
+            put(slug, latestTgGiftsFloor(entry));
+            if (entry?.name) put(entry.name, latestTgGiftsFloor(entry));
+          }
+          break;
+        } catch { /* next */ }
+      }
+
+      let forced = 0;
+      for (const c of byId.values()) {
+        const n1 = normalizeGiftKey(c.id);
+        const n2 = normalizeGiftKey(c.nameEn);
+        const live = Math.max(liveMax.get(n1) || 0, liveMax.get(n2) || 0);
+        if (live > 0 && live > c.valueTon) {
+          c.valueTon = Math.round(live * 10000) / 10000;
+          forced++;
+          updated++;
+        }
+      }
+      if (forced) console.log(`[nft-catalog] final live-max pass raised ${forced} collections`);
+    } catch (e) {
+      console.warn("[nft-catalog] final live-max pass failed:", e);
     }
 
     // CRITICAL: commit byId into the exported catalog (was missing — prices never applied!)

@@ -1,10 +1,14 @@
 /**
  * NFT catalog — free price sources:
- *   1) ssamy2 TelegramGiftsAssests (Portals/GetGems/TGMrkt)
- *   2) tggifts.com/data floors-daily (Fragment, CC BY 4.0)
- * Unique gifts (stakes): value = (model + symbol + backdrop) / 3.5 from models/{id}/prices.json
- * Inventory/collections: portal floor (cheapest).
- * Collection floor = portal floor (cheapest).
+ *   1) ssamy2 TelegramGiftsAssests (Portals/GetGems/TGMrkt) — precise decimals
+ *   2) tggifts.com/data floors-daily (Fragment, CC BY 4.0) — ONLY for gifts missing from ssamy2
+ *
+ * Inventory / collections / sales:
+ *   prefer unique = (model + symbol + backdrop) / 3.5 when attributes known
+ *   else precise portal_price_ton (not integer Fragment floors)
+ *
+ * Stakes (arena/spin): always (model + symbol + backdrop) / 3.5
+ * Never overwrite precise portal prices with rounded Fragment 8/9 TON.
  */
 
 export type NftRarity = "common" | "rare" | "epic" | "legendary";
@@ -245,10 +249,10 @@ async function loadComponentPrices(collectionId: string): Promise<ComponentPrice
 }
 
 /**
- * Unique gift valuation (stakes + live inventory estimate):
+ * Unique gift valuation (stakes + inventory + sales):
  *   (modelPrice + symbolPrice + backdropPrice) / 3.5
- * Never below collection floor (common attributes used to print ~0.86× floor).
- * Missing parts skipped; if none → collection floor from free sources.
+ * Precise to 4 decimals. Missing parts skipped.
+ * If no parts → precise portal collection price (not integer Fragment floors).
  */
 export async function resolveUniqueGiftValueTon(
   itemId: string | null | undefined,
@@ -276,6 +280,7 @@ export async function resolveUniqueGiftValueTon(
       if (sp != null) prices.push(sp);
       if (bp != null) prices.push(bp);
       if (prices.length > 0) {
+        // Always divide by 3.5 even if only 1–2 parts found (same rule as stakes)
         fromParts = prices.reduce((a, b) => a + b, 0) / 3.5;
       }
     } catch (e) {
@@ -283,16 +288,16 @@ export async function resolveUniqueGiftValueTon(
     }
   }
 
-  // Model formula, but never under collection floor (avoids 4 TON when floor is 8)
-  const raw = Math.max(fromParts, floor);
+  // Prefer precise model-based value; else portal floor. Do NOT inflate to Fragment integers.
+  const raw = fromParts > 0 ? fromParts : floor;
   if (raw > 0) {
-    return Math.max(opts?.min ?? 0, Math.round(raw * 1000) / 1000);
+    return Math.max(opts?.min ?? 0, Math.round(raw * 10000) / 10000);
   }
 
   // Last resort: meta (deposit-time estimate)
   const fallback = Number(m.valueTon) || Number(m.estimatedTon) || Number(m.priceTon) || 0;
   const v = Number.isFinite(fallback) && fallback > 0 ? fallback : 0;
-  return Math.max(opts?.min ?? 0, Math.round(v * 1000) / 1000);
+  return Math.max(opts?.min ?? 0, Math.round(v * 10000) / 10000);
 }
 
 /**
@@ -314,12 +319,12 @@ export function resolveGiftValueTon(
       name: (m.collectionName as string) || (m.giftName as string) || (m.nameEn as string) || null,
     });
   if (col && col.valueTon > 0) {
-    return Math.max(opts?.min ?? 0, Math.round(col.valueTon * 1000) / 1000);
+    return Math.max(opts?.min ?? 0, Math.round(col.valueTon * 10000) / 10000);
   }
   // Last resort only if gift not in portal catalog yet
   const fallback = Number(m.valueTon) || Number(m.estimatedTon) || Number(m.priceTon) || 0;
   const v = Number.isFinite(fallback) && fallback > 0 ? fallback : 0;
-  return Math.max(opts?.min ?? 0, Math.round(v * 1000) / 1000);
+  return Math.max(opts?.min ?? 0, Math.round(v * 10000) / 10000);
 }
 
 export function emptyPieces(count = 9): number[] {
@@ -349,15 +354,18 @@ type PortalGift = {
 };
 
 /**
- * Collection floor from free packs: strongest market signal.
- * ssamy2 portal_price can lag live Portals/Fragment (e.g. 4.75 vs ≥7.6 on UI).
+ * Precise collection price from ssamy2.
+ * Prefer portal_price_ton (matches Portals UI), then other markets.
+ * Keep full decimals — do NOT round to whole TON.
  */
 function pickPortalPrice(g: PortalGift): number {
-  const vals = [g.portal_price_ton, g.floor_price_ton, g.getgems_price_ton, g.tgmrkt_price_ton]
-    .map((v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0))
-    .filter((v) => v > 0);
-  if (!vals.length) return 0;
-  return Math.max(...vals);
+  const ordered = [g.portal_price_ton, g.floor_price_ton, g.getgems_price_ton, g.tgmrkt_price_ton];
+  for (const v of ordered) {
+    if (typeof v === "number" && Number.isFinite(v) && v > 0) {
+      return Math.round(v * 10000) / 10000; // 4 decimal places
+    }
+  }
+  return 0;
 }
 
 function titleCaseName(short: string, full?: string): string {
@@ -523,13 +531,11 @@ export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): P
             }
           }
           if (existing) {
-            // Fill missing / low pack prices from free TG Gifts floor (Fragment)
-            // If TG floor is meaningfully higher — trust it (ssamy2 can lag live markets)
-            if (!(existing.valueTon > 0.5) || floor > existing.valueTon * 1.15) {
-              if (floor > existing.valueTon) {
-                existing.valueTon = floor;
-                tgUpdated++;
-              }
+            // ONLY fill broken/missing prices. Never overwrite precise portal decimals
+            // with integer Fragment floors (that made every gift ~8 TON).
+            if (!(existing.valueTon > 0.5)) {
+              existing.valueTon = floor;
+              tgUpdated++;
             }
           } else {
             // Prefer singular snake id: "Myth Masks" → myth_mask (matches deposit itemId)

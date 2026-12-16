@@ -221,8 +221,16 @@ function mapInvItem(it: {
   const symbolImageUrl = rebuildSymbolUrl(base, symbol) || (typeof m.symbolImageUrl === "string" ? m.symbolImageUrl : null);
   const patternImageUrl = rebuildPatternUrl(base, symbol) || (typeof m.patternImageUrl === "string" ? m.patternImageUrl : null);
 
-  // Live portal price first — never freeze on old meta.valueTon
-  const v = resolveGiftValueTon(it.itemId, m);
+  // Live catalog price only — never show frozen deposit-time meta.valueTon
+  let v = resolveGiftValueTon(it.itemId, m);
+  if (!(v > 0)) {
+    // harder match by gift / collection name for very old rows
+    v = resolveGiftValueTon(
+      (m.tgBaseName as string) || (m.short_name as string) || (m.shortName as string) || it.itemId,
+      m,
+    );
+  }
+  if (v > 0) m.valueTon = v; // stamp so clients reading meta also see live price
 
   return {
     id: it.id,
@@ -303,16 +311,35 @@ router.get("/", async (_req: Request, res: Response) => {
       } catch {
         /* keep floor */
       }
+      // Second chance: resolve by collection/gift name if itemId is weird/old
+      if (!(live > 0)) {
+        try {
+          const altId =
+            (meta.tgBaseName as string) ||
+            (meta.collectionName as string) ||
+            (meta.giftName as string) ||
+            it.itemId;
+          const alt = await resolveUniqueGiftValueTon(altId, meta, { min: 0.1 });
+          if (alt > 0) live = alt;
+        } catch { /* ignore */ }
+      }
       if (live > 0) base.valueTon = live;
       base.stakeValueTon = live > 0 ? live : floor;
 
-      // Persist repaired images/colors/price into meta (best-effort, non-blocking)
+      // ALWAYS stamp live price into response meta (UI / games must not see old meta.valueTon)
+      if (live > 0) {
+        meta.valueTon = live;
+        base.meta = meta;
+      }
+
+      // Persist repaired images/colors/price into DB (best-effort)
       const modelUrl = base.modelImageUrl;
       const symbolUrl = base.symbolImageUrl;
       const patternUrl = base.patternImageUrl;
+      const oldMetaPrice = Number((it.meta as any)?.valueTon);
       const needPersist =
         colorsRepaired ||
-        (live > 0 && Number(meta.valueTon) !== live) ||
+        (live > 0 && oldMetaPrice !== live) ||
         (modelUrl && meta.modelImageUrl !== modelUrl) ||
         (symbolUrl && meta.symbolImageUrl !== symbolUrl) ||
         (patternUrl && meta.patternImageUrl !== patternUrl);

@@ -66,14 +66,15 @@ type AttrRow = { name: string; rarity?: number; img?: string; color?: string; ed
 type BuiltGift = { gift: GiftRow; model: AttrRow; backdrop: AttrRow; symbol: AttrRow };
 
 export function NftGiftsTab() {
-  const [mode, setMode] = useState<"market" | "catalog">("catalog");
+  const [mode, setMode] = useState<"market" | "catalog" | "pvp-burned">("catalog");
   return (
     <div>
-      <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
         <button type="button" onClick={() => setMode("market")} style={modeBtn(mode === "market")}>NFT Market</button>
         <button type="button" onClick={() => setMode("catalog")} style={modeBtn(mode === "catalog")}>Каталог TG Gifts</button>
+        <button type="button" onClick={() => setMode("pvp-burned")} style={modeBtn(mode === "pvp-burned")}>PvP сожжённые</button>
       </div>
-      {mode === "market" ? <NftMarketAdminTab /> : <NftGiftsCatalog />}
+      {mode === "market" ? <NftMarketAdminTab /> : mode === "pvp-burned" ? <PvpBurnedGiftsPanel /> : <NftGiftsCatalog />}
     </div>
   );
 }
@@ -236,7 +237,7 @@ function giftShortName(name: string): string {
   return name.trim().toLowerCase().replace(/['']/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 }
 function normAttrName(s: string): string {
-  return (s || "").toLowerCase().replace(/[''`]/g, "").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+  return (s || "").toLowerCase().replace(/[’'`]/g, "").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 }
 function lookupPrice(map: Record<string, number> | undefined, name: string): number | null {
   if (!map || !name) return null;
@@ -277,59 +278,41 @@ function AssembledPanel({ built, onBack, onReset }: { built: BuiltGift; onBack: 
     let cancelled = false;
     (async () => {
       const short = giftShortName(gift.name);
-      const shorts = Array.from(new Set([
-        short,
-        gift.name.trim().toLowerCase().replace(/\s+/g, "_"),
-        gift.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""),
-      ].filter(Boolean)));
+      const urls = [
+        `https://raw.githubusercontent.com/ssamy2/TelegramGiftsAssests/main/models/${short}/prices.json`,
+        `https://fastly.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/models/${short}/prices.json`,
+        `https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/models/${short}/prices.json`,
+        // myth_mask / mirage_lamp live under quarantine in ssamy2
+        `https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/quarantine/resolved_orphans/models_${short}/${short}/prices.json`,
+        `https://fastly.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/quarantine/resolved_orphans/models_${short}/${short}/prices.json`,
+        `https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/quarantine/resolved_orphans/models_${short}/prices.json`,
+      ];
       let data: { models?: Record<string, number>; symbols?: Record<string, number>; backdrops?: Record<string, number> } | null = null;
-      let portalFloor: number | null = null;
-      outer: for (const sname of shorts) {
-        const urls = [
-          `https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/models/${sname}/prices.json`,
-          `https://fastly.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/models/${sname}/prices.json`,
-          `https://raw.githubusercontent.com/ssamy2/TelegramGiftsAssests/main/models/${sname}/prices.json`,
-        ];
-        for (const url of urls) {
-          try {
-            const res = await fetch(url, { cache: "no-store" });
-            if (!res.ok) continue;
-            data = await res.json();
-            break outer;
-          } catch { /* */ }
-        }
+      for (const url of urls) {
+        try {
+          const res = await fetch(url, { cache: "force-cache" });
+          if (!res.ok) continue;
+          data = await res.json();
+          break;
+        } catch { /* */ }
       }
-      try {
-        const res = await fetch("https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json", { cache: "no-store" });
-        if (res.ok) {
-          const gd = await res.json();
-          const list = Array.isArray(gd?.upgraded) ? gd.upgraded : [];
-          const hit = list.find((g: { short_name?: string; full_name?: string }) => {
-            const sn = String(g.short_name || "").toLowerCase();
-            const fn = String(g.full_name || "").toLowerCase();
-            return shorts.includes(sn) || fn === gift.name.toLowerCase();
-          });
-          if (hit) {
-            const candidates = [hit.portal_price_ton, hit.floor_price_ton, hit.getgems_price_ton, hit.tgmrkt_price_ton]
-              .map((x: unknown) => Number(x))
-              .filter((x: number) => Number.isFinite(x) && x > 0);
-            if (candidates.length) portalFloor = Math.min(...candidates);
-          }
-        }
-      } catch { /* */ }
       if (cancelled) return;
       const m = lookupPrice(data?.models, model.name) ?? rarityToTon(model.rarity, "model");
       const s = lookupPrice(data?.symbols, symbol.name) ?? rarityToTon(symbol.rarity, "symbol");
       const b = lookupPrice(data?.backdrops, backdrop.name) ?? rarityToTon(backdrop.rarity, "backdrop");
       setModelPrice(m); setSymbolPrice(s); setBackdropPrice(b);
-      const fromParts = Math.max(m || 0, s || 0, b || 0);
-      const suggested = fromParts > 0 ? fromParts : (portalFloor ?? 0);
-      if (suggested > 0) setPrice(String(Number(suggested.toFixed(2))));
+      // Same rule as inventory/stakes: (model+symbol+backdrop)/3.5
+      const parts = [m, s, b].filter((x) => typeof x === "number" && x > 0);
+      const byModel = parts.length ? parts.reduce((a, b) => a + b, 0) / 3.5 : 0;
+      const est = byModel > 0 ? byModel : Math.max(m || 0, s || 0, b || 0);
+      setPrice(String(Number(est.toFixed(4))));
     })();
     return () => { cancelled = true; };
   }, [gift.name, model.name, model.rarity, symbol.name, symbol.rarity, backdrop.name, backdrop.rarity]);
   const estimatedFloor = [modelPrice, symbolPrice, backdropPrice].filter((x): x is number => x != null && x > 0);
-  const floor = estimatedFloor.length ? Math.max(...estimatedFloor) : null;
+  const floor = estimatedFloor.length
+    ? estimatedFloor.reduce((a, b) => a + b, 0) / 3.5
+    : null;
   const postGrant = async (opts: { toId: string; list: boolean; priceTon?: number }) => {
     const num = giftNumber.trim() ? Number(giftNumber.replace(/[^0-9]/g, "")) : null;
     const est = opts.priceTon ?? floor ?? 0;
@@ -342,6 +325,7 @@ function AssembledPanel({ built, onBack, onReset }: { built: BuiltGift; onBack: 
       symbolImageUrl: SYMBOL_PNG(gift.name, symbol.name),
       patternImageUrl: PATTERN_PNG(gift.name, symbol.name),
       backdropCenter: backdrop.color || null, backdropEdge: backdrop.edgeColor || null, list: opts.list,
+      // always send floor so inventory shows price
       valueTon: est,
     };
     if (num != null && Number.isFinite(num) && num > 0) body.giftNumber = num;
@@ -356,7 +340,7 @@ function AssembledPanel({ built, onBack, onReset }: { built: BuiltGift; onBack: 
   };
   const flash = async (fn: () => Promise<void>) => {
     setBusy(true); setMsg(null);
-    try { await fn(); setMsgErr(false); setMsg("OK"); }
+    try { await fn(); setMsgErr(false); }
     catch (e) { setMsgErr(true); setMsg(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   };
@@ -374,43 +358,278 @@ function AssembledPanel({ built, onBack, onReset }: { built: BuiltGift; onBack: 
           <div style={{ display: "flex", gap: 8, fontSize: 12, marginBottom: 4 }}><span style={{ color: "#94a3b8", width: 70 }}>Model</span><span style={{ flex: 1 }}>{model.name}</span><b>{fmtTon(modelPrice)}</b></div>
           <div style={{ display: "flex", gap: 8, fontSize: 12, marginBottom: 4 }}><span style={{ color: "#94a3b8", width: 70 }}>Symbol</span><span style={{ flex: 1 }}>{symbol.name}</span><b>{fmtTon(symbolPrice)}</b></div>
           <div style={{ display: "flex", gap: 8, fontSize: 12, marginBottom: 4 }}><span style={{ color: "#94a3b8", width: 70 }}>Backdrop</span><span style={{ flex: 1 }}>{backdrop.name}</span><b>{fmtTon(backdropPrice)}</b></div>
-          <div style={{ display: "flex", gap: 8, fontSize: 13, marginTop: 6, borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: 6 }}><span style={{ color: "#94a3b8", flex: 1 }}>Оценка</span><b style={{ color: "#7dd3fc" }}>{fmtTon(floor)} TON</b></div>
+          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, paddingTop: 8, borderTop: "1px solid rgba(255,255,255,0.08)" }}>
+            <span style={{ color: "#94a3b8", fontWeight: 600, fontSize: 12 }}>Цена сочетания</span>
+            <span style={{ fontWeight: 900 }}>{floor != null ? `${fmtTon(floor)} TON` : "—"}</span>
+          </div>
         </div>
       </div>
-      <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 8 }}>
-        <input value={giftNumber} onChange={(e) => setGiftNumber(e.target.value)} placeholder="Номер гифта (опц.)" inputMode="numeric" style={inputStyle} />
-        <input value={targetId} onChange={(e) => setTargetId(e.target.value)} placeholder="Telegram ID получателя" inputMode="numeric" style={inputStyle} />
-        <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Цена TON" inputMode="decimal" style={inputStyle} />
-        <button type="button" disabled={busy || !targetId.trim()} onClick={() => void flash(async () => { await postGrant({ toId: targetId.trim(), list: false }); })} style={actionBtn("#0ea5e9")}>{busy ? "…" : "Выдать пользователю"}</button>
-        <button type="button" disabled={busy || !adminId} onClick={() => void flash(async () => { await postGrant({ toId: adminId, list: false }); })} style={actionBtn("#22c55e")}>{busy ? "…" : "Выдать себе"}</button>
-        <button type="button" disabled={busy || !adminId} onClick={() => {
-          const p = Number(String(price).replace(",", "."));
-          if (!Number.isFinite(p) || p <= 0) { setMsgErr(true); setMsg("Цена > 0"); return; }
-          void flash(async () => { await postGrant({ toId: adminId, list: true, priceTon: p }); });
-        }} style={actionBtn("#a855f7")}>{busy ? "…" : "Выдать себе и на маркет"}</button>
-        {msg && <div style={{ color: msgErr ? "#f87171" : "#4ade80", fontSize: 13, textAlign: "center" }}>{msg}</div>}
+      <div style={sectionBox}>
+        <div style={sectionTitle}>Номер подарка</div>
+        <input value={giftNumber} onChange={(e) => setGiftNumber(e.target.value)} placeholder="Номер" inputMode="numeric" style={inputStyle} />
       </div>
+      <div style={sectionBox}>
+        <div style={sectionTitle}>Выдать</div>
+        <input value={targetId} onChange={(e) => setTargetId(e.target.value)} placeholder={adminId ? "ID (пусто = себе)" : "Telegram ID"} style={inputStyle} />
+        <button type="button" disabled={busy} style={btnGreen} onClick={() => void flash(async () => {
+          const id = targetId.trim() || adminId;
+          if (!id) throw new Error("Укажи Telegram ID");
+          await postGrant({ toId: id, list: false });
+          setMsg(`Выдано → ${id}`);
+        })}>{busy ? "…" : "Выдать"}</button>
+        <button type="button" disabled={busy || !adminId} style={{ ...btnGreen, marginTop: 8, background: "linear-gradient(135deg,#1d4ed8,#3b82f6)" }} onClick={() => void flash(async () => {
+          await postGrant({ toId: adminId, list: false });
+          setMsg(`Выдано себе (${adminId})`);
+        })}>{busy ? "…" : "Выдать себе"}</button>
+      </div>
+      <div style={sectionBox}>
+        <div style={sectionTitle}>На NFT Market</div>
+        <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Цена TON" inputMode="decimal" style={inputStyle} />
+        <button type="button" disabled={busy} style={btnCyan} onClick={() => void flash(async () => {
+          if (!adminId) throw new Error("Открой админку из Telegram");
+          const p = Number(String(price).replace(",", "."));
+          if (!Number.isFinite(p) || p <= 0) throw new Error("Цена TON > 0");
+          await postGrant({ toId: adminId, list: true, priceTon: p });
+          setMsg(`На маркете за ${p} TON`);
+        })}>{busy ? "…" : "Выставить со своего акка"}</button>
+      </div>
+      {msg && (
+        <div style={{ marginTop: 10, padding: 10, borderRadius: 10, fontSize: 12, fontWeight: 700, background: msgErr ? "rgba(239,68,68,0.15)" : "rgba(34,197,94,0.15)", color: msgErr ? "#fca5a5" : "#86efac" }}>{msg}</div>
+      )}
     </div>
   );
 }
 
-const inputStyle: CSSProperties = {
-  width: "100%", boxSizing: "border-box", background: "rgba(15,23,42,0.9)", border: "1px solid rgba(255,255,255,0.12)",
-  borderRadius: 12, padding: "12px 14px", color: "#f1f5f9", fontFamily: "inherit", fontSize: 14,
+const inputStyle: CSSProperties = { width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(0,0,0,0.35)", color: "#e2e8f0", fontSize: 13, marginBottom: 10, fontFamily: "inherit" };
+const cardBtn: CSSProperties = { display: "flex", flexDirection: "column", alignItems: "center", padding: 8, borderRadius: 12, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", cursor: "pointer", fontFamily: "inherit" };
+const imgSq: CSSProperties = { width: "100%", aspectRatio: "1", objectFit: "contain", borderRadius: 8 };
+const nameStyle: CSSProperties = { fontSize: 10, fontWeight: 700, color: "#cbd5e1", marginTop: 4, textAlign: "center", lineHeight: 1.2 };
+const backBtn: CSSProperties = { padding: "6px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.05)", color: "#94a3b8", fontSize: 12, cursor: "pointer", fontFamily: "inherit" };
+const sectionBox: CSSProperties = { marginTop: 14, padding: 12, borderRadius: 14, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.03)" };
+const sectionTitle: CSSProperties = { fontSize: 12, fontWeight: 800, color: "#e2e8f0", marginBottom: 8 };
+const btnGreen: CSSProperties = { width: "100%", padding: "12px 0", borderRadius: 12, border: "none", background: "linear-gradient(135deg,#15803d,#22c55e)", color: "#fff", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit" };
+const btnCyan: CSSProperties = { width: "100%", padding: "12px 0", borderRadius: 12, border: "none", background: "linear-gradient(135deg,#0e7490,#06b6d4)", color: "#fff", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit" };
+
+/* ── PvP burned gifts (commission shortfall) ── */
+type BurnedItem = {
+  id: number;
+  owner: string;
+  game: string;
+  name: string;
+  giftName?: string;
+  model?: string | null;
+  backdrop?: string | null;
+  symbol?: string | null;
+  imageUrl?: string | null;
+  modelImageUrl?: string | null;
+  symbolImageUrl?: string | null;
+  patternImageUrl?: string | null;
+  backdropCenter?: string | null;
+  backdropEdge?: string | null;
+  number?: number | null;
+  valueTon?: number | null;
+  fromPlayer?: string | null;
+  commissionNeeded?: number | null;
+  totalPureTon?: number | null;
+  acquiredAt?: string | null;
 };
-const backBtn: CSSProperties = {
-  padding: "8px 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.05)",
-  color: "#94a3b8", fontWeight: 700, fontSize: 12, fontFamily: "inherit", cursor: "pointer",
-};
-const cardBtn: CSSProperties = {
-  border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, background: "rgba(15,23,42,0.7)", padding: 8,
-  cursor: "pointer", fontFamily: "inherit", color: "#e2e8f0",
-};
-const imgSq: CSSProperties = { width: "100%", aspectRatio: "1", objectFit: "contain", borderRadius: 8, display: "block" };
-const nameStyle: CSSProperties = { fontSize: 10, marginTop: 6, fontWeight: 700, lineHeight: 1.2, textAlign: "center" };
-function actionBtn(bg: string): CSSProperties {
-  return {
-    width: "100%", padding: "12px 14px", borderRadius: 12, border: "none", background: bg, color: "#fff",
-    fontWeight: 800, fontSize: 13, fontFamily: "inherit", cursor: "pointer",
+
+function PvpBurnedGiftsPanel() {
+  const [items, setItems] = useState<BurnedItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<"all" | "arena" | "spin">("all");
+  const [msg, setMsg] = useState("");
+  const [transferId, setTransferId] = useState<number | null>(null);
+  const [toId, setToId] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const adminId =
+    typeof window !== "undefined"
+      ? (window as unknown as { Telegram?: { WebApp?: { initDataUnsafe?: { user?: { id?: number } } } } }).Telegram?.WebApp?.initDataUnsafe?.user?.id?.toString() ??
+        localStorage.getItem("adminId") ??
+        ""
+      : "";
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const q = filter === "all" ? "" : `?game=${filter}`;
+      const r = await fetch(`/api/mini/admin/pvp-burned${q}`, {
+        headers: { "x-admin-id": adminId },
+      });
+      const d = await r.json();
+      setItems(Array.isArray(d.items) ? d.items : []);
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
   };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter]);
+
+  const doTransfer = async () => {
+    if (!transferId || !toId.trim()) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      const r = await fetch(`/api/mini/admin/pvp-burned/${transferId}/transfer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-id": adminId },
+        body: JSON.stringify({ toTelegramId: toId.trim() }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Ошибка");
+      setMsg(`Выдано #${transferId} → ${toId.trim()}`);
+      setTransferId(null);
+      setToId("");
+      await load();
+    } catch (e) {
+      setMsg(String(e instanceof Error ? e.message : e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doDelete = async (id: number) => {
+    if (!confirm(`Удалить подарок #${id} навсегда?`)) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      const r = await fetch(`/api/mini/admin/pvp-burned/${id}/delete`, {
+        method: "POST",
+        headers: { "x-admin-id": adminId },
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Ошибка");
+      setMsg(`Удалён #${id}`);
+      await load();
+    } catch (e) {
+      setMsg(String(e instanceof Error ? e.message : e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div>
+      <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 10, lineHeight: 1.4 }}>
+        Подарки, которые сгорели в PvP (Арена / Барабан), когда чистых TON не хватило на 20% комиссию.
+        Можно выдать игроку или удалить.
+      </div>
+      <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+        {(["all", "arena", "spin"] as const).map((f) => (
+          <button key={f} type="button" onClick={() => setFilter(f)} style={modeBtn(filter === f)}>
+            {f === "all" ? "Все" : f === "arena" ? "Арена" : "Барабан"}
+          </button>
+        ))}
+        <button type="button" onClick={load} style={{ ...backBtn, marginLeft: "auto" }} disabled={loading}>
+          {loading ? "…" : "Обновить"}
+        </button>
+      </div>
+      {msg && (
+        <div style={{ marginBottom: 10, padding: 10, borderRadius: 10, fontSize: 12, fontWeight: 700, background: "rgba(56,189,248,0.12)", color: "#7dd3fc" }}>
+          {msg}
+        </div>
+      )}
+      {loading ? (
+        <div style={{ color: "#64748b", padding: 20, textAlign: "center" }}>Загрузка…</div>
+      ) : items.length === 0 ? (
+        <div style={{ color: "#64748b", padding: 20, textAlign: "center" }}>Нет сожжённых подарков</div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {items.map((it) => (
+            <div
+              key={it.id}
+              style={{
+                display: "flex",
+                gap: 12,
+                padding: 12,
+                borderRadius: 14,
+                border: "1px solid rgba(239,68,68,0.25)",
+                background: "rgba(239,68,68,0.06)",
+              }}
+            >
+              <div style={{ flexShrink: 0 }}>
+                {it.model && it.symbol ? (
+                  <TgGiftVisual
+                    giftName={String(it.giftName || it.name)}
+                    modelName={String(it.model)}
+                    symbolName={String(it.symbol)}
+                    centerColor={it.backdropCenter}
+                    edgeColor={it.backdropEdge}
+                    number={it.number}
+                    size={72}
+                    modelImageUrl={it.modelImageUrl}
+                    symbolImageUrl={it.symbolImageUrl}
+                    patternImageUrl={it.patternImageUrl}
+                  />
+                ) : it.imageUrl ? (
+                  <img src={it.imageUrl} alt="" style={{ width: 72, height: 72, objectFit: "contain", borderRadius: 10 }} />
+                ) : (
+                  <div style={{ width: 72, height: 72, borderRadius: 10, background: "rgba(0,0,0,0.3)" }} />
+                )}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 800, color: "#f1f5f9", fontSize: 13 }}>
+                  {it.name}{it.number != null ? ` #${it.number}` : ""}
+                </div>
+                <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>
+                  {it.game === "arena" ? "⚔️ Арена" : "🎡 Барабан"} · id {it.id}
+                  {it.valueTon != null ? ` · ~${it.valueTon} TON` : ""}
+                </div>
+                {it.fromPlayer && (
+                  <div style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>от {it.fromPlayer}</div>
+                )}
+                {it.commissionNeeded != null && (
+                  <div style={{ fontSize: 10, color: "#f87171", marginTop: 2 }}>
+                    комиссия {it.commissionNeeded} / pure {it.totalPureTon ?? "?"}
+                  </div>
+                )}
+                <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => { setTransferId(it.id); setToId(""); }}
+                    style={{ padding: "6px 10px", borderRadius: 8, border: "none", background: "linear-gradient(135deg,#0e7490,#06b6d4)", color: "#fff", fontWeight: 700, fontSize: 11, cursor: "pointer", fontFamily: "inherit" }}
+                  >
+                    Выдать
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => doDelete(it.id)}
+                    style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid rgba(239,68,68,0.4)", background: "rgba(239,68,68,0.15)", color: "#fca5a5", fontWeight: 700, fontSize: 11, cursor: "pointer", fontFamily: "inherit" }}
+                  >
+                    Удалить
+                  </button>
+                </div>
+                {transferId === it.id && (
+                  <div style={{ marginTop: 8, display: "flex", gap: 6 }}>
+                    <input
+                      value={toId}
+                      onChange={(e) => setToId(e.target.value)}
+                      placeholder="telegramId"
+                      style={{ ...inputStyle, marginBottom: 0, flex: 1 }}
+                    />
+                    <button
+                      type="button"
+                      disabled={busy || !toId.trim()}
+                      onClick={doTransfer}
+                      style={{ padding: "8px 12px", borderRadius: 8, border: "none", background: "#22c55e", color: "#fff", fontWeight: 800, fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}
+                    >
+                      OK
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

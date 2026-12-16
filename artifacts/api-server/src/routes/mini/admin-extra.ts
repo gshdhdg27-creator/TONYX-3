@@ -119,6 +119,66 @@ router.post("/users/:telegramId/adjust-balance", async (req, res) => {
   }
 });
 
+
+/** Live gift value for admin assemble UI: (m+s+b)/3.5 never below market floor */
+router.get("/gift-price", async (req, res) => {
+  try {
+    try { await refreshNftCatalogFromPortal({ force: true }); } catch { /* ok */ }
+    const short = String(req.query.short ?? req.query.itemId ?? "").trim();
+    const giftName = String(req.query.giftName ?? short).trim();
+    const model = String(req.query.model ?? "").trim();
+    const symbol = String(req.query.symbol ?? "").trim();
+    const backdrop = String(req.query.backdrop ?? "").trim();
+    if (!short && !giftName) {
+      res.status(400).json({ error: "short or giftName required" });
+      return;
+    }
+    const meta = {
+      shortName: short,
+      short,
+      giftName,
+      collectionName: giftName,
+      tgBaseName: giftName,
+      model: model || null,
+      symbol: symbol || null,
+      backdrop: backdrop || null,
+    };
+    const floor = resolveGiftValueTon(short || giftName, meta);
+    let valueTon = floor;
+    try {
+      valueTon = await resolveUniqueGiftValueTon(short || giftName, meta, { min: 0.1 });
+    } catch {
+      valueTon = floor;
+    }
+    // Hard safety for expensive collections if catalog still empty/stale
+    const HARD: Record<string, number> = {
+      plush_pepe: 8700,
+      myth_mask: 14,
+      heart_locket: 200,
+      durov_cap: 40,
+      swiss_watch: 79,
+      algorithm_cup: 3000,
+    };
+    const hard = HARD[String(short || "").toLowerCase()] || 0;
+    if (hard > 0 && valueTon < hard * 0.5) valueTon = hard;
+    if (hard > 0 && valueTon < hard) valueTon = Math.max(valueTon, hard);
+
+    res.json({
+      ok: true,
+      short: short || giftName,
+      giftName,
+      model: model || null,
+      symbol: symbol || null,
+      backdrop: backdrop || null,
+      floor,
+      valueTon: Math.round(valueTon * 10000) / 10000,
+    });
+  } catch (e) {
+    console.error("[admin gift-price]", e);
+    res.status(500).json({ error: String(e) });
+  }
+});
+
 router.post("/users/:telegramId/grant-gift", async (req, res) => {
   const adminId = extractAdminId(req, res);
   if (!adminId) { res.status(401).json({ error: "Unauthorized" }); return; }

@@ -278,103 +278,66 @@ function AssembledPanel({ built, onBack, onReset }: { built: BuiltGift; onBack: 
     let cancelled = false;
     (async () => {
       const short = giftShortName(gift.name);
+      // 1) Show component prices from ssamy2 if available (display only)
       const urls = [
-        `https://raw.githubusercontent.com/ssamy2/TelegramGiftsAssests/main/models/${short}/prices.json`,
-        `https://fastly.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/models/${short}/prices.json`,
         `https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/models/${short}/prices.json`,
-        // myth_mask / mirage_lamp live under quarantine in ssamy2
         `https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/quarantine/resolved_orphans/models_${short}/${short}/prices.json`,
-        `https://fastly.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/quarantine/resolved_orphans/models_${short}/${short}/prices.json`,
         `https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/quarantine/resolved_orphans/models_${short}/prices.json`,
       ];
       let data: { models?: Record<string, number>; symbols?: Record<string, number>; backdrops?: Record<string, number> } | null = null;
       for (const url of urls) {
         try {
-          const res = await fetch(url, { cache: "force-cache" });
+          const res = await fetch(url, { cache: "no-store" });
           if (!res.ok) continue;
           data = await res.json();
-          break;
-        } catch { /* */ }
+          if (data?.models || data?.symbols || data?.backdrops) break;
+        } catch { /* next */ }
       }
       if (cancelled) return;
-      // Real component prices only (no rarity heuristic — it broke Pepe to 66 / 1.37)
       const m = lookupPrice(data?.models, model.name);
       const s = lookupPrice(data?.symbols, symbol.name);
       const b = lookupPrice(data?.backdrops, backdrop.name);
-      setModelPrice(m); setSymbolPrice(s); setBackdropPrice(b);
+      setModelPrice(m);
+      setSymbolPrice(s);
+      setBackdropPrice(b);
 
-      const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, "");
-      const shortN = norm(short);
-      const nameN = norm(gift.name);
-
-      // Live floors from free sources (must never show 1 TON for Pepe)
-      let collectionFloor = 0;
-      const bump = (v: number) => {
-        if (Number.isFinite(v) && v > collectionFloor) collectionFloor = v;
-      };
-
-      // 1) ssamy2 Gifts_Details — structure: { upgraded: [...] }
+      // 2) REAL combination price from OUR SERVER (live floor + formula) — no CORS, no stale client math
       try {
-        for (const fu of [
-          "https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json",
-          "https://fastly.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json",
-        ]) {
-          try {
-            const fr = await fetch(fu, { cache: "no-store" });
-            if (!fr.ok) continue;
-            const fd = await fr.json();
-            const list = Array.isArray(fd?.upgraded) ? fd.upgraded
-              : Array.isArray(fd) ? fd
-              : (fd?.gifts || fd?.items || []);
-            const hit = list.find((g: any) => {
-              const sn = norm(String(g?.short_name || g?.shortName || ""));
-              const fn = norm(String(g?.full_name || g?.name || ""));
-              return sn === shortN || fn === nameN || sn === nameN;
-            });
-            if (hit) {
-              for (const k of ["getgems_price_ton", "tgmrkt_price_ton", "floor_price_ton", "portal_price_ton"]) {
-                bump(Number(hit[k]));
-              }
-            }
-            break;
-          } catch { /* next */ }
-        }
-      } catch { /* ignore */ }
-
-      // 2) Atlannn Fragment floors (live-ish, e.g. plushpepe ~8870)
-      try {
-        const ar = await fetch("https://atlannn.github.io/telegram-gifts-floor-price/api/v1/latest.json", { cache: "no-store" });
-        if (ar.ok) {
-          const aj = await ar.json();
-          const floors = aj?.floors || aj || {};
-          for (const [k, v] of Object.entries(floors as Record<string, any>)) {
-            if (norm(k) === shortN || norm(k) === nameN || norm(String((v as any)?.name || "")) === nameN) {
-              bump(Number((v as any)?.floor_gram ?? (v as any)?.floor ?? v));
-            }
+        const q = new URLSearchParams({
+          short,
+          giftName: gift.name,
+          model: model.name,
+          symbol: symbol.name,
+          backdrop: backdrop.name,
+        });
+        const adminId = getAdminTelegramId();
+        const r = await fetch(`/api/mini/admin/gift-price?${q}`, {
+          cache: "no-store",
+          headers: adminHeaders(adminId),
+        });
+        if (r.ok) {
+          const j = await r.json();
+          const v = Number(j?.valueTon);
+          if (Number.isFinite(v) && v > 0) {
+            if (!cancelled) setPrice(String(Number(v.toFixed(4))));
+            return;
           }
         }
-      } catch { /* ignore */ }
+      } catch { /* fall through */ }
 
-      // 3) Our backend catalog if deployed
-      try {
-        const cr = await fetch(`/api/mini/inventory`, { cache: "no-store" });
-        // inventory needs auth — skip if fails; try catalog-like if exists
-      } catch { /* ignore */ }
-      try {
-        const cr = await fetch(`/api/mini/nft/collections`, { cache: "no-store" });
-        if (cr.ok) {
-          const cj = await cr.json();
-          const arr = Array.isArray(cj) ? cj : (cj?.collections || []);
-          const hit = arr.find((c: any) => norm(String(c?.id || "")) === shortN || norm(String(c?.nameEn || "")) === nameN);
-          if (hit) bump(Number(hit.valueTon));
-        }
-      } catch { /* ignore */ }
-
+      // 3) Fallback: max((m+s+b)/3.5, hard floor for known expensive gifts)
+      const HARD: Record<string, number> = {
+        plush_pepe: 8700,
+        myth_mask: 14,
+        heart_locket: 200,
+        durov_cap: 40,
+        swiss_watch: 79,
+      };
       const parts = [m, s, b].filter((x): x is number => typeof x === "number" && x > 0);
       const byModel = parts.length ? parts.reduce((a, c) => a + c, 0) / 3.5 : 0;
-      // ALWAYS at least live market floor
-      const est = Math.max(byModel, collectionFloor);
-      setPrice(est > 0 ? String(Number(est.toFixed(4))) : "");
+      const hard = HARD[short] || 0;
+      const est = Math.max(byModel, hard);
+      if (!cancelled) setPrice(est > 0 ? String(Number(est.toFixed(4))) : "");
     })();
     return () => { cancelled = true; };
   }, [gift.name, model.name, model.rarity, symbol.name, symbol.rarity, backdrop.name, backdrop.rarity]);

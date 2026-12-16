@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { usersTable, systemSettingsTable, miniUserInventoryTable, miniNftInventoryTable, miniUserBossKeysTable } from "@workspace/db/schema";
 import { eq, and, desc } from "drizzle-orm";
-import { NFT_COLLECTIONS, emptyPieces, getNftCollection, resolveGiftValueTon, refreshNftCatalogFromPortal, findNftCollection } from "../../lib/nft-catalog.js";
+import { NFT_COLLECTIONS, emptyPieces, getNftCollection, resolveGiftValueTon, resolveUniqueGiftValueTon, refreshNftCatalogFromPortal, findNftCollection } from "../../lib/nft-catalog.js";
 
 const router: IRouter = Router();
 const OWNER_ID = "7257793582";
@@ -143,16 +143,32 @@ router.post("/users/:telegramId/grant-gift", async (req, res) => {
     const priceTon = Number(req.body?.priceTon);
     const valueTonRaw = Number(req.body?.valueTon ?? req.body?.estimatedTon);
     try { await refreshNftCatalogFromPortal({ force: false }); } catch { /* */ }
-    const portalFloor = resolveGiftValueTon(short, {
-      shortName: short,
-      short,
-      giftName,
-      collectionName: giftName,
-      tgBaseName: giftName,
-      model,
-      symbol,
-      backdrop,
-    });
+    try { await refreshNftCatalogFromPortal({ force: false }); } catch { /* ok */ }
+    // Exact model formula (m+s+b)/3.5 — expensive models raise price above floor
+    let portalFloor = 0;
+    try {
+      portalFloor = await resolveUniqueGiftValueTon(short, {
+        shortName: short,
+        short,
+        giftName,
+        collectionName: giftName,
+        tgBaseName: giftName,
+        model,
+        symbol,
+        backdrop,
+      });
+    } catch {
+      portalFloor = resolveGiftValueTon(short, {
+        shortName: short,
+        short,
+        giftName,
+        collectionName: giftName,
+        tgBaseName: giftName,
+        model,
+        symbol,
+        backdrop,
+      });
+    }
     const valueTon =
       (Number.isFinite(valueTonRaw) && valueTonRaw > 0 ? valueTonRaw : 0) ||
       (Number.isFinite(priceTon) && priceTon > 0 ? priceTon : 0) ||

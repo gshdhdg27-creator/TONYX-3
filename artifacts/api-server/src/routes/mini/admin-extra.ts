@@ -169,10 +169,12 @@ router.post("/users/:telegramId/grant-gift", async (req, res) => {
         backdrop,
       });
     }
-    const valueTon =
+    // Client estimate can be wrong (1.37 TON for Pepe) — never below live model/floor price
+    const clientTon =
       (Number.isFinite(valueTonRaw) && valueTonRaw > 0 ? valueTonRaw : 0) ||
       (Number.isFinite(priceTon) && priceTon > 0 ? priceTon : 0) ||
-      (portalFloor > 0 ? portalFloor : 0);
+      0;
+    const valueTon = Math.max(clientTon, portalFloor > 0 ? portalFloor : 0);
     if (!short || !model || !backdrop || !symbol) {
       res.status(400).json({ error: "short, model, backdrop, symbol required" }); return;
     }

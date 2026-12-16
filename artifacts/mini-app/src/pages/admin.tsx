@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useTelegram } from "@/lib/telegram";
 import { CasesAdminTab } from "@/components/CasesAdminTab";
 import { NftGiftsTab } from "@/components/NftGiftsTab";
+import { PortalsAdminTab } from "@/components/PortalsAdminTab";
 import {
   OWNER_ID, apiCall, Toast, useToast, TabNav, normalizeId, type Stats,
 } from "./admin-shared";
@@ -180,6 +181,7 @@ export default function AdminPage() {
       )}
       {tab === 6 && <CasesAdminTab adminId={adminId} />}
       {tab === 7 && <NftGiftsTab />}
+      {tab === 8 && <PortalsAdminTab adminId={adminId} />}
     </div>
   );
 }

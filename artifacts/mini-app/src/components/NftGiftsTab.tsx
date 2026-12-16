@@ -303,7 +303,6 @@ function AssembledPanel({ built, onBack, onReset }: { built: BuiltGift; onBack: 
       const b = lookupPrice(data?.backdrops, backdrop.name);
       setModelPrice(m); setSymbolPrice(s); setBackdropPrice(b);
 
-      const short = giftShortName(gift.name);
       const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, "");
       const shortN = norm(short);
       const nameN = norm(gift.name);

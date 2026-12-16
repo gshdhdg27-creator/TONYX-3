@@ -442,4 +442,181 @@ router.post("/users/:telegramId/keys", async (req, res) => {
   }
 });
 
+
+
+// ───────────── Portals Partners API (offers / search) ─────────────
+const PORTALS_API_BASE = "https://portal-market.com/partners";
+
+function portalsAuthHeader(): string | null {
+  const tok = (process.env.PORTALS_PARTNER_TOKEN || process.env.PORTALS_API_KEY || "").trim();
+  if (!tok) return null;
+  if (/^partners\s+/i.test(tok)) return tok;
+  return `partners ${tok}`;
+}
+
+async function portalsFetch(path: string, init?: RequestInit): Promise<{ ok: boolean; status: number; data: any; text: string }> {
+  const auth = portalsAuthHeader();
+  if (!auth) {
+    return { ok: false, status: 503, data: { error: "PORTALS_PARTNER_TOKEN not set" }, text: "no token" };
+  }
+  const res = await fetch(`${PORTALS_API_BASE}${path}`, {
+    ...init,
+    headers: {
+      Accept: "application/json",
+      Authorization: auth,
+      "User-Agent": "TONYX/1.0",
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...(init?.headers || {}),
+    },
+    signal: AbortSignal.timeout(20_000),
+  });
+  const text = await res.text();
+  let data: any = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
+  return { ok: res.ok, status: res.status, data, text };
+}
+
+/** Status of Portals key / subscription */
+router.get("/portals/status", async (req, res) => {
+  const adminId = extractAdminId(req, res);
+  if (!adminId) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const auth = portalsAuthHeader();
+  if (!auth) {
+    res.json({ ok: false, configured: false, message: "PORTALS_PARTNER_TOKEN не задан в env" });
+    return;
+  }
+  const r = await portalsFetch("/collections/floors");
+  if (r.status === 403) {
+    res.json({
+      ok: false,
+      configured: true,
+      message: r.data?.message || "Подписка/ключ ещё не активны (часто +24ч после выдачи)",
+      code: r.data?.code || "FORBIDDEN",
+    });
+    return;
+  }
+  if (!r.ok) {
+    res.json({ ok: false, configured: true, message: `HTTP ${r.status}`, body: r.data });
+    return;
+  }
+  res.json({ ok: true, configured: true, message: "Portals API доступен" });
+});
+
+/** Search gifts on Portals marketplace */
+router.get("/portals/search", async (req, res) => {
+  const adminId = extractAdminId(req, res);
+  if (!adminId) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const q = new URLSearchParams();
+  const name = String(req.query.name || req.query.search || "").trim();
+  const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+  const offset = Math.max(0, Number(req.query.offset) || 0);
+  const status = String(req.query.status || "").trim(); // listed | unlisted
+  const minPrice = String(req.query.min_price || "").trim();
+  const maxPrice = String(req.query.max_price || "").trim();
+  const sort = String(req.query.sort_by || "price asc").trim();
+  if (name) q.set("search", name);
+  q.set("limit", String(limit));
+  q.set("offset", String(offset));
+  if (status) q.set("status", status);
+  if (minPrice) q.set("min_price", minPrice);
+  if (maxPrice) q.set("max_price", maxPrice);
+  if (sort) q.set("sort_by", sort);
+
+  const r = await portalsFetch(`/nfts/search?${q.toString()}`);
+  if (!r.ok) {
+    res.status(r.status === 403 ? 403 : 502).json({
+      error: r.data?.message || r.data?.code || `Portals HTTP ${r.status}`,
+      code: r.data?.code,
+      details: r.data,
+    });
+    return;
+  }
+  const results = Array.isArray(r.data?.results) ? r.data.results : (Array.isArray(r.data) ? r.data : []);
+  res.json({
+    ok: true,
+    count: results.length,
+    results: results.map((g: any) => ({
+      id: g.id,
+      name: g.name || g.collection_name || null,
+      number: g.external_collection_number ?? g.number ?? null,
+      price: g.price != null ? Number(g.price) : null,
+      floor_price: g.floor_price != null ? Number(g.floor_price) : null,
+      status: g.status || null,
+      model: g.attributes?.model?.name || g.model || null,
+      symbol: g.attributes?.symbol?.name || g.symbol || null,
+      backdrop: g.attributes?.backdrop?.name || g.backdrop || g.background || null,
+      photo_url: g.photo_url || g.image_url || g.animation_url || null,
+      tg_id: g.tg_id || null,
+      listed_at: g.listed_at || null,
+    })),
+  });
+});
+
+/** Place buy offer on a gift */
+router.post("/portals/offers", async (req, res) => {
+  const adminId = extractAdminId(req, res);
+  if (!adminId) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const nftId = String(req.body?.nft_id || req.body?.nftId || "").trim();
+  const price = String(req.body?.offer_price || req.body?.price || "").trim();
+  const expRaw = req.body?.expiration_days ?? req.body?.expirationDays;
+  const expiration_days = expRaw === 1 || expRaw === 7 || expRaw === "1" || expRaw === "7" ? Number(expRaw) : undefined;
+  if (!nftId || !price) {
+    res.status(400).json({ error: "nft_id and offer_price required" });
+    return;
+  }
+  const offer: Record<string, unknown> = { nft_id: nftId, offer_price: price };
+  if (expiration_days) offer.expiration_days = expiration_days;
+
+  const r = await portalsFetch("/offers/", {
+    method: "POST",
+    body: JSON.stringify({ offer }),
+  });
+  if (r.status === 204 || r.ok) {
+    console.log(`[Admin] ${adminId} portals offer → ${nftId} @ ${price}`);
+    res.json({ ok: true, message: `Оффер ${price} TON на ${nftId} создан` });
+    return;
+  }
+  res.status(r.status >= 400 && r.status < 600 ? r.status : 502).json({
+    error: r.data?.message || r.data?.code || r.text || `Portals HTTP ${r.status}`,
+    code: r.data?.code,
+    details: r.data,
+  });
+});
+
+/** List offers we placed */
+router.get("/portals/offers/placed", async (req, res) => {
+  const adminId = extractAdminId(req, res);
+  if (!adminId) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+  const offset = Math.max(0, Number(req.query.offset) || 0);
+  const r = await portalsFetch(`/offers/placed?limit=${limit}&offset=${offset}`);
+  if (!r.ok) {
+    res.status(r.status === 403 ? 403 : 502).json({
+      error: r.data?.message || r.data?.code || `Portals HTTP ${r.status}`,
+      code: r.data?.code,
+    });
+    return;
+  }
+  res.json({ ok: true, ...(typeof r.data === "object" && r.data ? r.data : { data: r.data }) });
+});
+
+/** Cancel own offer */
+router.post("/portals/offers/:offerId/cancel", async (req, res) => {
+  const adminId = extractAdminId(req, res);
+  if (!adminId) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const offerId = String(req.params.offerId || "").trim();
+  if (!offerId) { res.status(400).json({ error: "offerId required" }); return; }
+  const r = await portalsFetch(`/offers/${encodeURIComponent(offerId)}/cancel`, { method: "POST", body: "{}" });
+  if (r.status === 204 || r.ok) {
+    console.log(`[Admin] ${adminId} portals cancel offer ${offerId}`);
+    res.json({ ok: true, message: "Оффер отменён" });
+    return;
+  }
+  res.status(r.status >= 400 && r.status < 600 ? r.status : 502).json({
+    error: r.data?.message || r.data?.code || r.text || `Portals HTTP ${r.status}`,
+    code: r.data?.code,
+  });
+});
+
+
 export default router;

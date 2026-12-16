@@ -317,7 +317,7 @@ export function resolveGiftValueTon(
   opts?: { min?: number },
 ): number {
   const m = meta ?? {};
-  // Always prefer LIVE portal catalog floor — never freeze on deposit-time meta
+  // LIVE catalog floor only — deposit-time meta.valueTon must NOT freeze old inventory
   const col =
     findNftCollection({ itemId, meta: m }) ||
     findNftCollection({
@@ -328,10 +328,13 @@ export function resolveGiftValueTon(
   if (col && col.valueTon > 0) {
     return Math.max(opts?.min ?? 0, Math.round(col.valueTon * 10000) / 10000);
   }
-  // Last resort only if gift not in portal catalog yet
-  const fallback = Number(m.valueTon) || Number(m.estimatedTon) || Number(m.priceTon) || 0;
-  const v = Number.isFinite(fallback) && fallback > 0 ? fallback : 0;
-  return Math.max(opts?.min ?? 0, Math.round(v * 10000) / 10000);
+  // Meta fallback ONLY when catalog is empty (sync failed). Never prefer stale deposit price.
+  if (NFT_COLLECTIONS.length === 0) {
+    const fallback = Number(m.valueTon) || Number(m.estimatedTon) || Number(m.priceTon) || 0;
+    const v = Number.isFinite(fallback) && fallback > 0 ? fallback : 0;
+    return Math.max(opts?.min ?? 0, Math.round(v * 10000) / 10000);
+  }
+  return Math.max(opts?.min ?? 0, 0);
 }
 
 export function emptyPieces(count = 9): number[] {

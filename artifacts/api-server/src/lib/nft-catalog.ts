@@ -1,14 +1,12 @@
 /**
- * NFT catalog — free price sources:
- *   1) ssamy2 TelegramGiftsAssests (Portals/GetGems/TGMrkt) — precise decimals
- *   2) tggifts.com/data floors-daily (Fragment, CC BY 4.0) — ONLY for gifts missing from ssamy2
+ * NFT catalog — live free floors (ssamy2 portal prices are often STALE):
+ *   1) GiftsWatch tracker (Getgems floors with decimals, e.g. 7.39 / 7.46)
+ *   2) Atlannn Fragment daily floors (https://atlannn.github.io/...)
+ *   3) tggifts.com floors-daily (Fragment, CC BY 4.0)
+ *   4) ssamy2 Gifts_Details — names/images + only if not below live market
  *
- * Inventory / collections / sales:
- *   prefer unique = (model + symbol + backdrop) / 3.5 when attributes known
- *   else precise portal_price_ton (not integer Fragment floors)
- *
- * Stakes (arena/spin): always (model + symbol + backdrop) / 3.5
- * Never overwrite precise portal prices with rounded Fragment 8/9 TON.
+ * Inventory / sales: live market floor (precise decimals when available).
+ * Stakes: (model + symbol + backdrop) / 3.5, never below live collection floor.
  */
 
 export type NftRarity = "common" | "rare" | "epic" | "legendary";
@@ -36,6 +34,15 @@ const PORTAL_URLS = [
 const TG_GIFTS_FLOORS_URLS = [
   "https://tggifts.com/data/floors-daily.json",
 ];
+
+/** Free daily Fragment floors (Atlannn open dataset) */
+const ATLANNN_FLOORS_URLS = [
+  "https://atlannn.github.io/telegram-gifts-floor-price/api/v1/latest.json",
+  "https://raw.githubusercontent.com/Atlannn/telegram-gifts-floor-price/main/docs/api/v1/latest.json",
+];
+
+/** GiftsWatch floor tracker — Getgems decimals (live-ish HTML) */
+const GIFTSWATCH_TRACKER_URL = "https://giftswatchdata.com/telegram-gift-floor-tracker";
 
 const PHOTO_SHORT: Record<string, string> = {
   durov_cap: "durovs_cap",
@@ -288,8 +295,8 @@ export async function resolveUniqueGiftValueTon(
     }
   }
 
-  // Prefer precise model-based value; else portal floor. Do NOT inflate to Fragment integers.
-  const raw = fromParts > 0 ? fromParts : floor;
+  // Model formula for rarity spread; never below live collection floor (market ≥ ~7.5 now).
+  const raw = fromParts > 0 ? Math.max(fromParts, floor) : floor;
   if (raw > 0) {
     return Math.max(opts?.min ?? 0, Math.round(raw * 10000) / 10000);
   }
@@ -354,18 +361,84 @@ type PortalGift = {
 };
 
 /**
- * Precise collection price from ssamy2.
- * Prefer portal_price_ton (matches Portals UI), then other markets.
- * Keep full decimals — do NOT round to whole TON.
+ * ssamy2 pack price (may lag live markets by a lot).
+ * Prefer getgems/tgmrkt/floor then portal. Keep decimals.
  */
 function pickPortalPrice(g: PortalGift): number {
-  const ordered = [g.portal_price_ton, g.floor_price_ton, g.getgems_price_ton, g.tgmrkt_price_ton];
+  const ordered = [g.getgems_price_ton, g.tgmrkt_price_ton, g.floor_price_ton, g.portal_price_ton];
   for (const v of ordered) {
     if (typeof v === "number" && Number.isFinite(v) && v > 0) {
-      return Math.round(v * 10000) / 10000; // 4 decimal places
+      return Math.round(v * 10000) / 10000;
     }
   }
   return 0;
+}
+
+/** Apply live floor into catalog (precise decimals). */
+function applyLiveFloor(
+  byId: Map<string, NftCollection>,
+  byNorm: Map<string, NftCollection>,
+  slug: string,
+  name: string,
+  floor: number,
+): { updated: boolean; added: boolean } {
+  if (!(floor > 0)) return { updated: false, added: false };
+  const norm = normalizeGiftKey(slug);
+  const normName = normalizeGiftKey(name || slug);
+  let existing =
+    byNorm.get(norm) ||
+    byNorm.get(normName) ||
+    byId.get(slug) ||
+    byId.get(slugGiftId(singularGiftName(name || slug)));
+  if (!existing) {
+    for (const c of byId.values()) {
+      if (
+        normalizeGiftKey(c.id) === norm ||
+        normalizeGiftKey(c.nameEn) === normName ||
+        normalizeGiftKey(c.id) === normalizeGiftKey(singularGiftName(name || slug))
+      ) {
+        existing = c;
+        break;
+      }
+    }
+  }
+  if (existing) {
+    // Live market wins when higher or when current is missing/stale low
+    if (!(existing.valueTon > 0.5) || floor > existing.valueTon * 1.02 || existing.valueTon < floor * 0.85) {
+      if (Math.abs(existing.valueTon - floor) > 1e-6) {
+        existing.valueTon = Math.round(floor * 10000) / 10000;
+        return { updated: true, added: false };
+      }
+    }
+    return { updated: false, added: false };
+  }
+  const singular = singularGiftName(name || slug);
+  const id = slugGiftId(singular) || slugGiftId(slug) || norm;
+  if (!id) return { updated: false, added: false };
+  for (const c of byId.values()) {
+    if (normalizeGiftKey(c.id) === normalizeGiftKey(id)) {
+      if (!(c.valueTon > 0.5) || floor > c.valueTon) {
+        c.valueTon = Math.round(floor * 10000) / 10000;
+        return { updated: true, added: false };
+      }
+      return { updated: false, added: false };
+    }
+  }
+  const displayName = singular || name || id;
+  const row: NftCollection = {
+    id,
+    nameRu: displayName,
+    nameEn: displayName,
+    valueTon: Math.round(floor * 10000) / 10000,
+    rarity: rarityByPrice(floor),
+    piecesCount: 9,
+    imageUrl: img(id),
+  };
+  byId.set(id, row);
+  byNorm.set(normalizeGiftKey(id), row);
+  byNorm.set(norm, row);
+  byNorm.set(normName, row);
+  return { updated: false, added: true };
 }
 
 function titleCaseName(short: string, full?: string): string {
@@ -488,112 +561,130 @@ export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): P
       }
     }
 
-    // --- Free source #2: TG Gifts Fragment floors (CC BY 4.0) ---
+    // --- Live floors (primary): GiftsWatch Getgems + Atlannn Fragment + TG Gifts ---
+    const byNorm = new Map<string, NftCollection>();
+    for (const c of byId.values()) {
+      byNorm.set(normalizeGiftKey(c.id), c);
+      byNorm.set(normalizeGiftKey(c.nameEn), c);
+      byNorm.set(normalizeGiftKey(c.nameRu), c);
+    }
+
+    // 1) GiftsWatch tracker — precise Getgems floors (7.39, 7.46, ...)
+    try {
+      const res = await fetch(GIFTSWATCH_TRACKER_URL, {
+        cache: "no-store",
+        headers: {
+          Accept: "text/html",
+          "User-Agent": "TONYX/1.0 (price-sync; +https://github.com/gshdhdg27-creator/TONYX-3)",
+        },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (res.ok) {
+        const html = await res.text();
+        const re =
+          /\/gifts\/([a-z0-9]+)[\s\S]{0,900}?gift-floor-price[^>]*>\s*<strong[^>]*>\s*(\d+(?:\.\d+)?)\s*TON/gi;
+        let m: RegExpExecArray | null;
+        let gwN = 0;
+        const seen = new Set<string>();
+        while ((m = re.exec(html))) {
+          const slug = m[1].toLowerCase();
+          if (seen.has(slug)) continue;
+          seen.add(slug);
+          const floor = Number(m[2]);
+          if (!(floor > 0)) continue;
+          const r = applyLiveFloor(byId, byNorm, slug, slug, floor);
+          if (r.updated) {
+            updated++;
+            gwN++;
+          }
+          if (r.added) {
+            added++;
+            gwN++;
+          }
+        }
+        if (gwN) console.log(`[nft-catalog] GiftsWatch floors applied: ${gwN}`);
+      }
+    } catch (e) {
+      console.warn("[nft-catalog] GiftsWatch fetch failed:", e);
+    }
+
+    // 2) Atlannn Fragment daily JSON
+    try {
+      let atl: { floors?: Record<string, { floor_gram?: number; floor_fixed_gram?: number }> } | null = null;
+      for (const url of ATLANNN_FLOORS_URLS) {
+        try {
+          const res = await fetch(url, {
+            cache: "no-store",
+            headers: { Accept: "application/json" },
+            signal: AbortSignal.timeout(12_000),
+          });
+          if (!res.ok) continue;
+          atl = (await res.json()) as typeof atl;
+          if (atl?.floors) break;
+        } catch {
+          /* next */
+        }
+      }
+      if (atl?.floors) {
+        let n = 0;
+        for (const [slug, row] of Object.entries(atl.floors)) {
+          const floor = Number(row?.floor_fixed_gram ?? row?.floor_gram ?? 0);
+          if (!(floor > 0)) continue;
+          const r = applyLiveFloor(byId, byNorm, slug, slug, floor);
+          if (r.updated || r.added) {
+            n++;
+            if (r.updated) updated++;
+            if (r.added) added++;
+          }
+        }
+        if (n) console.log(`[nft-catalog] Atlannn Fragment floors applied: ${n}`);
+      }
+    } catch (e) {
+      console.warn("[nft-catalog] Atlannn floors failed:", e);
+    }
+
+    // 3) TG Gifts Fragment floors (CC BY 4.0) — fill gaps / confirm
     try {
       let tgData: { collections?: Record<string, { name?: string; days?: unknown[] }> } | null = null;
       for (const url of TG_GIFTS_FLOORS_URLS) {
         try {
           const res = await fetch(url, {
             cache: "no-store",
-            headers: { Accept: "application/json", "User-Agent": "TONYX/1.0 (attribution: TG Gifts tggifts.com)" },
+            headers: {
+              Accept: "application/json",
+              "User-Agent": "TONYX/1.0 (attribution: TG Gifts tggifts.com)",
+            },
             signal: AbortSignal.timeout(12_000),
           });
           if (!res.ok) continue;
-          tgData = (await res.json()) as { collections?: Record<string, { name?: string; days?: unknown[] }> };
+          tgData = (await res.json()) as typeof tgData;
           break;
-        } catch { /* next url */ }
+        } catch {
+          /* next url */
+        }
       }
       const cols = tgData?.collections;
       if (cols && typeof cols === "object") {
-        // Index existing by normalized key for matching algorithmcup ↔ algorithm_cup
-        const byNorm = new Map<string, NftCollection>();
-        for (const c of byId.values()) {
-          byNorm.set(normalizeGiftKey(c.id), c);
-          byNorm.set(normalizeGiftKey(c.nameEn), c);
-          byNorm.set(normalizeGiftKey(c.nameRu), c);
-        }
-        let tgUpdated = 0;
-        let tgAdded = 0;
+        let tgN = 0;
         for (const [slug, entry] of Object.entries(cols)) {
           const floor = latestTgGiftsFloor(entry);
           if (!(floor > 0)) continue;
           const name = (entry?.name || slug).trim();
-          const norm = normalizeGiftKey(slug);
-          const normName = normalizeGiftKey(name);
-          let existing = byNorm.get(norm) || byNorm.get(normName) || byId.get(slug);
-          if (!existing) {
-            // try soft match against catalog ids
-            for (const c of byId.values()) {
-              if (normalizeGiftKey(c.id) === norm || normalizeGiftKey(c.nameEn) === normName) {
-                existing = c;
-                break;
-              }
-            }
-          }
-          if (existing) {
-            // ONLY fill broken/missing prices. Never overwrite precise portal decimals
-            // with integer Fragment floors (that made every gift ~8 TON).
-            if (!(existing.valueTon > 0.5)) {
-              existing.valueTon = floor;
-              tgUpdated++;
-            }
-          } else {
-            // Prefer singular snake id: "Myth Masks" → myth_mask (matches deposit itemId)
-            const singular = singularGiftName(name);
-            const id =
-              slugGiftId(singular) ||
-              slugGiftId(name) ||
-              slugGiftId(slug) ||
-              norm;
-            if (!id) continue;
-            // Avoid duplicate under different spelling (myth_mask vs mythmask)
-            let dup: NftCollection | undefined;
-            for (const c of byId.values()) {
-              if (normalizeGiftKey(c.id) === normalizeGiftKey(id) || normalizeGiftKey(c.nameEn) === normName) {
-                dup = c;
-                break;
-              }
-            }
-            if (dup) {
-              if (!(dup.valueTon > 0.5)) {
-                dup.valueTon = floor;
-                tgUpdated++;
-              }
-              continue;
-            }
-            const displayName = singular || name;
-            const rarity = rarityByPrice(floor);
-            const row: NftCollection = {
-              id,
-              nameRu: displayName,
-              nameEn: displayName,
-              valueTon: floor,
-              rarity,
-              piecesCount: 9,
-              imageUrl: img(id),
-            };
-            byId.set(id, row);
-            byNorm.set(normalizeGiftKey(id), row);
-            byNorm.set(norm, row);
-            byNorm.set(normName, row);
-            byNorm.set(normalizeGiftKey(displayName), row);
-            tgAdded++;
-            added++;
+          const r = applyLiveFloor(byId, byNorm, slug, name, floor);
+          if (r.updated || r.added) {
+            tgN++;
+            if (r.updated) updated++;
+            if (r.added) added++;
           }
         }
-        if (tgUpdated || tgAdded) {
-          console.log(`[nft-catalog] TG Gifts free floors: filled=${tgUpdated} added=${tgAdded} (Data: TG Gifts tggifts.com)`);
+        if (tgN) {
+          console.log(`[nft-catalog] TG Gifts floors applied: ${tgN} (Data: TG Gifts tggifts.com)`);
         }
       }
     } catch (e) {
-      console.warn("[nft-catalog] TG Gifts floors merge failed:", e);
+      console.warn("[nft-catalog] TG Gifts floors failed:", e);
     }
 
-    const next = Array.from(byId.values()).sort(
-      (a, b) => a.valueTon - b.valueTon || a.id.localeCompare(b.id),
-    );
-    NFT_COLLECTIONS = next;
-    NFT_COLLECTION_IDS = next.map((c) => c.id);
     lastPortalSyncAt = Date.now();
     lastPortalError = null;
     lastSyncUpdated = updated;

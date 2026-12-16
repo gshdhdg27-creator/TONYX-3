@@ -297,22 +297,68 @@ function AssembledPanel({ built, onBack, onReset }: { built: BuiltGift; onBack: 
         } catch { /* */ }
       }
       if (cancelled) return;
-      const m = lookupPrice(data?.models, model.name) ?? rarityToTon(model.rarity, "model");
-      const s = lookupPrice(data?.symbols, symbol.name) ?? rarityToTon(symbol.rarity, "symbol");
-      const b = lookupPrice(data?.backdrops, backdrop.name) ?? rarityToTon(backdrop.rarity, "backdrop");
+      // Only real component prices from portal data — no rarity heuristic (it gave Pepe model = 66)
+      const m = lookupPrice(data?.models, model.name);
+      const s = lookupPrice(data?.symbols, symbol.name);
+      const b = lookupPrice(data?.backdrops, backdrop.name);
       setModelPrice(m); setSymbolPrice(s); setBackdropPrice(b);
-      // Same rule as inventory/stakes: (model+symbol+backdrop)/3.5
-      const parts = [m, s, b].filter((x) => typeof x === "number" && x > 0);
-      const byModel = parts.length ? parts.reduce((a, b) => a + b, 0) / 3.5 : 0;
-      const est = byModel > 0 ? byModel : Math.max(m || 0, s || 0, b || 0);
-      setPrice(String(Number(est.toFixed(4))));
+
+      // Live collection floor (must never undervalue below market)
+      let collectionFloor = 0;
+      try {
+        const floorUrls = [
+          `https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json`,
+          `https://fastly.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json`,
+        ];
+        for (const fu of floorUrls) {
+          try {
+            const fr = await fetch(fu, { cache: "no-store" });
+            if (!fr.ok) continue;
+            const fd = await fr.json();
+            const list = Array.isArray(fd) ? fd : (fd?.gifts || fd?.items || []);
+            const short = giftShortName(gift.name);
+            const hit = list.find((g: any) => {
+              const sn = String(g?.short_name || g?.shortName || "").toLowerCase();
+              const fn = String(g?.full_name || g?.name || "").toLowerCase();
+              return sn === short || fn === gift.name.toLowerCase() || sn.replace(/_/g, "") === short.replace(/_/g, "");
+            });
+            if (hit) {
+              const candidates = [hit.getgems_price_ton, hit.floor_price_ton, hit.portal_price_ton, hit.tgmrkt_price_ton]
+                .map((x: any) => Number(x))
+                .filter((x: number) => Number.isFinite(x) && x > 0);
+              if (candidates.length) collectionFloor = Math.max(...candidates);
+            }
+            break;
+          } catch { /* next */ }
+        }
+      } catch { /* ignore */ }
+
+      // Also try our backend catalog if available
+      if (!(collectionFloor > 0)) {
+        try {
+          const cr = await fetch(`/api/mini/nft/catalog`, { cache: "no-store" });
+          if (cr.ok) {
+            const cj = await cr.json();
+            const arr = Array.isArray(cj) ? cj : (cj?.collections || []);
+            const short = giftShortName(gift.name);
+            const hit = arr.find((c: any) => c?.id === short || String(c?.nameEn || "").toLowerCase() === gift.name.toLowerCase());
+            if (hit && Number(hit.valueTon) > 0) collectionFloor = Number(hit.valueTon);
+          }
+        } catch { /* ignore */ }
+      }
+
+      const parts = [m, s, b].filter((x): x is number => typeof x === "number" && x > 0);
+      const byModel = parts.length ? parts.reduce((a, c) => a + c, 0) / 3.5 : 0;
+      // Never below live floor — Pepe must stay ~8740+, not 2306
+      const est = Math.max(byModel, collectionFloor);
+      setPrice(est > 0 ? String(Number(est.toFixed(4))) : "");
     })();
     return () => { cancelled = true; };
   }, [gift.name, model.name, model.rarity, symbol.name, symbol.rarity, backdrop.name, backdrop.rarity]);
-  const estimatedFloor = [modelPrice, symbolPrice, backdropPrice].filter((x): x is number => x != null && x > 0);
-  const floor = estimatedFloor.length
-    ? estimatedFloor.reduce((a, b) => a + b, 0) / 3.5
-    : null;
+  const estimatedParts = [modelPrice, symbolPrice, backdropPrice].filter((x): x is number => x != null && x > 0);
+  const byModelOnly = estimatedParts.length ? estimatedParts.reduce((a, b) => a + b, 0) / 3.5 : null;
+  // price state already includes max(byModel, collectionFloor)
+  const floor = price.trim() ? Number(price) : byModelOnly;
   const postGrant = async (opts: { toId: string; list: boolean; priceTon?: number }) => {
     const num = giftNumber.trim() ? Number(giftNumber.replace(/[^0-9]/g, "")) : null;
     const est = opts.priceTon ?? floor ?? 0;

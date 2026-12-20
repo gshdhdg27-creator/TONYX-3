@@ -69,6 +69,8 @@ function loadInventoryFromLS(): InventoryResponse | null {
     const parsed = JSON.parse(raw) as { at?: number; data?: InventoryResponse };
     if (!parsed?.data || !parsed.at) return null;
     if (Date.now() - parsed.at > INV_LS_TTL_MS) return null;
+    // Ignore poisoned empty cache from cold catalog boot
+    if (!(parsed.data.collections && parsed.data.collections.length > 0)) return null;
     return parsed.data;
   } catch {
     return null;
@@ -97,7 +99,11 @@ try {
 export function setInventoryCache(data: InventoryResponse) {
   cache.inventory = data;
   cache.inventoryAt = Date.now();
-  saveInventoryToLS(data);
+  // Never persist empty collections — cold catalog would stick for 10 min
+  const cols = data?.collections ?? [];
+  if (cols.length > 0) {
+    saveInventoryToLS(data);
+  }
   notify();
 }
 

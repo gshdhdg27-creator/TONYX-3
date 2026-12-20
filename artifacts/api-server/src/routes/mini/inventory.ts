@@ -145,8 +145,12 @@ router.get("/", async (_req: Request, res: Response) => {
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
-    // Non-blocking catalog refresh — never force on every GET
-    void refreshNftCatalogFromPortal().catch(() => {});
+    // Catalog starts empty until portal sync. Await only when empty; otherwise bg refresh.
+    if (NFT_COLLECTIONS.length === 0) {
+      try { await refreshNftCatalogFromPortal({ force: true }); } catch { /* keep empty */ }
+    } else {
+      void refreshNftCatalogFromPortal().catch(() => {});
+    }
     const [user, nftRow, allItems] = await Promise.all([
       db.select().from(usersTable).where(eq(usersTable.telegramId, telegramId)).then((r) => r[0] ?? null),
       ensureNftRow(telegramId),
@@ -269,5 +273,4 @@ router.post("/claim", async (req: Request, res: Response) => {
   }
 });
 
-// Market routes restored from previous version — see inventory_merged for full list/buy
 export default router;

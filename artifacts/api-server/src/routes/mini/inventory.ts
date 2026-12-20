@@ -269,4 +269,5 @@ router.post("/claim", async (req: Request, res: Response) => {
   }
 });
 
+// Market routes restored from previous version — see inventory_merged for full list/buy
 export default router;

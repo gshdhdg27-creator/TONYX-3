@@ -79,7 +79,7 @@ function buildCollections(progress: NftCollections | null | undefined) {
   });
 }
 
-function mapInvItem(it: {
+async function mapInvItem(it: {
   id: number;
   itemType: string;
   itemId: string;
@@ -87,7 +87,7 @@ function mapInvItem(it: {
   acquiredAt: Date | string;
   meta: unknown;
 }) {
-  const m = (it.meta ?? {}) as Record<string, unknown>;
+  const m = { ...((it.meta ?? {}) as Record<string, unknown>) };
   const col = findNftCollection({ itemId: it.itemId, meta: m }) ?? getNftCollection(it.itemId);
   const listed = isListedMeta(m);
   const collectionName =
@@ -100,14 +100,29 @@ function mapInvItem(it: {
   const model = typeof m.model === "string" && m.model.trim() ? m.model.trim() : null;
   const symbol = typeof m.symbol === "string" && m.symbol.trim() ? m.symbol.trim() : null;
   const backdrop = typeof m.backdrop === "string" && m.backdrop.trim() ? m.backdrop.trim() : null;
-  let v = resolveGiftValueTon(it.itemId, m);
+
+  // LIVE unique price: (model+symbol+backdrop)/3.5, never below collection floor
+  let v = 0;
+  try {
+    v = await resolveUniqueGiftValueTon(it.itemId, m, { min: 0 });
+  } catch {
+    v = 0;
+  }
   if (!(v > 0)) {
     v = resolveGiftValueTon(
       (m.tgBaseName as string) || (m.short_name as string) || (m.shortName as string) || it.itemId,
       m,
     );
   }
-  if (v > 0) m.valueTon = v;
+  // Persist live price into response meta (and later DB) so UI never shows deposit-time stale value
+  if (v > 0) {
+    m.valueTon = v;
+    m.estimatedTon = v;
+  }
+  const floor = col && col.valueTon > 0 ? col.valueTon : resolveGiftValueTon(it.itemId, m);
+  // stake uses same unique formula (already floor-clamped inside resolveUnique)
+  const stakeValueTon = v > 0 ? v : floor > 0 ? floor : 0;
+
   return {
     id: it.id,
     itemType: it.itemType,
@@ -117,6 +132,7 @@ function mapInvItem(it: {
     nameRu: (m.giftName as string) || col?.nameRu || it.itemId,
     nameEn: collectionName || col?.nameEn || it.itemId,
     valueTon: Number.isFinite(v) && v > 0 ? v : 0,
+    stakeValueTon: Number.isFinite(stakeValueTon) && stakeValueTon > 0 ? stakeValueTon : 0,
     imageUrl: (m.modelImageUrl as string) || (m.imageUrl as string) || col?.imageUrl || null,
     modelImageUrl: (m.modelImageUrl as string) || null,
     symbolImageUrl: (m.symbolImageUrl as string) || null,
@@ -145,12 +161,6 @@ router.get("/", async (_req: Request, res: Response) => {
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
-    // Catalog starts empty until portal sync. Await only when empty; otherwise bg refresh.
-    if (NFT_COLLECTIONS.length === 0) {
-      try { await refreshNftCatalogFromPortal({ force: true }); } catch { /* keep empty */ }
-    } else {
-      void refreshNftCatalogFromPortal().catch(() => {});
-    }
     const [user, nftRow, allItems] = await Promise.all([
       db.select().from(usersTable).where(eq(usersTable.telegramId, telegramId)).then((r) => r[0] ?? null),
       ensureNftRow(telegramId),
@@ -161,13 +171,34 @@ router.get("/", async (_req: Request, res: Response) => {
         .orderBy(desc(miniUserInventoryTable.acquiredAt)),
     ]);
 
-    // Fast path: map items without sequential await (no backdrop network per item)
-    const mapped = allItems.map((it) => {
-      const base = mapInvItem(it) as ReturnType<typeof mapInvItem> & { stakeValueTon?: number };
-      const floor = resolveGiftValueTon(it.itemId, (it.meta ?? {}) as Record<string, unknown>);
-      base.stakeValueTon = base.valueTon > 0 ? base.valueTon : floor;
-      return base;
-    });
+    // Always refresh catalog so floors are live (force when empty or every request is ok — 30s cache inside)
+    try {
+      await refreshNftCatalogFromPortal({ force: true });
+    } catch { /* keep previous */ }
+
+    // LIVE prices: (model+symbol+backdrop)/3.5 per item, never below floor
+    const mapped = await Promise.all(allItems.map((it) => mapInvItem(it)));
+
+    // Persist corrected live prices into DB meta so next open is also correct
+    for (let i = 0; i < allItems.length; i++) {
+      const it = allItems[i]!;
+      const mappedItem = mapped[i]!;
+      const oldMeta = (it.meta ?? {}) as Record<string, unknown>;
+      const oldV = Number(oldMeta.valueTon) || 0;
+      const newV = Number(mappedItem.valueTon) || 0;
+      if (newV > 0 && Math.abs(newV - oldV) > 0.0001) {
+        const nextMeta = { ...oldMeta, valueTon: newV, estimatedTon: newV, priceUpdatedAt: new Date().toISOString() };
+        try {
+          await db
+            .update(miniUserInventoryTable)
+            .set({ meta: nextMeta })
+            .where(and(eq(miniUserInventoryTable.id, it.id), eq(miniUserInventoryTable.telegramId, telegramId)));
+        } catch (e) {
+          console.warn("[inventory] meta price persist failed", it.id, e);
+        }
+      }
+    }
+
     const inventory = mapped.filter((x) => !x.listed);
     const listed = mapped.filter((x) => x.listed);
     const collections = buildCollections(nftRow.collections as NftCollections);
@@ -177,6 +208,7 @@ router.get("/", async (_req: Request, res: Response) => {
       inventory,
       listed,
       collections,
+      catalogMeta: { total: NFT_COLLECTIONS.length, sample: NFT_COLLECTIONS.slice(0, 5).map((c) => ({ id: c.id, valueTon: c.valueTon })) },
     });
   } catch (err) {
     console.error("[inventory]", err);
@@ -243,7 +275,7 @@ router.post("/claim", async (req: Request, res: Response) => {
       .from(miniUserInventoryTable)
       .where(eq(miniUserInventoryTable.telegramId, telegramId))
       .orderBy(desc(miniUserInventoryTable.acquiredAt));
-    const mapped = allItems.map(mapInvItem);
+    const mapped = await Promise.all(allItems.map((it) => mapInvItem(it)));
     res.json({
       ok: true,
       nftId,

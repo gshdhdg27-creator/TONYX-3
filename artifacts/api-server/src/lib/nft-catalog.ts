@@ -1,15 +1,12 @@
 /**
  * NFT catalog — live floors:
- *   0) Portals Partners API (env PORTALS_PARTNER_TOKEN) — primary when available
- *   1) GiftsWatch tracker (Getgems floors with decimals)
- *   2) Atlannn Fragment daily floors
- *   3) tggifts.com floors-daily (Fragment, CC BY 4.0)
- *   4) ssamy2 Gifts_Details — names/images only (prices often STALE)
+ *   0) Portals PUBLIC API https://portal-market.com/api/collections/floors (no auth) — PRIMARY
+ *   1) Portals Partners API (env PORTALS_PARTNER_TOKEN) — when subscription active
+ *   2) GiftsWatch / Atlannn / tggifts — fill gaps only
+ *   3) ssamy2 Gifts_Details — names/images only (prices often STALE)
  *
- * Inventory / sales: live market floor.
+ * Collections / inventory floor: Portals floor.
  * Stakes / unique: (model + symbol + backdrop) / 3.5, never below collection floor.
- *
- * Portals free tier: 1 req/s — we call floors + attribute-floors at most once per sync.
  */
 
 export type NftRarity = "common" | "rare" | "epic" | "legendary";
@@ -46,6 +43,9 @@ const ATLANNN_FLOORS_URLS = [
 
 /** GiftsWatch floor tracker — Getgems decimals (live-ish HTML) */
 const GIFTSWATCH_TRACKER_URL = "https://giftswatchdata.com/telegram-gift-floor-tracker";
+
+/** Portals PUBLIC floors — no partner key required, real marketplace floors */
+const PORTALS_PUBLIC_FLOORS_URL = "https://portal-market.com/api/collections/floors";
 
 /** Portals Partners API — set PORTALS_PARTNER_TOKEN in Vercel env (never commit the key). */
 const PORTALS_API_BASE = "https://portal-market.com/partners";
@@ -622,7 +622,84 @@ export async function refreshNftCatalogFromPortal(opts?: { force?: boolean }): P
       }
     }
 
-    // --- 0) Portals Partners API (primary when token + subscription active) ---
+    // Build norm index early so Portals can match plushpepe ↔ plush_pepe
+    const byNormEarly = new Map<string, NftCollection>();
+    for (const c of byId.values()) {
+      byNormEarly.set(normalizeGiftKey(c.id), c);
+      byNormEarly.set(normalizeGiftKey(c.nameEn), c);
+      byNormEarly.set(normalizeGiftKey(c.nameRu), c);
+    }
+
+    // --- 0) Portals PUBLIC floors (no auth) — PRIMARY source for collection prices ---
+    try {
+      const res = await fetch(PORTALS_PUBLIC_FLOORS_URL, {
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "TONYX/1.0 (price-sync)",
+        },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { floorPrices?: Record<string, string | number> };
+        const raw = data.floorPrices || (data as unknown as Record<string, string | number>);
+        let n = 0;
+        if (raw && typeof raw === "object") {
+          for (const [slug, val] of Object.entries(raw)) {
+            if (slug === "updated_at" || slug === "updatedAt") continue;
+            const floor = typeof val === "number" ? val : Number(val);
+            if (!(floor > 0) || !Number.isFinite(floor)) continue;
+            // Portals is authoritative — always overwrite collection floor
+            const norm = normalizeGiftKey(slug);
+            let existing =
+              byNormEarly.get(norm) ||
+              byId.get(slug) ||
+              byId.get(slugGiftId(slug));
+            if (!existing) {
+              for (const c of byId.values()) {
+                if (normalizeGiftKey(c.id) === norm || normalizeGiftKey(c.nameEn) === norm) {
+                  existing = c;
+                  break;
+                }
+              }
+            }
+            if (existing) {
+              if (Math.abs(existing.valueTon - floor) > 1e-6) {
+                existing.valueTon = Math.round(floor * 10000) / 10000;
+                n++;
+                updated++;
+              }
+            } else {
+              const id = slugGiftId(slug) || norm;
+              if (!id) continue;
+              const display = titleCaseName(id);
+              const row: NftCollection = {
+                id,
+                nameRu: display,
+                nameEn: display,
+                valueTon: Math.round(floor * 10000) / 10000,
+                rarity: rarityByPrice(floor),
+                piecesCount: 9,
+                imageUrl: img(id),
+              };
+              byId.set(id, row);
+              byNormEarly.set(norm, row);
+              byNormEarly.set(normalizeGiftKey(id), row);
+              n++;
+              added++;
+            }
+          }
+        }
+        if (n) console.log(`[nft-catalog] Portals PUBLIC floors applied: ${n}`);
+      } else {
+        console.warn("[nft-catalog] Portals PUBLIC floors HTTP", res.status);
+      }
+    } catch (e) {
+      console.warn("[nft-catalog] Portals PUBLIC floors failed:", e);
+    }
+
+    // --- 0b) Portals Partners API (when token + subscription active) ---
+
     try {
       const auth = portalsAuthHeader();
       if (auth) {

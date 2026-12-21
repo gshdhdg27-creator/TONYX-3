@@ -309,9 +309,21 @@ router.get("/users/:telegramId/assets", async (req, res) => {
     const targetId = normalizeId(req.params.telegramId);
     if (!targetId) { res.status(400).json({ error: "telegramId required" }); return; }
     const items = await db.select().from(miniUserInventoryTable).where(eq(miniUserInventoryTable.telegramId, targetId)).orderBy(desc(miniUserInventoryTable.acquiredAt));
-    const mapped = items.map((it) => {
-      const m = (it.meta ?? {}) as Record<string, unknown>;
+    try { await refreshNftCatalogFromPortal({ force: true }); } catch { /* ignore */ }
+    const mapped = await Promise.all(items.map(async (it) => {
+      const m = { ...((it.meta ?? {}) as Record<string, unknown>) };
       const giftName = (m.giftName as string) || it.itemId;
+      let live = 0;
+      try {
+        live = await resolveUniqueGiftValueTon(it.itemId, m, { min: 0 });
+      } catch {
+        live = resolveGiftValueTon(it.itemId, m);
+      }
+      if (!(live > 0)) live = resolveGiftValueTon(it.itemId, m);
+      if (live > 0) {
+        m.valueTon = live;
+        m.estimatedTon = live;
+      }
       return {
         id: it.id, itemType: it.itemType, itemId: it.itemId, quantity: it.quantity, acquiredAt: it.acquiredAt,
         name: giftName, giftName,
@@ -326,14 +338,10 @@ router.get("/users/:telegramId/assets", async (req, res) => {
         kind: (m.kind as string) || null,
         listed: Boolean(m.listed),
         priceTon: m.priceTon != null ? Number(m.priceTon) : null,
-        valueTon: (() => {
-          const live = resolveGiftValueTon(it.itemId, m as Record<string, unknown>);
-          if (live > 0) return live;
-          return m.valueTon != null ? Number(m.valueTon) : null;
-        })(),
+        valueTon: live > 0 ? live : (m.valueTon != null ? Number(m.valueTon) : null),
         meta: m,
       };
-    });
+    }));
     res.json({ telegramId: targetId, inventory: mapped, items: mapped, count: mapped.length, collections: [], keys: [] });
   } catch (e) {
     res.status(500).json({ error: String(e) });

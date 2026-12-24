@@ -14,7 +14,6 @@ export default function ReferralsPage() {
   const qc = useQueryClient();
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<{ msg: string; type: "success" | "error" } | null>(null);
-  const [withdrawAmount, setWithdrawAmount] = useState("");
   const [withdrawPending, setWithdrawPending] = useState(false);
 
   const { data: referrals, isLoading, refetch } = useGetReferrals(telegramId ?? "", {
@@ -64,13 +63,9 @@ export default function ReferralsPage() {
 
   async function submitWithdraw() {
     if (!telegramId || withdrawPending) return;
-    const amount = parseFloat(withdrawAmount);
+    const amount = Number(availableTon);
     if (!Number.isFinite(amount) || amount < MIN_WITHDRAW_TON) {
       showToast(lang === "en" ? `Min. ${MIN_WITHDRAW_TON} TON` : `Мин. ${MIN_WITHDRAW_TON} TON`, "error");
-      return;
-    }
-    if (amount > availableTon + 1e-9) {
-      showToast(lang === "en" ? "Not enough available balance" : "Недостаточно доступного баланса", "error");
       return;
     }
     setWithdrawPending(true);
@@ -89,9 +84,8 @@ export default function ReferralsPage() {
       hapticNotify("success");
       showToast(
         (d as { message?: string }).message ??
-          (lang === "en" ? `+${amount} TON to balance` : `+${amount} TON на баланс`)
+          (lang === "en" ? `+${amount.toFixed(4)} TON to balance` : `+${amount.toFixed(4)} TON на баланс`)
       );
-      setWithdrawAmount("");
       void refetch();
       qc.invalidateQueries({ queryKey: getGetUserProfileQueryKey(telegramId) });
     } catch {
@@ -105,7 +99,7 @@ export default function ReferralsPage() {
   const canWithdraw = availableTon >= MIN_WITHDRAW_TON;
 
   return (
-    <div style={{ padding: "48px 16px 100px", color: "#f1f5f9" }}>
+    <div style={{ padding: "52px 16px 100px", color: "#f1f5f9" }}>
       {toast && (
         <div
           style={{
@@ -191,34 +185,8 @@ export default function ReferralsPage() {
         </div>
         <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 12, lineHeight: 1.4 }}>
           {lang === "en"
-            ? `Credits to your main TON balance. Minimum ${MIN_WITHDRAW_TON} TON.`
-            : `Зачисляется на основной баланс TON. Минимум ${MIN_WITHDRAW_TON} TON.`}
-        </div>
-        <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-          <input
-            value={withdrawAmount}
-            onChange={(e) => setWithdrawAmount(e.target.value)}
-            type="number"
-            step="0.01"
-            min={MIN_WITHDRAW_TON}
-            placeholder={lang === "en" ? "Amount TON" : "Сумма TON"}
-            style={{
-              flex: 1, padding: "12px 14px", borderRadius: 12, border: "1px solid rgba(34,197,94,0.3)",
-              background: "rgba(15,23,42,0.8)", color: "#f1f5f9", fontSize: 14, fontFamily: "inherit",
-              outline: "none", boxSizing: "border-box",
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => setWithdrawAmount(availableTon >= MIN_WITHDRAW_TON ? availableTon.toFixed(4) : "")}
-            style={{
-              padding: "0 14px", borderRadius: 12, border: "1px solid rgba(34,197,94,0.35)",
-              background: "rgba(34,197,94,0.15)", color: "#4ade80", fontSize: 12, fontWeight: 800,
-              fontFamily: "inherit", cursor: "pointer",
-            }}
-          >
-            MAX
-          </button>
+            ? `Withdraws the full available amount to your main TON balance. Minimum ${MIN_WITHDRAW_TON} TON.`
+            : `Выводится вся доступная сумма на основной баланс TON. Минимум ${MIN_WITHDRAW_TON} TON.`}
         </div>
         <button
           type="button"
@@ -226,35 +194,30 @@ export default function ReferralsPage() {
           onClick={() => void submitWithdraw()}
           style={{
             width: "100%", padding: 14, borderRadius: 12, border: "none",
-            background: canWithdraw
-              ? "linear-gradient(135deg,#16a34a,#22c55e)"
-              : "rgba(51,65,85,0.5)",
-            color: canWithdraw ? "#fff" : "#64748b",
-            fontSize: 14, fontWeight: 800, fontFamily: "inherit",
-            cursor: canWithdraw && !withdrawPending ? "pointer" : "not-allowed",
+            background: canWithdraw ? "linear-gradient(135deg,#15803d,#22c55e)" : "rgba(30,45,69,0.5)",
+            color: canWithdraw ? "#fff" : "#64748b", fontSize: 14, fontWeight: 800,
+            fontFamily: "inherit", cursor: canWithdraw ? "pointer" : "not-allowed",
             opacity: withdrawPending ? 0.7 : 1,
           }}
         >
           {withdrawPending
-            ? (lang === "en" ? "Processing…" : "Обработка…")
-            : canWithdraw
-              ? (lang === "en" ? "Withdraw to TON balance" : "Вывести на баланс TON")
-              : (lang === "en" ? `Need ≥ ${MIN_WITHDRAW_TON} TON available` : `Нужно ≥ ${MIN_WITHDRAW_TON} TON доступно`)}
+            ? "…"
+            : !canWithdraw
+              ? (lang === "en" ? `Need ≥ ${MIN_WITHDRAW_TON} TON available` : `Нужно ≥ ${MIN_WITHDRAW_TON} TON доступно`)
+              : (lang === "en"
+                  ? `Withdraw ${availableTon.toFixed(4)} TON`
+                  : `Вывести ${availableTon.toFixed(4)} TON`)}
         </button>
       </div>
 
-      <div style={{
-        background: "rgba(17,24,39,0.95)", border: "1px solid rgba(192,38,211,0.3)",
-        borderRadius: 18, padding: 16, marginBottom: 14,
-      }}>
+      <div style={{ background: "rgba(17,24,39,0.95)", border: "1px solid rgba(192,38,211,0.3)", borderRadius: 18, padding: 16, marginBottom: 14 }}>
         <div style={{ fontSize: 11, color: "#64748b", marginBottom: 6 }}>
           {lang === "en" ? "Your invite link" : "Ссылка для друзей"}
         </div>
         <div style={{
-          width: "100%", padding: "12px 14px", borderRadius: 12,
-          border: "1px solid rgba(96,165,250,0.25)", background: "rgba(15,23,42,0.8)",
-          color: "#e879f9", fontSize: 11, fontFamily: "monospace", wordBreak: "break-all",
-          marginBottom: 10, boxSizing: "border-box",
+          width: "100%", padding: "12px 14px", borderRadius: 12, border: "1px solid rgba(96,165,250,0.25)",
+          background: "rgba(15,23,42,0.8)", color: "#e879f9", fontSize: 11, fontFamily: "monospace",
+          wordBreak: "break-all", marginBottom: 10, boxSizing: "border-box",
         }}>
           {inviteLink}
         </div>

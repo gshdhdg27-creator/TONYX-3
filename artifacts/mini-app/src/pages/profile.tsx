@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef, type CSSProperties } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTonConnectUI, useTonAddress } from "@tonconnect/ui-react";
+import { useLocation } from "wouter";
 const tonyxLogoSrc = "/tonyx-logo.jpg";
 import {
-  useGetUserProfile, getGetUserProfileQueryKey, useGetReferrals, useGetMiniHistory,
+  useGetUserProfile, getGetUserProfileQueryKey, useGetReferrals,
 } from "@workspace/api-client-react";
 import { useTelegram, haptic, hapticNotify } from "@/lib/telegram";
 import { CountUp } from "@/components/count-up";
@@ -98,7 +99,7 @@ interface WithdrawalHistoryItem {
   address: string; status: string; txHash: string | null; createdAt: string;
 }
 
-type ActivePanel = null | "topup" | "withdraw";
+type ActivePanel = null | "topup" | "withdraw" | "inventory" | "referrals";
 type TopupStep = "idle" | "verifying" | "credited" | "timeout";
 
 export default function ProfilePage() {
@@ -120,8 +121,11 @@ export default function ProfilePage() {
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [tonConnectUI] = useTonConnectUI();
   const connectedAddress = useTonAddress();
+  const [, setLocation] = useLocation();
+  const [copied, setCopied] = useState(false);
 
   const { data: profile } = useGetUserProfile(telegramId ?? "", { query: { enabled: !!telegramId, refetchInterval: 10000 } as any });
+  const { data: referrals } = useGetReferrals(telegramId ?? "", { query: { enabled: !!telegramId } as any });
 
   useEffect(() => {
     if (!telegramId) return;
@@ -238,6 +242,21 @@ export default function ProfilePage() {
   const userTon = Number((profile as { ton?: string | number } | undefined)?.ton ?? 0);
   const userTonyx = Number((profile as { tonyxCoins?: number } | undefined)?.tonyxCoins ?? 0);
   const memo = String(telegramId);
+  const inviteLink = (referrals as { referralLink?: string } | undefined)?.referralLink
+    ?? `https://t.me/TONYX_game_bot?start=${telegramId}`;
+  const refList = (referrals as { referrals?: Array<{ username?: string; firstName?: string; joinedAt?: string; coinsEarned?: number }> } | undefined)?.referrals ?? [];
+  const totalRefs = Number((referrals as { totalReferrals?: number } | undefined)?.totalReferrals ?? refList.length);
+  const refEarnings = Number((referrals as { referralEarnings?: number | string } | undefined)?.referralEarnings ?? 0);
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setCopied(true);
+      haptic("light");
+      showToast(t.profile.copied, "success");
+      setTimeout(() => setCopied(false), 1500);
+    } catch { /* ignore */ }
+  }
   const inputStyle: CSSProperties = {
     width: "100%", padding: "12px 14px", borderRadius: 12, border: "1px solid rgba(96,165,250,0.25)",
     background: "rgba(15,23,42,0.8)", color: "#f1f5f9", fontSize: 14, fontFamily: "inherit", outline: "none", boxSizing: "border-box",
@@ -354,15 +373,13 @@ export default function ProfilePage() {
             <div style={{ fontSize: 11, color: "#4ade80", marginBottom: 10 }}>{t.profile.receiveHint((parseFloat(withdrawAmount) * 0.95).toFixed(4))}</div>
           )}
           <button type="button" onClick={() => void submitWithdraw()} disabled={withdrawPending || !connectedAddress || !withdrawAmount || parseFloat(withdrawAmount) < 0.1 || parseFloat(withdrawAmount) > userTon}
-            style={{ width: "100%", padding: 14, borderRadius: 13, border: "none",
-              background: "linear-gradient(135deg,#15803d,#22c55e)", color: "#fff", fontSize: 15, fontWeight: 800, fontFamily: "inherit", cursor: "pointer",
-              opacity: (withdrawPending || !connectedAddress) ? 0.6 : 1 }}>
-            {withdrawPending ? "⏳…" : t.profile.withdrawSubmit}
+            style={{ width: "100%", padding: 14, borderRadius: 12, border: "none", background: "linear-gradient(135deg,#15803d,#22c55e)", color: "#fff", fontWeight: 800, fontFamily: "inherit", cursor: "pointer", opacity: withdrawPending ? 0.6 : 1 }}>
+            {withdrawPending ? "…" : t.profile.withdrawSubmit}
           </button>
           {withdrawHistory.length > 0 && (
             <div style={{ marginTop: 14 }}>
-              <div style={{ fontSize: 11, color: "#64748b", fontWeight: 700, marginBottom: 8 }}>{t.profile.withdrawHistory}</div>
-              {withdrawHistory.slice(0, 5).map((w) => (
+              <div style={{ fontSize: 11, color: "#64748b", marginBottom: 8, fontWeight: 700 }}>{t.profile.withdrawHistory}</div>
+              {withdrawHistory.slice(0, 8).map((w) => (
                 <div key={w.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
                   <span style={{ fontSize: 12 }}>{(w.tonAmount ?? w.amount).toFixed(4)} TON</span>
                   <StatusBadge status={w.status} lang={lang} />
@@ -373,30 +390,108 @@ export default function ProfilePage() {
         </div>
       )}
 
-      <div style={{ background: "rgba(17,24,39,0.95)", border: "1px solid rgba(168,85,247,0.25)", borderRadius: 18, padding: 16, marginBottom: 14 }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: "#c084fc", marginBottom: 10 }}>{t.profile.inventoryTitle}</div>
-        {invLoading ? <div style={{ color: "#64748b", fontSize: 12 }}>{t.profile.inventoryLoading}</div>
-          : invItems.length === 0 ? <div style={{ color: "#64748b", fontSize: 12 }}>{t.profile.inventoryEmpty}</div>
-          : invItems.map((it) => (
-            <div key={it.id} style={{ display: "flex", alignItems: "center", gap: 12, background: "rgba(30,45,69,0.55)", borderRadius: 12, padding: "10px 12px", marginBottom: 8, border: "1px solid rgba(168,85,247,0.2)" }}>
-              {isTgGiftItem(it) ? <TgGiftMini item={it} size={44} /> : (
-                <div style={{ width: 44, height: 44, borderRadius: 10, flexShrink: 0, background: "linear-gradient(135deg,#7c3aed55,#a855f755)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-                  {it.imageUrl ? <img src={it.imageUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : "🎁"}
+      {/* Menu: Inventory / Referrals / Tasks */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 14 }}>
+        <button type="button" onClick={() => { haptic("light"); togglePanel("inventory"); }}
+          style={{ padding: "14px 8px", borderRadius: 14, fontFamily: "inherit", cursor: "pointer",
+            background: activePanel === "inventory" ? "linear-gradient(135deg,#6d28d9,#a855f7)" : "rgba(109,40,217,0.2)",
+            border: `1px solid ${activePanel === "inventory" ? "rgba(168,85,247,0.7)" : "rgba(168,85,247,0.3)"}`,
+            color: activePanel === "inventory" ? "#fff" : "#c084fc", fontSize: 12, fontWeight: 800 }}>
+          🎒 {lang === "en" ? "Inventory" : "Инвентарь"}
+        </button>
+        <button type="button" onClick={() => { haptic("light"); togglePanel("referrals"); }}
+          style={{ padding: "14px 8px", borderRadius: 14, fontFamily: "inherit", cursor: "pointer",
+            background: activePanel === "referrals" ? "linear-gradient(135deg,#7c3aed,#c026d3)" : "rgba(124,58,237,0.2)",
+            border: `1px solid ${activePanel === "referrals" ? "rgba(192,38,211,0.7)" : "rgba(192,38,211,0.3)"}`,
+            color: activePanel === "referrals" ? "#fff" : "#e879f9", fontSize: 12, fontWeight: 800 }}>
+          👥 {lang === "en" ? "Referrals" : "Рефералы"}
+        </button>
+        <button type="button" onClick={() => { haptic("light"); setLocation("/tasks"); }}
+          style={{ padding: "14px 8px", borderRadius: 14, fontFamily: "inherit", cursor: "pointer",
+            background: "rgba(245,158,11,0.18)",
+            border: "1px solid rgba(245,158,11,0.35)",
+            color: "#fbbf24", fontSize: 12, fontWeight: 800 }}>
+          ✅ {lang === "en" ? "Tasks" : "Задания"}
+        </button>
+      </div>
+
+      {activePanel === "inventory" && (
+        <div style={{ background: "rgba(17,24,39,0.95)", border: "1px solid rgba(168,85,247,0.25)", borderRadius: 18, padding: 16, marginBottom: 14 }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: "#c084fc", marginBottom: 10 }}>{t.profile.inventoryTitle}</div>
+          {invLoading ? <div style={{ color: "#64748b", fontSize: 12 }}>{t.profile.inventoryLoading}</div>
+            : invItems.length === 0 ? <div style={{ color: "#64748b", fontSize: 12 }}>{t.profile.inventoryEmpty}</div>
+            : invItems.map((it) => (
+              <div key={it.id} style={{ display: "flex", alignItems: "center", gap: 12, background: "rgba(30,45,69,0.55)", borderRadius: 12, padding: "10px 12px", marginBottom: 8, border: "1px solid rgba(168,85,247,0.2)" }}>
+                {isTgGiftItem(it) ? <TgGiftMini item={it} size={44} /> : (
+                  <div style={{ width: 44, height: 44, borderRadius: 10, flexShrink: 0, background: "linear-gradient(135deg,#7c3aed55,#a855f755)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+                    {it.imageUrl ? <img src={it.imageUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : "🎁"}
+                  </div>
+                )}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700 }}>{lang === "en" && it.nameEn ? it.nameEn : it.nameRu}</div>
+                  <div style={{ fontSize: 11, color: "#94a3b8" }}>
+                    {isTgGiftItem(it) ? [it.model, it.backdrop, it.symbol].filter(Boolean).join(" · ") : `≈ ${it.valueTon} TON`}
+                  </div>
                 </div>
-              )}
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 13, fontWeight: 700 }}>{lang === "en" && it.nameEn ? it.nameEn : it.nameRu}</div>
-                <div style={{ fontSize: 11, color: "#94a3b8" }}>
-                  {isTgGiftItem(it) ? [it.model, it.backdrop, it.symbol].filter(Boolean).join(" · ") : `≈ ${it.valueTon} TON`}
-                </div>
+                <button type="button" disabled={sellingId === it.id} onClick={() => { haptic("light"); void sellItem(it.id); }}
+                  style={{ padding: "8px 12px", borderRadius: 10, border: "none", cursor: "pointer", background: "linear-gradient(135deg,#16a34a,#22c55e)", color: "#fff", fontSize: 12, fontWeight: 700, fontFamily: "inherit", opacity: sellingId === it.id ? 0.6 : 1 }}>
+                  {sellingId === it.id ? "…" : t.profile.sell}
+                </button>
               </div>
-              <button type="button" disabled={sellingId === it.id} onClick={() => { haptic("light"); void sellItem(it.id); }}
-                style={{ padding: "8px 12px", borderRadius: 10, border: "none", cursor: "pointer", background: "linear-gradient(135deg,#16a34a,#22c55e)", color: "#fff", fontSize: 12, fontWeight: 700, fontFamily: "inherit", opacity: sellingId === it.id ? 0.6 : 1 }}>
-                {sellingId === it.id ? "…" : t.profile.sell}
-              </button>
+            ))}
+        </div>
+      )}
+
+      {activePanel === "referrals" && (
+        <div style={{ background: "rgba(17,24,39,0.95)", border: "1px solid rgba(192,38,211,0.3)", borderRadius: 18, padding: 16, marginBottom: 14 }}>
+          <div style={{ fontSize: 15, fontWeight: 800, color: "#e879f9", marginBottom: 6 }}>{t.profile.inviteTitle}</div>
+          <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 12, lineHeight: 1.5 }}>
+            {lang === "en"
+              ? "Earn 10% of the commission from your friends' wins and 10% of the commission from their losses — forever."
+              : "Получай 10% от комиссии с выигрышей друзей и 10% от комиссии с их проигрышей — навсегда."}
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
+            <div style={{ background: "rgba(168,85,247,0.12)", border: "1px solid rgba(168,85,247,0.25)", borderRadius: 12, padding: 12, textAlign: "center" }}>
+              <div style={{ fontSize: 11, color: "#a78bfa", marginBottom: 4 }}>{lang === "en" ? "Invited" : "Приглашено"}</div>
+              <div style={{ fontSize: 22, fontWeight: 900, color: "#e9d5ff" }}>{totalRefs}</div>
+            </div>
+            <div style={{ background: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.25)", borderRadius: 12, padding: 12, textAlign: "center" }}>
+              <div style={{ fontSize: 11, color: "#86efac", marginBottom: 4 }}>{lang === "en" ? "Earned" : "Заработано"}</div>
+              <div style={{ fontSize: 22, fontWeight: 900, color: "#4ade80" }}>{Number(refEarnings).toFixed(4)} <span style={{ fontSize: 12 }}>TON</span></div>
+            </div>
+          </div>
+
+          <div style={{ fontSize: 11, color: "#64748b", marginBottom: 6 }}>{lang === "en" ? "Your invite link" : "Ссылка для друзей"}</div>
+          <div style={{ ...inputStyle, fontFamily: "monospace", fontSize: 11, color: "#e879f9", wordBreak: "break-all", marginBottom: 10 }}>{inviteLink}</div>
+          <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+            <button type="button" onClick={() => void copyLink()}
+              style={{ flex: 1, padding: 12, borderRadius: 12, border: "none", background: copied ? "rgba(34,197,94,0.3)" : "linear-gradient(135deg,#7c3aed,#a855f7)", color: "#fff", fontSize: 13, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>
+              {copied ? t.profile.copied : t.profile.copyLink}
+            </button>
+            <button type="button" onClick={() => window.open(`https://t.me/share/url?url=${encodeURIComponent(inviteLink)}&text=${encodeURIComponent(lang === "en" ? "Play TONYX with me!" : "Играй в TONYX со мной!")}`, "_blank")}
+              style={{ flex: 1, padding: 12, borderRadius: 12, background: "rgba(37,99,235,0.2)", border: "1px solid rgba(59,130,246,0.3)", color: "#60a5fa", fontSize: 13, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>
+              ✈️ {lang === "en" ? "Share" : "Поделиться"}
+            </button>
+          </div>
+
+          <div style={{ fontSize: 12, fontWeight: 800, color: "#c084fc", marginBottom: 8, letterSpacing: "0.06em" }}>{t.profile.yourReferrals}</div>
+          {refList.length === 0 ? (
+            <div style={{ color: "#64748b", fontSize: 12, padding: "8px 0" }}>
+              {lang === "en" ? "No referrals yet — share your link!" : "Пока никого нет — поделись ссылкой!"}
+            </div>
+          ) : refList.map((r, i) => (
+            <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 700 }}>{r.firstName || r.username || (lang === "en" ? "Player" : "Игрок")}</div>
+                {r.username && <div style={{ fontSize: 11, color: "#94a3b8" }}>@{r.username}</div>}
+                {r.joinedAt && <div style={{ fontSize: 10, color: "#475569" }}>{new Date(r.joinedAt).toLocaleDateString(lang === "en" ? "en-US" : "ru-RU")}</div>}
+              </div>
+              <div style={{ fontSize: 12, color: "#86efac", fontWeight: 700 }}>+{Number(r.coinsEarned ?? 0).toFixed(4)} TON</div>
             </div>
           ))}
-      </div>
+        </div>
+      )}
 
       <button type="button" onClick={() => { haptic("light"); setShowLangPicker(true); }}
         style={{ width: "100%", marginTop: 4, padding: "14px 16px", borderRadius: 14, border: "1px solid rgba(96,165,250,0.3)",

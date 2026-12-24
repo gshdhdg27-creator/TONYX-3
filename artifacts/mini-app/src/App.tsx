@@ -15,6 +15,7 @@ import CasesPage from "@/pages/cases";
 import PvpPage from "@/pages/pvp";
 import SoloPage from "@/pages/solo";
 import TasksPage from "@/pages/tasks";
+import ReferralsPage from "@/pages/referrals";
 import ProfileWithTasksPage from "@/pages/profile-with-tasks";
 import LeaderboardPage from "@/pages/leaderboard";
 import AdminPage from "@/pages/admin";
@@ -98,6 +99,7 @@ function KeepAliveMain() {
       <div style={panelStyle(path === "/pvp")}><PvpPage /></div>
       <div style={panelStyle(path === "/solo")}><SoloPage /></div>
       <div style={panelStyle(path === "/tasks")}><TasksPage /></div>
+      <div style={panelStyle(path === "/referrals")}><ReferralsPage /></div>
       <div style={panelStyle(path === "/profile")}><ProfileWithTasksPage /></div>
       <div style={panelStyle(path === "/leaderboard")}><LeaderboardPage /></div>
       <div style={panelStyle(path === "/admin")}><AdminPage /></div>
@@ -188,7 +190,6 @@ function App() {
   const [showTour, setShowTour] = useState(false);
   const needsOnboarding = useRef<boolean>(!localStorage.getItem(ONBOARD_KEY));
 
-  // Preload game state + section data in background during SplashScreen.
   useEffect(() => {
     const t = setTimeout(() => {
       useGameStore.getState().init();

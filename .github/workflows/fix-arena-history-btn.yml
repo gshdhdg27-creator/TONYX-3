@@ -1,6 +1,9 @@
 name: fix-arena-history-btn
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/trigger-arena-history-fix"
 jobs:
   fix:
     runs-on: ubuntu-latest
@@ -19,87 +22,20 @@ jobs:
           text = p.read_text()
           if "PLACEHOLDER" in text and len(text) < 100:
               raise SystemExit("still placeholder")
-          old_header = '''      <div style={header}>
-        <button type="button" onClick={onClose} style={iconBtn}>← Назад</button>
+          old_header = """      <div style={header}>
+        <button type=\"button\" onClick={onClose} style={iconBtn}>← Назад</button>
         <div style={{ width: 40, flexShrink: 0 }} aria-hidden />
-        <div style={{ flex: 1, textAlign: "center", fontWeight: 900, fontSize: 16, letterSpacing: "0.04em" }}>ARENA</div>
-        <button type="button" onClick={openHistory} style={{
-          ...iconBtn,
-          width: 40, height: 40, borderRadius: 12,
-          background: "rgba(255,255,255,0.06)",
-          border: "1px solid rgba(255,255,255,0.1)",
-          fontSize: 17,
-        }} title="История">⏱</button>
-      </div>'''
-          new_header = '''      {/* fixed black back — out of flow */}
-      <button type="button" onClick={onClose} style={backBtn}>← Назад</button>
-
-      <div style={header}>
-        {/* left spacer balances history btn so title stays centered */}
-        <div style={{ width: 40, flexShrink: 0 }} aria-hidden />
-        <div style={{ flex: 1, textAlign: "center", fontWeight: 900, fontSize: 16, letterSpacing: "0.04em" }}>ARENA</div>
-        <button type="button" onClick={openHistory} style={{
-          ...iconBtn,
-          width: 40, height: 40, borderRadius: 12,
-          background: "rgba(255,255,255,0.06)",
-          border: "1px solid rgba(255,255,255,0.1)",
-          fontSize: 17,
-        }} title="История">⏱</button>
-      </div>'''
-          old_styles = '''const header: CSSProperties = {
-  display: "flex", alignItems: "center", padding: "52px 12px 8px", position: "relative", zIndex: 2,
-};
-const iconBtn: CSSProperties = {
-  position: "fixed",
-  top: 10,
-  left: 10,
-  zIndex: 210,
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 5,
-  padding: "7px 12px",
-  borderRadius: 20,
-  border: "1px solid rgba(255,255,255,0.18)",
-  background: "#000",
-  color: "#fff",
-  fontSize: 13,
-  fontWeight: 700,
-  fontFamily: "inherit",
-  cursor: "pointer",
-  boxShadow: "0 2px 12px rgba(0,0,0,0.5)",
-};'''
-          new_styles = '''const header: CSSProperties = {
-  display: "flex", alignItems: "center", padding: "52px 12px 8px", position: "relative", zIndex: 2,
-};
-const backBtn: CSSProperties = {
-  position: "fixed",
-  top: 10,
-  left: 10,
-  zIndex: 210,
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 5,
-  padding: "7px 12px",
-  borderRadius: 20,
-  border: "1px solid rgba(255,255,255,0.18)",
-  background: "#000",
-  color: "#fff",
-  fontSize: 13,
-  fontWeight: 700,
-  fontFamily: "inherit",
-  cursor: "pointer",
-  boxShadow: "0 2px 12px rgba(0,0,0,0.5)",
-};
-const iconBtn: CSSProperties = {
-  width: 40, height: 40, borderRadius: 12, border: "none",
-  background: "transparent", color: "#fff", fontSize: 18, fontWeight: 700,
-  display: "inline-flex", alignItems: "center", justifyContent: "center",
-  cursor: "pointer", fontFamily: "inherit", flexShrink: 0,
-};'''
+        <div style={{ flex: 1, textAlign: \"center\", fontWeight: 900, fontSize: 16, letterSpacing: \"0.04em\" }}>ARENA</div>
+        <button type=\"button\" onClick={openHistory} style={{\n          ...iconBtn,\n          width: 40, height: 40, borderRadius: 12,\n          background: \"rgba(255,255,255,0.06)\",\n          border: \"1px solid rgba(255,255,255,0.1)\",\n          fontSize: 17,\n        }} title=\"История\">⏱</button>\n      </div>"""
+          new_header = """      {/* fixed black back — out of flow */}\n      <button type=\"button\" onClick={onClose} style={backBtn}>← Назад</button>\n\n      <div style={header}>\n        {/* left spacer balances history btn so title stays centered */}\n        <div style={{ width: 40, flexShrink: 0 }} aria-hidden />\n        <div style={{ flex: 1, textAlign: \"center\", fontWeight: 900, fontSize: 16, letterSpacing: \"0.04em\" }}>ARENA</div>\n        <button type=\"button\" onClick={openHistory} style={{\n          ...iconBtn,\n          width: 40, height: 40, borderRadius: 12,\n          background: \"rgba(255,255,255,0.06)\",\n          border: \"1px solid rgba(255,255,255,0.1)\",\n          fontSize: 17,\n        }} title=\"История\">⏱</button>\n      </div>"""
+          old_styles = """const header: CSSProperties = {\n  display: \"flex\", alignItems: \"center\", padding: \"52px 12px 8px\", position: \"relative\", zIndex: 2,\n};\nconst iconBtn: CSSProperties = {\n  position: \"fixed\",\n  top: 10,\n  left: 10,\n  zIndex: 210,\n  display: \"inline-flex\",\n  alignItems: \"center\",\n  gap: 5,\n  padding: \"7px 12px\",\n  borderRadius: 20,\n  border: \"1px solid rgba(255,255,255,0.18)\",\n  background: \"#000\",\n  color: \"#fff\",\n  fontSize: 13,\n  fontWeight: 700,\n  fontFamily: \"inherit\",\n  cursor: \"pointer\",\n  boxShadow: \"0 2px 12px rgba(0,0,0,0.5)\",\n};"""
+          new_styles = """const header: CSSProperties = {\n  display: \"flex\", alignItems: \"center\", padding: \"52px 12px 8px\", position: \"relative\", zIndex: 2,\n};\nconst backBtn: CSSProperties = {\n  position: \"fixed\",\n  top: 10,\n  left: 10,\n  zIndex: 210,\n  display: \"inline-flex\",\n  alignItems: \"center\",\n  gap: 5,\n  padding: \"7px 12px\",\n  borderRadius: 20,\n  border: \"1px solid rgba(255,255,255,0.18)\",\n  background: \"#000\",\n  color: \"#fff\",\n  fontSize: 13,\n  fontWeight: 700,\n  fontFamily: \"inherit\",\n  cursor: \"pointer\",\n  boxShadow: \"0 2px 12px rgba(0,0,0,0.5)\",\n};\nconst iconBtn: CSSProperties = {\n  width: 40, height: 40, borderRadius: 12, border: \"none\",\n  background: \"transparent\", color: \"#fff\", fontSize: 18, fontWeight: 700,\n  display: \"inline-flex\", alignItems: \"center\", justifyContent: \"center\",\n  cursor: \"pointer\", fontFamily: \"inherit\", flexShrink: 0,\n};"""
           if "const backBtn:" in text and "style={backBtn}" in text:
               print("already fixed")
           else:
               if old_header not in text:
+                  print("HEADER NOT FOUND")
+                  print(repr(text[text.find("style={header}"):text.find("style={header}")+500]) if "style={header}" in text else "no header at all")
                   raise SystemExit("header block not found")
               if old_styles not in text:
                   raise SystemExit("styles block not found")

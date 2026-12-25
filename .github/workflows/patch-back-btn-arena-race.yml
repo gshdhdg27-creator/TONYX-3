@@ -1,0 +1,115 @@
+name: patch-back-btn-arena-race
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/patch-back-btn-arena-race.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch back buttons only
+        run: |
+          python3 << 'PY'
+          from pathlib import Path
+
+          NEW_BTN_STYLE = '''{
+            position: "fixed",
+            top: 10,
+            left: 10,
+            zIndex: 210,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 5,
+            padding: "7px 12px",
+            borderRadius: 20,
+            border: "1px solid rgba(255,255,255,0.18)",
+            background: "#000",
+            color: "#fff",
+            fontSize: 13,
+            fontWeight: 700,
+            fontFamily: "inherit",
+            cursor: "pointer",
+            boxShadow: "0 2px 12px rgba(0,0,0,0.5)",
+          }'''
+
+          # --- Arena ---
+          ap = Path("artifacts/mini-app/src/components/ArenaGame.tsx")
+          a = ap.read_text()
+          assert "export default function ArenaGame" in a
+          assert "PLACEHOLDER" not in a
+
+          old_icon = '''const iconBtn: CSSProperties = {
+  width: 40, height: 40, borderRadius: 12, border: "none",
+  background: "transparent", color: "#fff", fontSize: 18, fontWeight: 700,
+  cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
+};'''
+          new_icon = f"const iconBtn: CSSProperties = {NEW_BTN_STYLE};"
+          if old_icon not in a:
+              raise SystemExit("Arena iconBtn block not found")
+          a = a.replace(old_icon, new_icon, 1)
+
+          old_a_btn = '<button type="button" onClick={onClose} style={iconBtn}>←</button>'
+          new_a_btn = '<button type="button" onClick={onClose} style={iconBtn}>← Назад</button>'
+          if old_a_btn not in a:
+              raise SystemExit("Arena back button not found")
+          a = a.replace(old_a_btn, new_a_btn, 1)
+
+          # spacer so title stays centered (fixed btn is out of flow)
+          old_header_start = '''      <div style={header}>
+        <button type="button" onClick={onClose} style={iconBtn}>← Назад</button>
+        <div style={{ flex: 1, textAlign: "center", fontWeight: 900, fontSize: 16, letterSpacing: "0.04em" }}>ARENA</div>'''
+          new_header_start = '''      <div style={header}>
+        <button type="button" onClick={onClose} style={iconBtn}>← Назад</button>
+        <div style={{ width: 40, flexShrink: 0 }} aria-hidden />
+        <div style={{ flex: 1, textAlign: "center", fontWeight: 900, fontSize: 16, letterSpacing: "0.04em" }}>ARENA</div>'''
+          if old_header_start in a:
+              a = a.replace(old_header_start, new_header_start, 1)
+
+          ap.write_text(a)
+          print("Arena patched", len(a))
+
+          # --- Race ---
+          rp = Path("artifacts/mini-app/src/components/RaceGame.tsx")
+          r = rp.read_text()
+          assert "export default function RaceGame" in r
+          assert "PLACEHOLDER" not in r
+
+          old_back = 'const backBtn: CSSProperties = { background: "none", border: "none", color: "#fff", fontSize: 20, cursor: "pointer", width: 36 };'
+          new_back = f"const backBtn: CSSProperties = {NEW_BTN_STYLE};"
+          if old_back not in r:
+              raise SystemExit("Race backBtn not found")
+          r = r.replace(old_back, new_back, 1)
+
+          old_r_btn = '<button type="button" onClick={onClose} style={backBtn}>←</button>'
+          new_r_btn = '<button type="button" onClick={onClose} style={backBtn}>← Назад</button>'
+          if old_r_btn not in r:
+              raise SystemExit("Race back button not found")
+          r = r.replace(old_r_btn, new_r_btn, 1)
+
+          old_r_header = '''  <div style={header}>
+  <button type="button" onClick={onClose} style={backBtn}>← Назад</button>
+  <div style={{ flex: 1, textAlign: "center" }}>'''
+          new_r_header = '''  <div style={header}>
+  <button type="button" onClick={onClose} style={backBtn}>← Назад</button>
+  <div style={{ width: 40, flexShrink: 0 }} aria-hidden />
+  <div style={{ flex: 1, textAlign: "center" }}>'''
+          if old_r_header in r:
+              r = r.replace(old_r_header, new_r_header, 1)
+
+          rp.write_text(r)
+          print("Race patched", len(r))
+          print("OK")
+          PY
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add artifacts/mini-app/src/components/ArenaGame.tsx artifacts/mini-app/src/components/RaceGame.tsx
+          git status
+          git diff --cached --stat
+          git commit -m "style(arena+race): black back button like referrals (style only)" || echo "no change"
+          git push origin HEAD:main

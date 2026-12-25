@@ -389,7 +389,8 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
   <div style={root}>
   <style>{`@keyframes raceRingSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
   <div style={header}>
-  <button type="button" onClick={onClose} style={backBtn}>←</button>
+  <button type="button" onClick={onClose} style={backBtn}>← Назад</button>
+  <div style={{ width: 40, flexShrink: 0 }} aria-hidden />
   <div style={{ flex: 1, textAlign: "center" }}>
   <div style={{ fontWeight: 900, fontSize: 15 }}>Race</div>
   <div style={{ fontSize: 11, color: "#888" }}>
@@ -826,4 +827,22 @@ function draw(
 
 const root: CSSProperties = { minHeight: "100%", background: C.bg, color: "#f1f5f9", fontFamily: "Inter, system-ui, sans-serif", paddingBottom: 120 };
 const header: CSSProperties = { display: "flex", alignItems: "center", padding: "10px 12px", gap: 8 };
-const backBtn: CSSProperties = { background: "none", border: "none", color: "#fff", fontSize: 20, cursor: "pointer", width: 36 };
+const backBtn: CSSProperties = {
+  position: "fixed",
+  top: 10,
+  left: 10,
+  zIndex: 210,
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 5,
+  padding: "7px 12px",
+  borderRadius: 20,
+  border: "1px solid rgba(255,255,255,0.18)",
+  background: "#000",
+  color: "#fff",
+  fontSize: 13,
+  fontWeight: 700,
+  fontFamily: "inherit",
+  cursor: "pointer",
+  boxShadow: "0 2px 12px rgba(0,0,0,0.5)",
+};

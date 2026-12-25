@@ -819,7 +819,8 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "radial-gradient(ellipse 80% 35% at 50% 0%, rgba(99,102,241,0.12), transparent 60%)" }} />
 
       <div style={header}>
-        <button type="button" onClick={onClose} style={iconBtn}>←</button>
+        <button type="button" onClick={onClose} style={iconBtn}>← Назад</button>
+        <div style={{ width: 40, flexShrink: 0 }} aria-hidden />
         <div style={{ flex: 1, textAlign: "center", fontWeight: 900, fontSize: 16, letterSpacing: "0.04em" }}>ARENA</div>
         <button type="button" onClick={openHistory} style={{
           ...iconBtn,
@@ -1561,9 +1562,23 @@ const header: CSSProperties = {
   display: "flex", alignItems: "center", padding: "52px 12px 8px", position: "relative", zIndex: 2,
 };
 const iconBtn: CSSProperties = {
-  width: 40, height: 40, borderRadius: 12, border: "none",
-  background: "transparent", color: "#fff", fontSize: 18, fontWeight: 700,
-  cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
+  position: "fixed",
+  top: 10,
+  left: 10,
+  zIndex: 210,
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 5,
+  padding: "7px 12px",
+  borderRadius: 20,
+  border: "1px solid rgba(255,255,255,0.18)",
+  background: "#000",
+  color: "#fff",
+  fontSize: 13,
+  fontWeight: 700,
+  fontFamily: "inherit",
+  cursor: "pointer",
+  boxShadow: "0 2px 12px rgba(0,0,0,0.5)",
 };
 const statusPill: CSSProperties = {
   display: "inline-block", padding: "5px 12px", borderRadius: 999,

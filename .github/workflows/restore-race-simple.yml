@@ -1,0 +1,27 @@
+name: restore-race-simple
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restore-race-simple.yml'
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore RaceGame
+        run: |
+          set -eux
+          git show 59a03e36fd26b7ad2af7baa594b5aa0487e7d9c8:artifacts/mini-app/src/components/RaceGame.tsx > artifacts/mini-app/src/components/RaceGame.tsx
+          wc -c artifacts/mini-app/src/components/RaceGame.tsx
+          grep -q "export default function RaceGame" artifacts/mini-app/src/components/RaceGame.tsx
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add artifacts/mini-app/src/components/RaceGame.tsx
+          git status
+          git commit -m "fix(race): restore full working RaceGame from 59a03e3" || echo "no change"
+          git push origin HEAD:main

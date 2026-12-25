@@ -1,0 +1,22 @@
+name: cyber-nav-icons
+on:
+  push:
+    paths:
+      - ".github/trigger-cyber-icons"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch icons
+        run: python3 scripts/patch_cyber_nav_icons.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add artifacts/mini-app/src/components/bottom-nav.tsx
+          git commit -m "style(nav): premium cyberpunk menu icons" || echo no-change
+          git push

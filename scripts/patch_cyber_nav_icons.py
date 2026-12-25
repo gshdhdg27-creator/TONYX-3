@@ -20,6 +20,5 @@ text = p.read_text()
 assert "function MarketIcon" in text
 assert "function ProfileIcon" in text
 assert "PLACEHOLDER" not in text
-# Luxe / Core markers
-assert ("#bfdbfe" in text) or ("M12 3.2l7.8 4.5" in text) or ("M12 2.8l8.2 4.7" in text)
+assert "M12 3.2l7.5 4.3v8.6L12 20.4" in text or "#67e8f9" in text
 print("ok", len(text))

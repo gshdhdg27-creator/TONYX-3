@@ -11,25 +11,99 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Restore patched files from b64
+        with:
+          fetch-depth: 0
+      - name: Restore + patch nav sync
         run: |
           set -e
-          python3 - <<'PY'
-          import base64
+          GOOD=dba24f00027ec857f1a7da9696377eca657996f7
+          git show $GOOD:artifacts/mini-app/src/store/gameStore.ts > artifacts/mini-app/src/store/gameStore.ts
+          git show $GOOD:artifacts/mini-app/src/components/bottom-nav.tsx > artifacts/mini-app/src/components/bottom-nav.tsx
+          python3 <<'PY'
           from pathlib import Path
-          gs = base64.b64decode(Path("scripts/nav_gs1.b64").read_text() + Path("scripts/nav_gs2.b64").read_text())
-          bn = base64.b64decode(Path("scripts/nav_bn.b64").read_text())
-          Path("artifacts/mini-app/src/store/gameStore.ts").write_bytes(gs)
-          Path("artifacts/mini-app/src/components/bottom-nav.tsx").write_bytes(bn)
-          assert b"notifyMenuSection" in gs
-          assert b"Sync highlight" in bn
-          assert b"PLACEHOLDER" not in gs and b"PLACEHOLDER" not in bn
-          print("ok", len(gs), len(bn))
+
+          p = Path("artifacts/mini-app/src/store/gameStore.ts")
+          gs = p.read_text()
+          helper = '''
+          /** Keep bottom-nav in sync when boss/cards/collection view changes without route change. */
+          function notifyMenuSection(view: ViewName) {
+            const map: Partial<Record<ViewName, "bosses" | "cards" | "collection">> = {
+              home: "bosses",
+              loading: "bosses",
+              "hero-shop": "cards",
+              collection: "collection",
+            };
+            const section = map[view];
+            if (!section || typeof window === "undefined") return;
+            try { sessionStorage.setItem("tonyx-open", section); } catch { /* ignore */ }
+            window.dispatchEvent(new Event("tonyx-open"));
+          }
+
+          '''
+          if "function notifyMenuSection" not in gs:
+              gs = gs.replace(
+                  'import { battleApi } from "../lib/battleApi";\n',
+                  'import { battleApi } from "../lib/battleApi";\n' + helper,
+              )
+          gs = gs.replace(
+              "setView: (view) => set({ view }),",
+              '''setView: (view) => {
+                  const prev = get().view;
+                  set({ view });
+                  if (prev !== view) notifyMenuSection(view);
+                },''',
+          )
+          old = '''set({
+                  battle: { ...initialState.battle, totalDps: dps, battleStartedAt: null },
+                  activeBattleId: null,
+                  view: "home",
+                });'''
+          new = old + "\n        notifyMenuSection(\"home\");"
+          if old in gs and 'notifyMenuSection("home")' not in gs:
+              gs = gs.replace(old, new, 1)
+          p.write_text(gs)
+          assert "notifyMenuSection" in gs
+          assert "PLACEHOLDER" not in gs
+          print("gameStore ok", len(gs))
+
+          b = Path("artifacts/mini-app/src/components/bottom-nav.tsx")
+          t = b.read_text()
+          if "Sync highlight when boss/cards" not in t:
+              needle = '}, [location]); // eslint-disable-line react-hooks/exhaustive-deps\n\n  useEffect(() => {\n    const root = tabsRef.current;'
+              insert = '''}, [location]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Sync highlight when boss/cards/collection switch without URL change
+  useEffect(() => {
+    const onOpen = () => {
+      const open = sessionStorage.getItem("tonyx-open");
+      if (open !== "bosses" && open !== "cards" && open !== "collection") return;
+      setActiveSection(open as Section);
+      const m = modeForSection(open as Section);
+      if (m !== mode && !busy) {
+        setMode(m);
+        setRotation(rotationFor(m));
+        writeMenuMode(m);
+      }
+    };
+    window.addEventListener("tonyx-open", onOpen);
+    return () => window.removeEventListener("tonyx-open", onOpen);
+  }, [mode, busy]);
+
+  useEffect(() => {
+    const root = tabsRef.current;'''
+              if needle not in t:
+                  raise SystemExit("bottom-nav needle not found")
+              t = t.replace(needle, insert, 1)
+              b.write_text(t)
+          assert "Sync highlight" in b.read_text()
+          assert "PLACEHOLDER" not in b.read_text()
+          print("bottom-nav ok", len(b.read_text()))
           PY
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add artifacts/mini-app/src/store/gameStore.ts artifacts/mini-app/src/components/bottom-nav.tsx
+          git status
           git commit -m "fix(nav): highlight Cards when opening mage slots from Bosses" || echo no-change
           git push

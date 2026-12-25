@@ -1,1 +1,1 @@
-file:///home/workdir/artifacts/ArenaGame_PUSH.tsx
+PLACEHOLDER_WILL_REPLACE

@@ -1,0 +1,35 @@
+name: fix-nav-boss-cards
+on:
+  push:
+    paths:
+      - ".github/trigger-nav-fix"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore patched files from b64
+        run: |
+          set -e
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          gs = base64.b64decode(Path("scripts/nav_gs1.b64").read_text() + Path("scripts/nav_gs2.b64").read_text())
+          bn = base64.b64decode(Path("scripts/nav_bn.b64").read_text())
+          Path("artifacts/mini-app/src/store/gameStore.ts").write_bytes(gs)
+          Path("artifacts/mini-app/src/components/bottom-nav.tsx").write_bytes(bn)
+          assert b"notifyMenuSection" in gs
+          assert b"Sync highlight" in bn
+          assert b"PLACEHOLDER" not in gs and b"PLACEHOLDER" not in bn
+          print("ok", len(gs), len(bn))
+          PY
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add artifacts/mini-app/src/store/gameStore.ts artifacts/mini-app/src/components/bottom-nav.tsx
+          git commit -m "fix(nav): highlight Cards when opening mage slots from Bosses" || echo no-change
+          git push

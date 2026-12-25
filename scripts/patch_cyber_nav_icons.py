@@ -16,8 +16,10 @@ if not icons.startswith("function MarketIcon"):
 
 out = t[:idx] + icons
 p.write_text(out)
-assert "function MarketIcon" in p.read_text()
-assert "strokeWidth" in p.read_text()
-assert "PLACEHOLDER" not in p.read_text()
-assert "M12 3.5l8 4.5v8l-8 4.5" in p.read_text()
-print("ok", len(p.read_text()))
+text = p.read_text()
+assert "function MarketIcon" in text
+assert "function ProfileIcon" in text
+assert "PLACEHOLDER" not in text
+# TONYX Core marker (solid crystal NFT)
+assert "M12 3.2l7.8 4.5v8.6L12 20.8" in text or "M12 3.5l8 4.5v8l-8 4.5" in text
+print("ok", len(text))

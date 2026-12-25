@@ -1,0 +1,121 @@
+name: fix-arena-history-btn
+on:
+  workflow_dispatch:
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore good Arena then patch history btn
+        run: |
+          set -e
+          git show a1d95d9ceea5cf79537fabfcddbc395f83db5bb8:artifacts/mini-app/src/components/ArenaGame.tsx > artifacts/mini-app/src/components/ArenaGame.tsx
+          wc -l artifacts/mini-app/src/components/ArenaGame.tsx
+          python3 << 'PY'
+          from pathlib import Path
+          p = Path("artifacts/mini-app/src/components/ArenaGame.tsx")
+          text = p.read_text()
+          if "PLACEHOLDER" in text and len(text) < 100:
+              raise SystemExit("still placeholder")
+          old_header = '''      <div style={header}>
+        <button type="button" onClick={onClose} style={iconBtn}>← Назад</button>
+        <div style={{ width: 40, flexShrink: 0 }} aria-hidden />
+        <div style={{ flex: 1, textAlign: "center", fontWeight: 900, fontSize: 16, letterSpacing: "0.04em" }}>ARENA</div>
+        <button type="button" onClick={openHistory} style={{
+          ...iconBtn,
+          width: 40, height: 40, borderRadius: 12,
+          background: "rgba(255,255,255,0.06)",
+          border: "1px solid rgba(255,255,255,0.1)",
+          fontSize: 17,
+        }} title="История">⏱</button>
+      </div>'''
+          new_header = '''      {/* fixed black back — out of flow */}
+      <button type="button" onClick={onClose} style={backBtn}>← Назад</button>
+
+      <div style={header}>
+        {/* left spacer balances history btn so title stays centered */}
+        <div style={{ width: 40, flexShrink: 0 }} aria-hidden />
+        <div style={{ flex: 1, textAlign: "center", fontWeight: 900, fontSize: 16, letterSpacing: "0.04em" }}>ARENA</div>
+        <button type="button" onClick={openHistory} style={{
+          ...iconBtn,
+          width: 40, height: 40, borderRadius: 12,
+          background: "rgba(255,255,255,0.06)",
+          border: "1px solid rgba(255,255,255,0.1)",
+          fontSize: 17,
+        }} title="История">⏱</button>
+      </div>'''
+          old_styles = '''const header: CSSProperties = {
+  display: "flex", alignItems: "center", padding: "52px 12px 8px", position: "relative", zIndex: 2,
+};
+const iconBtn: CSSProperties = {
+  position: "fixed",
+  top: 10,
+  left: 10,
+  zIndex: 210,
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 5,
+  padding: "7px 12px",
+  borderRadius: 20,
+  border: "1px solid rgba(255,255,255,0.18)",
+  background: "#000",
+  color: "#fff",
+  fontSize: 13,
+  fontWeight: 700,
+  fontFamily: "inherit",
+  cursor: "pointer",
+  boxShadow: "0 2px 12px rgba(0,0,0,0.5)",
+};'''
+          new_styles = '''const header: CSSProperties = {
+  display: "flex", alignItems: "center", padding: "52px 12px 8px", position: "relative", zIndex: 2,
+};
+const backBtn: CSSProperties = {
+  position: "fixed",
+  top: 10,
+  left: 10,
+  zIndex: 210,
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 5,
+  padding: "7px 12px",
+  borderRadius: 20,
+  border: "1px solid rgba(255,255,255,0.18)",
+  background: "#000",
+  color: "#fff",
+  fontSize: 13,
+  fontWeight: 700,
+  fontFamily: "inherit",
+  cursor: "pointer",
+  boxShadow: "0 2px 12px rgba(0,0,0,0.5)",
+};
+const iconBtn: CSSProperties = {
+  width: 40, height: 40, borderRadius: 12, border: "none",
+  background: "transparent", color: "#fff", fontSize: 18, fontWeight: 700,
+  display: "inline-flex", alignItems: "center", justifyContent: "center",
+  cursor: "pointer", fontFamily: "inherit", flexShrink: 0,
+};'''
+          if "const backBtn:" in text and "style={backBtn}" in text:
+              print("already fixed")
+          else:
+              if old_header not in text:
+                  raise SystemExit("header block not found")
+              if old_styles not in text:
+                  raise SystemExit("styles block not found")
+              text = text.replace(old_header, new_header, 1)
+              text = text.replace(old_styles, new_styles, 1)
+              p.write_text(text)
+              print("patched")
+          t = p.read_text()
+          assert "const backBtn:" in t
+          assert "style={backBtn}" in t
+          print("ok size", len(t))
+          PY
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add artifacts/mini-app/src/components/ArenaGame.tsx
+          git commit -m "fix(arena): history button on the right — split backBtn (fixed) from iconBtn" || echo no-change
+          git push

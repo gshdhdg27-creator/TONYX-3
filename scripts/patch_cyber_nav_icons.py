@@ -20,6 +20,6 @@ text = p.read_text()
 assert "function MarketIcon" in text
 assert "function ProfileIcon" in text
 assert "PLACEHOLDER" not in text
-# TONYX Core marker (solid crystal NFT)
-assert "M12 3.2l7.8 4.5v8.6L12 20.8" in text or "M12 3.5l8 4.5v8l-8 4.5" in text
+# Luxe / Core markers
+assert ("#bfdbfe" in text) or ("M12 3.2l7.8 4.5" in text) or ("M12 2.8l8.2 4.7" in text)
 print("ok", len(text))

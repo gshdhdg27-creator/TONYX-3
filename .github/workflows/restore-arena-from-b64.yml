@@ -1,32 +1,24 @@
 name: restore-arena-from-b64
 on:
+  workflow_dispatch:
   push:
     paths:
-      - "scripts/arena_b64_part1.txt"
-      - "scripts/arena_b64_part2.txt"
-  workflow_dispatch:
+      - "scripts/trigger-restore-arena"
+permissions:
+  contents: write
 jobs:
   restore:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Decode and write ArenaGame
-        run: |
-          python3 -c "
-          import base64
-          from pathlib import Path
-          b64 = Path('scripts/arena_b64_part1.txt').read_text().strip() + Path('scripts/arena_b64_part2.txt').read_text().strip()
-          data = base64.b64decode(b64)
-          Path('artifacts/mini-app/src/components/ArenaGame.tsx').write_bytes(data)
-          t = data.decode()
-          assert 'const backBtn:' in t
-          assert 'style={backBtn}' in t
-          print('ok', len(t))
-          "
+        with:
+          fetch-depth: 0
+      - name: Patch
+        run: python3 scripts/patch_arena_history.py
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add artifacts/mini-app/src/components/ArenaGame.tsx
-          git commit -m "fix(arena): history button on the right (backBtn vs iconBtn)" || echo no-change
+          git commit -m "fix(arena): history button on the right — split backBtn from iconBtn" || echo no-change
           git push

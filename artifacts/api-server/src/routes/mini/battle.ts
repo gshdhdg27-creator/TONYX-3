@@ -240,25 +240,14 @@ router.post("/claim", async (req: Request, res: Response) => {
       });
       return;
     }
-    const rewards: Array<{ type: "ton" | "tonyx" | "nft_fragment" | "nft_full" | "boss_key"; amount?: number; nftId?: string; fragmentNftId?: string; bossLevel?: number }> = [];
-    // Case key is the primary boss reward (always)
-    rewards.push({ type: "boss_key", amount: 1, bossLevel });
-    rewards.push({ type: "ton", amount: boss.rewardTon });
-    rewards.push({ type: "tonyx", amount: boss.rewardTonyx });
-    const roll = Math.random();
-    if (roll < NFT_FULL_DROP_CHANCE) {
-      rewards.push({ type: "nft_full", nftId: NFT_IDS[Math.floor(Math.random() * NFT_IDS.length)] });
-    } else if (roll < NFT_FULL_DROP_CHANCE + NFT_FRAGMENT_DROP_CHANCE) {
-      rewards.push({ type: "nft_fragment", fragmentNftId: NFT_IDS[Math.floor(Math.random() * NFT_IDS.length)] });
-    }
+    // Boss kill reward = case key only (no TON / TONYX / NFT)
+    const rewards: Array<{ type: "boss_key"; amount?: number; bossLevel?: number }> = [
+      { type: "boss_key", amount: 1, bossLevel },
+    ];
     const user = await db.select().from(usersTable).where(eq(usersTable.telegramId, telegramId)).then((r) => r[0] ?? null);
     if (!user) { res.status(404).json({ error: "User not found" }); return; }
-    let newTon = Number(user.ton);
-    let newTonyx = user.tonyxCoins;
-    for (const r of rewards) {
-      if (r.type === "ton" && r.amount) newTon += r.amount;
-      if (r.type === "tonyx" && r.amount) newTonyx += r.amount;
-    }
+    const newTon = Number(user.ton);
+    const newTonyx = user.tonyxCoins;
     let nftRow = await db.select().from(miniNftInventoryTable).where(eq(miniNftInventoryTable.telegramId, telegramId)).then((r) => r[0] ?? null);
     if (!nftRow) {
       await db.insert(miniNftInventoryTable).values({ telegramId });
@@ -266,17 +255,6 @@ router.post("/claim", async (req: Request, res: Response) => {
     }
     const fragments = { ...(nftRow.fragments as Record<string, number>) };
     const assembled = [...(nftRow.assembled as string[])];
-    for (const r of rewards) {
-      if (r.type === "nft_fragment" && r.fragmentNftId) {
-        const id = r.fragmentNftId;
-        fragments[id] = (fragments[id] ?? 0) + 1;
-        if (fragments[id] >= NFT_FRAGMENTS_NEEDED && !assembled.includes(id)) {
-          assembled.push(id);
-          fragments[id] = 0;
-        }
-      }
-      if (r.type === "nft_full" && r.nftId && !assembled.includes(r.nftId)) assembled.push(r.nftId);
-    }
     const respawnAt = new Date(now + BOSS_RESPAWN_MS);
     const existingBoss = await db.select().from(miniUserBossStateTable).where(and(eq(miniUserBossStateTable.telegramId, telegramId), eq(miniUserBossStateTable.bossLevel, bossLevel))).then((r) => r[0] ?? null);
     if (existingBoss) {
@@ -292,11 +270,7 @@ router.post("/claim", async (req: Request, res: Response) => {
     } else {
       await db.insert(miniUserBossKeysTable).values({ telegramId, bossLevel, keysCount: 1 });
     }
-    await Promise.all([
-      db.update(usersTable).set({ ton: String(newTon), tonyxCoins: newTonyx, updatedAt: new Date() }).where(eq(usersTable.telegramId, telegramId)),
-      db.update(miniNftInventoryTable).set({ fragments, assembled, updatedAt: new Date() }).where(eq(miniNftInventoryTable.telegramId, telegramId)),
-      db.update(miniBattlesTable).set({ status: "claimed", rewards, claimedAt: new Date() }).where(eq(miniBattlesTable.id, battleId)),
-    ]);
+    await db.update(miniBattlesTable).set({ status: "claimed", rewards, claimedAt: new Date() }).where(eq(miniBattlesTable.id, battleId));
     res.json({ rewards, balances: { ton: newTon, tonyx: newTonyx }, nftInventory: { fragments, assembled }, bossRespawnAt: respawnAt.getTime(), bossKeyAwarded: 1, bossKeysCount: newKeysCount });
   } catch (err) {
     console.error("[battle/claim]", err);

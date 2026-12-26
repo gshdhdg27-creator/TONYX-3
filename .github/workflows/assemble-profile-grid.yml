@@ -1,0 +1,30 @@
+name: assemble-profile-grid
+on:
+  push:
+    paths:
+      - "artifacts/TRIGGER_ASSEMBLE_GRID"
+  workflow_dispatch:
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble and write profile
+        run: |
+          set -eux
+          python3 << 'ENDPY'
+          import base64, zlib, pathlib
+          parts = []
+          for i in range(4):
+              parts.append(pathlib.Path(f"artifacts/profile_grid_{i}.b64").read_text().strip())
+          data = zlib.decompress(base64.b64decode("".join(parts)))
+          pathlib.Path("artifacts/mini-app/src/pages/profile.tsx").write_bytes(data)
+          print("wrote", len(data))
+          ENDPY
+          git config user.name "tonyx-fix"
+          git config user.email "fix@tonyx.local"
+          git add artifacts/mini-app/src/pages/profile.tsx
+          git commit -m "feat(profile): inventory 2-col grid + NFT detail modal"
+          git push

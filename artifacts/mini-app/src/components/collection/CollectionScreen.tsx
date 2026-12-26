@@ -208,11 +208,10 @@ function sortCollections(list: InventoryCollection[], filter: SortFilter): Inven
   let items = [...list];
 
   if (filter === "ready") {
-    // Собранные = готовы к claim (полный пазл)
-    items = items.filter((c) => c.canClaim);
-  }
-
-  if (filter === "expensive") {
+    // Собранные = есть хотя бы 1 фрагмент NFT (даже 1/9)
+    items = items.filter((c) => (c.owned ?? 0) >= 1);
+    items.sort((a, b) => (b.owned ?? 0) - (a.owned ?? 0) || (b.valueTon ?? 0) - (a.valueTon ?? 0));
+  } else if (filter === "expensive") {
     items.sort((a, b) => (b.valueTon ?? 0) - (a.valueTon ?? 0));
   } else {
     // cheap — от дешёвых к дорогим
@@ -483,7 +482,7 @@ export default function CollectionScreen() {
             <div style={{ fontSize: 36 }}>🧩</div>
             <div style={{ fontSize: 14, color: "#64748b", fontWeight: 700, textAlign: "center" }}>
               {filter === "ready"
-                ? "Нет собранных коллекций"
+                ? "Нет NFT с фрагментами"
                 : "Коллекция пуста"}
             </div>
             {filter === "ready" && (

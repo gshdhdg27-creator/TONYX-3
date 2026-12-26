@@ -1,0 +1,23 @@
+name: assemble-profile
+on:
+  workflow_dispatch:
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble
+        run: |
+          cat artifacts/mini-app/src/pages/profile.part0.txt \
+              artifacts/mini-app/src/pages/profile.part1.txt \
+              artifacts/mini-app/src/pages/profile.part2.txt \
+            > artifacts/mini-app/src/pages/profile.tsx
+          wc -c artifacts/mini-app/src/pages/profile.tsx
+          rm -f artifacts/mini-app/src/pages/profile.part*.txt
+          git config user.name "tonyx-fix"
+          git config user.email "fix@tonyx.local"
+          git add -A artifacts/mini-app/src/pages/
+          git commit -m "fix(profile): inventory only NFTs, remove sell button" || exit 0
+          git push

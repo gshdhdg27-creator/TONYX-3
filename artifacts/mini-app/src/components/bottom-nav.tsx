@@ -163,7 +163,6 @@ export default function BottomNav() {
     }
   }, [location]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Sync highlight when boss/cards/collection switch without URL change
   useEffect(() => {
     const onOpen = () => {
       const open = sessionStorage.getItem("tonyx-open");
@@ -479,102 +478,102 @@ export default function BottomNav() {
 }
 
 function MarketIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#e2e8f0";
+  const s = active ? "#0b1020" : "#f1f5f9";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <path d="M4 9h16l-1.2 11H5.2L4 9z" fill={s} opacity="0.95"/>
-      <path d="M7 9V7a5 5 0 0110 0v2" stroke={s} strokeWidth="1.8" strokeLinecap="round"/>
-      <path d="M9 13h6" stroke={active ? "#67e8f9" : "#0b1020"} strokeWidth="1.6" strokeLinecap="round" opacity="0.55"/>
+      <path d="M12 3.2L4.8 20h3.2l1.35-3.6h5.3L16 20h3.2L12 3.2zm0 5.1l1.85 4.9h-3.7L12 8.3z" fill={s}/>
     </svg>
   );
 }
 function NftIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#e2e8f0";
+  const s = active ? "#0b1020" : "#f1f5f9";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4L12 2.8z" fill={s}/>
-      <path d="M12 8v8M8.5 10.2l7 4M8.5 14.2l7-4" stroke={active ? "#67e8f9" : "#0b1020"} strokeWidth="1.4" opacity="0.5"/>
+      <path d="M12 2.5l8.2 5.1v8.8L12 21.5 3.8 16.4V7.6L12 2.5z" fill={s}/>
     </svg>
   );
 }
 function InventoryIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#e2e8f0";
+  const s = active ? "#0b1020" : "#f1f5f9";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <rect x="4" y="7" width="16" height="13" rx="2" fill={s}/>
-      <path d="M8 7V5.8A4 4 0 0112 2a4 4 0 014 3.8V7" stroke={s} strokeWidth="1.8"/>
-      <rect x="10.4" y="12.2" width="3.2" height="3.6" rx="0.6" fill={active ? "#67e8f9" : "#0b1020"} opacity="0.55"/>
+      <path d="M6.5 8.5h11l-.9 11.2a1.8 1.8 0 01-1.8 1.6H9.2a1.8 1.8 0 01-1.8-1.6L6.5 8.5z" fill={s}/>
+      <path d="M9 8.5V7a3 3 0 016 0v1.5" stroke={s} strokeWidth="2" strokeLinecap="round"/>
     </svg>
   );
 }
 function CasesIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#e2e8f0";
+  const s = active ? "#0b1020" : "#f1f5f9";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <path d="M3.5 9h17v11H3.5z" fill={s} rx="1"/>
-      <path d="M8 9V6.5A2.5 2.5 0 0110.5 4h3A2.5 2.5 0 0116 6.5V9" stroke={s} strokeWidth="1.8"/>
-      <path d="M3.5 13h17" stroke={active ? "#67e8f9" : "#0b1020"} strokeWidth="1.5" opacity="0.45"/>
-      <rect x="10.5" y="14.5" width="3" height="3" rx="0.5" fill={active ? "#67e8f9" : "#0b1020"} opacity="0.55"/>
+      <path d="M3.5 10.2h17V20a1.2 1.2 0 01-1.2 1.2H4.7A1.2 1.2 0 013.5 20V10.2z" fill={s}/>
+      <path d="M2.8 6.8h18.4v3.4H2.8z" fill={s}/>
+      <path d="M12 6.8v14.4" stroke={active ? "#0b1020" : "#0a0e18"} strokeWidth="1.6" opacity="0.35"/>
+      <path d="M12 6.8c-1.6-2.8-4.6-3.2-5.6-1.6-.9 1.4.2 3 2.2 3.4L12 6.8z" fill={s}/>
+      <path d="M12 6.8c1.6-2.8 4.6-3.2 5.6-1.6.9 1.4-.2 3-2.2 3.4L12 6.8z" fill={s}/>
     </svg>
   );
 }
 function PvpIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#e2e8f0";
+  const s = active ? "#0b1020" : "#f1f5f9";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <path d="M5 4l6 6-2.2 2.2L5.5 9.8 4 11.2l3.2 3.2L5.8 16H3.5v-2.2L5 12.3 3.2 10.5 5 4z" fill={s}/>
-      <path d="M19 4l-6 6 2.2 2.2 3.3-2.4L20 11.2l-3.2 3.2L18.2 16H20.5v-2.2L19 12.3l1.8-1.8L19 4z" fill={s}/>
-      <circle cx="12" cy="13.5" r="1.4" fill={active ? "#67e8f9" : "#0b1020"} opacity="0.7"/>
+      <path d="M6.2 3.2l1.3-.4 7.4 7.4-1.5 1.5L6.2 3.2z" fill={s}/>
+      <path d="M17.8 3.2l-1.3-.4-7.4 7.4 1.5 1.5 7.2-8.5z" fill={s}/>
+      <path d="M9.2 13.8L4.5 18.5l1.6 1.6 4.7-4.7-1.6-1.6z" fill={s}/>
+      <path d="M14.8 13.8l4.7 4.7-1.6 1.6-4.7-4.7 1.6-1.6z" fill={s}/>
+      <path d="M10.2 12.2l1.8 1.8 1.8-1.8-1.8-1.8-1.8 1.8z" fill={s}/>
+      <path d="M8.2 19.8h-3v-3" stroke={s} strokeWidth="1.8" strokeLinecap="round"/>
+      <path d="M15.8 19.8h3v-3" stroke={s} strokeWidth="1.8" strokeLinecap="round"/>
     </svg>
   );
 }
 function SoloIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#e2e8f0";
+  const s = active ? "#0b1020" : "#f1f5f9";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <rect x="3" y="7" width="18" height="11" rx="3" fill={s}/>
-      <circle cx="8.2" cy="12.5" r="2" fill={active ? "#67e8f9" : "#0b1020"} opacity="0.55"/>
-      <path d="M15.2 11h2.8M16.6 9.6v2.8" stroke={active ? "#67e8f9" : "#0b1020"} strokeWidth="1.5" strokeLinecap="round" opacity="0.55"/>
-      <path d="M8 7V5.5M16 7V5.5" stroke={s} strokeWidth="1.6" strokeLinecap="round"/>
+      <path d="M7.2 7.5h9.6A4.7 4.7 0 0121.5 12.2c0 3.1-2 5.8-5.2 5.8h-1.1l-1.4-1.6h-3.6L8.8 18H7.7C4.5 18 2.5 15.3 2.5 12.2A4.7 4.7 0 017.2 7.5z" fill={s}/>
+      <path d="M8.2 12.2h3.2M9.8 10.6v3.2" stroke={active ? "#67e8f9" : "#0a0e18"} strokeWidth="1.7" strokeLinecap="round"/>
+      <circle cx="15.2" cy="11.4" r="1" fill={active ? "#67e8f9" : "#0a0e18"}/>
+      <circle cx="17.2" cy="13.2" r="1" fill={active ? "#67e8f9" : "#0a0e18"}/>
     </svg>
   );
 }
 function BossIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#e2e8f0";
+  const s = active ? "#0b1020" : "#f1f5f9";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <path d="M4 9l2.5-3.5L9.5 8 12 4l2.5 4 3-2.5L20 9l-1 9H5L4 9z" fill={s}/>
-      <circle cx="12" cy="12.5" r="1.4" fill={active ? "#67e8f9" : "#0b1020"} opacity="0.55"/>
+      <path d="M3.5 9.2L7 12.2 12 5.5l5 6.7 3.5-3v9.8H3.5V9.2z" fill={s}/>
+      <path d="M3.5 16.5h17v2.2H3.5z" fill={s}/>
     </svg>
   );
 }
 function CardsIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#e2e8f0";
+  const s = active ? "#0b1020" : "#f1f5f9";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <rect x="5" y="4" width="10" height="14" rx="1.5" fill={s} opacity="0.45" transform="rotate(-14 10 11)"/>
-      <rect x="7" y="5" width="11" height="15" rx="1.5" fill={s}/>
-      <path d="M10 9.5h5M10 12.5h3.5" stroke={active ? "#67e8f9" : "#0b1020"} strokeWidth="1.4" strokeLinecap="round" opacity="0.5"/>
+      <rect x="4.2" y="5" width="11" height="15" rx="1.6" fill={s} opacity="0.55" transform="rotate(-12 9.7 12.5)"/>
+      <rect x="7.2" y="4.2" width="11.2" height="15.4" rx="1.6" fill={s}/>
     </svg>
   );
 }
 function CollectionIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#e2e8f0";
+  const s = active ? "#0b1020" : "#f1f5f9";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <rect x="3" y="3" width="8" height="8" rx="1.5" fill={s}/>
-      <rect x="13" y="3" width="8" height="8" rx="1.5" fill={s} opacity="0.75"/>
-      <rect x="3" y="13" width="8" height="8" rx="1.5" fill={s} opacity="0.75"/>
-      <rect x="13" y="13" width="8" height="8" rx="1.5" fill={s}/>
+      <rect x="3.2" y="3.2" width="7.6" height="7.6" rx="1.6" fill={s}/>
+      <rect x="13.2" y="3.2" width="7.6" height="7.6" rx="1.6" fill={s}/>
+      <rect x="3.2" y="13.2" width="7.6" height="7.6" rx="1.6" fill={s}/>
+      <rect x="13.2" y="13.2" width="7.6" height="7.6" rx="1.6" fill={s}/>
     </svg>
   );
 }
 function ProfileIcon({ active }: { active: boolean }) {
-  const s = active ? "#0f172a" : "#e2e8f0";
+  const s = active ? "#0f172a" : "#f1f5f9";
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-      <circle cx="12" cy="8" r="4" fill={s}/>
-      <path d="M4 20c0-3.5 3.2-6 8-6s8 2.5 8 6" fill={s}/>
+      <circle cx="12" cy="8.2" r="4.2" fill={s}/>
+      <path d="M3.8 20.2c0-3.8 3.4-6.4 8.2-6.4s8.2 2.6 8.2 6.4" fill={s}/>
     </svg>
   );
 }

@@ -26,18 +26,22 @@ function tgGiftBase(it: InventoryItem): string {
   const titled = candidates.find((c) => /\s/.test(c));
   return (titled || candidates[0] || "").replace(/\s*#\d+\s*$/, "").trim();
 }
-function TgGiftMini({ item, size = 44 }: { item: InventoryItem; size?: number }) {
+function TgGiftMini({ item, size = 44, fill = false }: { item: InventoryItem; size?: number; fill?: boolean }) {
   const base = tgGiftBase(item);
   const center = item.backdropCenter || "#4b5563";
   const edge = item.backdropEdge || "#111827";
-  const modelUrl = item.modelImageUrl || (item.model ? `${TG_API}/model/${encodeURIComponent(base)}/${encodeURIComponent(item.model)}.png?size=128` : item.imageUrl) || `${TG_API}/original/${encodeURIComponent(base)}.png?size=128`;
+  const imgSize = fill ? 256 : Math.min(256, Math.max(64, size * 2));
+  const modelUrl = item.modelImageUrl || (item.model ? `${TG_API}/model/${encodeURIComponent(base)}/${encodeURIComponent(item.model)}.png?size=${imgSize}` : item.imageUrl) || `${TG_API}/original/${encodeURIComponent(base)}.png?size=${imgSize}`;
   const symbolUrl = item.symbolImageUrl || (item.symbol ? `${TG_API}/symbol/${encodeURIComponent(base)}/${encodeURIComponent(item.symbol)}.png?size=64` : null);
   const patternUrl = item.patternImageUrl || (item.symbol ? `${TG_API}/pattern/${encodeURIComponent(base)}/${encodeURIComponent(item.symbol)}.png?size=64` : null);
+  const box = fill
+    ? { width: "100%", height: "100%", borderRadius: 0 }
+    : { width: size, height: size, borderRadius: 10, flexShrink: 0 as const };
   return (
-    <div style={{ width: size, height: size, borderRadius: 10, overflow: "hidden", position: "relative", flexShrink: 0, background: `radial-gradient(circle at 50% 36%, ${center} 0%, ${edge} 72%, #0a0f1a 100%)` }}>
+    <div style={{ ...box, overflow: "hidden", position: "relative", background: `radial-gradient(circle at 50% 36%, ${center} 0%, ${edge} 72%, #0a0f1a 100%)` }}>
       {patternUrl && <div aria-hidden style={{ position: "absolute", inset: 0, opacity: 0.22, backgroundImage: `url("${patternUrl}")`, backgroundSize: "14px 14px", backgroundRepeat: "repeat", mixBlendMode: "soft-light", pointerEvents: "none" }} />}
-      <img src={modelUrl || undefined} alt="" style={{ position: "relative", zIndex: 2, width: "78%", height: "78%", objectFit: "contain", display: "block", margin: "10% auto 0" }} onError={(e) => { const el = e.currentTarget; if (!el.dataset.fb) { el.dataset.fb = "1"; el.src = `${TG_API}/original/${encodeURIComponent(base)}.png?size=128`; } }} />
-      {symbolUrl && <img src={symbolUrl} alt="" style={{ position: "absolute", right: 2, bottom: 2, width: Math.round(size * 0.28), height: Math.round(size * 0.28), objectFit: "contain", zIndex: 3 }} onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+      <img src={modelUrl || undefined} alt="" style={{ position: "relative", zIndex: 2, width: "78%", height: "78%", objectFit: "contain", display: "block", margin: "10% auto 0" }} onError={(e) => { const el = e.currentTarget; if (!el.dataset.fb) { el.dataset.fb = "1"; el.src = `${TG_API}/original/${encodeURIComponent(base)}.png?size=${imgSize}`; } }} />
+      {symbolUrl && <img src={symbolUrl} alt="" style={{ position: "absolute", right: fill ? 6 : 2, bottom: fill ? 6 : 2, width: fill ? "18%" : Math.round(size * 0.28), height: fill ? "18%" : Math.round(size * 0.28), objectFit: "contain", zIndex: 3 }} onError={(e) => { e.currentTarget.style.display = "none"; }} />}
     </div>
   );
 }
@@ -112,6 +116,7 @@ export default function ProfilePage() {
   const [invItems, setInvItems] = useState<InventoryItem[]>([]);
   const [invCollections, setInvCollections] = useState<InventoryCollection[]>([]);
   const [invLoading, setInvLoading] = useState(false);
+  const [selectedNft, setSelectedNft] = useState<InventoryItem | null>(null);
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [withdrawPending, setWithdrawPending] = useState(false);
   const [withdrawHistory, setWithdrawHistory] = useState<WithdrawalHistoryItem[]>([]);
@@ -402,24 +407,96 @@ export default function ProfilePage() {
 
       {activePanel === "inventory" && (
         <div style={{ background: "rgba(17,24,39,0.95)", border: "1px solid rgba(168,85,247,0.25)", borderRadius: 18, padding: 16, marginBottom: 14 }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: "#c084fc", marginBottom: 10 }}>{t.profile.inventoryTitle}</div>
-          {invLoading ? <div style={{ color: "#64748b", fontSize: 12 }}>{t.profile.inventoryLoading}</div>
-            : invItems.filter((it) => isTgGiftItem(it)).length === 0 ? <div style={{ color: "#64748b", fontSize: 12 }}>{lang === "en" ? "No NFTs yet" : "Нет NFT"}</div>
-            : invItems.filter((it) => isTgGiftItem(it)).map((it) => (
-              <div key={it.id} style={{ display: "flex", alignItems: "center", gap: 12, background: "rgba(30,45,69,0.55)", borderRadius: 12, padding: "10px 12px", marginBottom: 8, border: "1px solid rgba(168,85,247,0.2)" }}>
-                {isTgGiftItem(it) ? <TgGiftMini item={it} size={44} /> : (
-                  <div style={{ width: 44, height: 44, borderRadius: 10, flexShrink: 0, background: "linear-gradient(135deg,#7c3aed55,#a855f755)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-                    {it.imageUrl ? <img src={it.imageUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : "🎁"}
-                  </div>
-                )}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700 }}>{lang === "en" && it.nameEn ? it.nameEn : it.nameRu}</div>
-                  <div style={{ fontSize: 11, color: "#94a3b8" }}>
-                    {isTgGiftItem(it) ? [it.model, it.backdrop, it.symbol].filter(Boolean).join(" · ") : `≈ ${it.valueTon} TON`}
-                  </div>
-                </div>
+          <div style={{ fontSize: 13, fontWeight: 800, color: "#c084fc", marginBottom: 12 }}>{t.profile.inventoryTitle}</div>
+          {invLoading ? (
+            <div style={{ color: "#64748b", fontSize: 12 }}>{t.profile.inventoryLoading}</div>
+          ) : invItems.filter((it) => isTgGiftItem(it)).length === 0 ? (
+            <div style={{ color: "#64748b", fontSize: 12, textAlign: "center", padding: "24px 0" }}>{lang === "en" ? "No NFTs yet" : "Нет NFT"}</div>
+          ) : (
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              {invItems.filter((it) => isTgGiftItem(it)).map((it) => {
+                const title = lang === "en" && it.nameEn ? it.nameEn : it.nameRu;
+                return (
+                  <button
+                    key={it.id}
+                    type="button"
+                    onClick={() => { haptic("light"); setSelectedNft(it); }}
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "stretch",
+                      padding: 0,
+                      border: "1px solid rgba(168,85,247,0.28)",
+                      borderRadius: 14,
+                      background: "rgba(30,45,69,0.55)",
+                      cursor: "pointer",
+                      overflow: "hidden",
+                      fontFamily: "inherit",
+                      textAlign: "left",
+                    }}
+                  >
+                    <div style={{ width: "100%", aspectRatio: "1", position: "relative" }}>
+                      <TgGiftMini item={it} size={160} fill />
+                    </div>
+                    <div style={{ padding: "8px 10px 10px" }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: "#f1f5f9", lineHeight: 1.25, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {title}
+                      </div>
+                      {it.valueTon != null && (
+                        <div style={{ fontSize: 11, color: "#67e8f9", fontWeight: 700, marginTop: 3 }}>
+                          ≈ {Number(it.valueTon).toFixed(2)} TON
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {selectedNft && (
+        <div
+          style={{ position: "fixed", inset: 0, zIndex: 9998, background: "rgba(5,8,20,0.92)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}
+          onClick={() => setSelectedNft(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: "100%", maxWidth: 340, background: "linear-gradient(160deg, rgba(20,28,48,0.98), rgba(12,16,32,0.99))", border: "1px solid rgba(168,85,247,0.35)", borderRadius: 20, padding: 18, boxShadow: "0 20px 50px rgba(0,0,0,0.55)" }}
+          >
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}>
+              <div style={{ width: 180, height: 180, borderRadius: 16, overflow: "hidden" }}><TgGiftMini item={selectedNft} size={180} fill /></div>
+            </div>
+            <div style={{ fontSize: 16, fontWeight: 800, textAlign: "center", marginBottom: 14 }}>
+              {lang === "en" && selectedNft.nameEn ? selectedNft.nameEn : selectedNft.nameRu}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 10, background: "rgba(255,255,255,0.04)", borderRadius: 10, padding: "10px 12px" }}>
+                <span style={{ color: "#94a3b8", fontSize: 12 }}>{lang === "en" ? "Model" : "Модель"}</span>
+                <span style={{ color: "#e2e8f0", fontSize: 12, fontWeight: 700, textAlign: "right" }}>{selectedNft.model || "—"}</span>
               </div>
-            ))}
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 10, background: "rgba(255,255,255,0.04)", borderRadius: 10, padding: "10px 12px" }}>
+                <span style={{ color: "#94a3b8", fontSize: 12 }}>{lang === "en" ? "Backdrop" : "Фон"}</span>
+                <span style={{ color: "#e2e8f0", fontSize: 12, fontWeight: 700, textAlign: "right" }}>{selectedNft.backdrop || "—"}</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 10, background: "rgba(255,255,255,0.04)", borderRadius: 10, padding: "10px 12px" }}>
+                <span style={{ color: "#94a3b8", fontSize: 12 }}>{lang === "en" ? "Symbol" : "Символ"}</span>
+                <span style={{ color: "#e2e8f0", fontSize: 12, fontWeight: 700, textAlign: "right" }}>{selectedNft.symbol || "—"}</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 10, background: "rgba(103,232,249,0.08)", border: "1px solid rgba(103,232,249,0.25)", borderRadius: 10, padding: "10px 12px" }}>
+                <span style={{ color: "#67e8f9", fontSize: 12, fontWeight: 700 }}>{lang === "en" ? "Price" : "Цена"}</span>
+                <span style={{ color: "#67e8f9", fontSize: 13, fontWeight: 800 }}>{selectedNft.valueTon != null ? `≈ ${Number(selectedNft.valueTon).toFixed(2)} TON` : "—"}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => { haptic("light"); setSelectedNft(null); }}
+              style={{ width: "100%", padding: "12px 0", borderRadius: 12, border: "1px solid rgba(148,163,184,0.3)", background: "rgba(30,41,59,0.8)", color: "#e2e8f0", fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}
+            >
+              {lang === "en" ? "Close" : "Закрыть"}
+            </button>
+          </div>
         </div>
       )}
 

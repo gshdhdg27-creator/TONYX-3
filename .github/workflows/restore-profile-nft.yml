@@ -1,5 +1,8 @@
 name: restore-profile-nft
 on:
+  push:
+    paths:
+      - "artifacts/TRIGGER_PROFILE_RESTORE"
   workflow_dispatch:
 jobs:
   restore:
@@ -58,5 +61,5 @@ jobs:
           git config user.name "tonyx-fix"
           git config user.email "fix@tonyx.local"
           git add artifacts/mini-app/src/pages/profile.tsx
-          git commit -m "fix(profile): inventory only NFTs, remove sell button"
+          git commit -m "fix(profile): inventory only NFTs, remove sell button" || true
           git push

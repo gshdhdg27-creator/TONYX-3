@@ -310,6 +310,45 @@ const BATTLE_BOOST_TIERS: Record<number, { costTon: number; multiplier: number; 
 };
 const BOOST_DURATION_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * If user has an active boss fight, apply new DPS without resetting HP:
+ * keep damage already dealt, retarget startedAt so remaining HP drains at new rate.
+ */
+async function applyDpsToActiveBattle(telegramId: string, newDps: number) {
+  if (newDps <= 0) return null;
+  const rows = await db
+    .select()
+    .from(miniBattlesTable)
+    .where(and(eq(miniBattlesTable.telegramId, telegramId), eq(miniBattlesTable.status, "active")));
+  const ab = rows.slice().sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())[0];
+  if (!ab) return null;
+  const bl = ab.bossLevel as BossLevel;
+  const boss = BOSSES[bl];
+  if (!boss) return null;
+  const now = Date.now();
+  const oldDps = Number(ab.totalDpsSnapshot);
+  const elapsedSec = Math.max(0, (now - ab.startedAt.getTime()) / 1000);
+  const damageDone = Math.min(boss.maxHp, Math.max(0, oldDps * elapsedSec));
+  const remaining = Math.max(0, boss.maxHp - damageDone);
+  const newElapsedSec = damageDone / newDps;
+  const newStartedAt = new Date(now - newElapsedSec * 1000);
+  await db
+    .update(miniBattlesTable)
+    .set({ totalDpsSnapshot: String(newDps), startedAt: newStartedAt })
+    .where(eq(miniBattlesTable.id, ab.id));
+  const requiredSec = boss.maxHp / newDps;
+  const bossHpPercent = Math.max(0, Math.min(100, (remaining / boss.maxHp) * 100));
+  return {
+    battleId: ab.id,
+    bossLevel: bl,
+    totalDps: newDps,
+    bossMaxHp: boss.maxHp,
+    startedAt: newStartedAt.toISOString(),
+    bossHpPercent,
+    requiredSec,
+  };
+}
+
 router.post("/boost/buy", async (req: Request, res: Response) => {
   try {
     const telegramId = getTelegramId(res);
@@ -336,12 +375,25 @@ router.post("/boost/buy", async (req: Request, res: Response) => {
       db.update(usersTable).set({ ton: String(newTon), updatedAt: new Date() }).where(eq(usersTable.telegramId, telegramId)),
       db.update(miniUserBattleBoostsTable).set({ tonBoostMultiplier: String(pkg.multiplier), tonBoostExpiresAt: expiresAt, updatedAt: new Date() }).where(eq(miniUserBattleBoostsTable.telegramId, telegramId)),
     ]);
-    res.json({ ok: true, tier, label: pkg.label, tonBoostMultiplier: pkg.multiplier, tonBoostExpiresAt: expiresAt.getTime(), balances: { ton: newTon } });
+    // Mid-fight: update battle DPS snapshot so boost actually applies (keep current HP)
+    const newDps = await calcServerDps(telegramId);
+    const activeBattle = await applyDpsToActiveBattle(telegramId, newDps);
+    res.json({
+      ok: true,
+      tier,
+      label: pkg.label,
+      tonBoostMultiplier: pkg.multiplier,
+      tonBoostExpiresAt: expiresAt.getTime(),
+      balances: { ton: newTon },
+      totalDps: newDps,
+      activeBattle: activeBattle ?? null,
+    });
   } catch (err) {
     console.error("[battle/boost/buy]", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
+
 
 router.post("/revive", async (req: Request, res: Response) => {
   try {

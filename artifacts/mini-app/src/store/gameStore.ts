@@ -463,26 +463,58 @@ export const useGameStore = create<GameStore>()(
         try {
           set({ lastError: null });
           const data = await battleApi.buyBoost(tier);
-          const { ownedMages, equippedSlots, boost } = get();
+          const { ownedMages, equippedSlots, boost, battle } = get();
           const tonMult = data.tonBoostMultiplier;
-          const dps = calcTotalDps(ownedMages, equippedSlots, {
-            ...boost,
-            tonBoostMultiplier: tonMult,
-            tonBoostExpiresAt: data.tonBoostExpiresAt,
-          });
-          set({
-            balances: {
-              ...get().balances,
-              ton: data.balances.ton,
-            },
-            boost: {
-              ...boost,
-              tonBoostMultiplier: data.tonBoostMultiplier,
-              tonBoostExpiresAt: data.tonBoostExpiresAt,
-            },
-            battle: { ...get().battle, totalDps: dps },
-            lastError: null,
-          });
+          const ab = data.activeBattle;
+          const dps =
+            typeof data.totalDps === "number" and data.totalDps > 0
+              ? data.totalDps
+              : calcTotalDps(ownedMages, equippedSlots, {
+                  ...boost,
+                  tonBoostMultiplier: tonMult,
+                  tonBoostExpiresAt: data.tonBoostExpiresAt,
+                });
+
+          if (ab && battle.active) {
+            const startedAtServer = new Date(ab.startedAt).getTime();
+            const serverNow = Date.now();
+            set({
+              balances: {
+                ...get().balances,
+                ton: data.balances.ton,
+              },
+              boost: {
+                ...boost,
+                tonBoostMultiplier: data.tonBoostMultiplier,
+                tonBoostExpiresAt: data.tonBoostExpiresAt,
+              },
+              battle: {
+                ...battle,
+                totalDps: ab.totalDps,
+                bossHpPercent: ab.bossHpPercent,
+                battleStartedAt: startedAtServer,
+              },
+              battleStartedAtServer: startedAtServer,
+              bossMaxHp: ab.bossMaxHp,
+              requiredSec: ab.requiredSec,
+              serverTimeOffsetMs: serverNow - performance.now(),
+              lastError: null,
+            });
+          } else {
+            set({
+              balances: {
+                ...get().balances,
+                ton: data.balances.ton,
+              },
+              boost: {
+                ...boost,
+                tonBoostMultiplier: data.tonBoostMultiplier,
+                tonBoostExpiresAt: data.tonBoostExpiresAt,
+              },
+              battle: { ...get().battle, totalDps: dps },
+              lastError: null,
+            });
+          }
         } catch (e) {
           const msg = e instanceof Error ? e.message : "Boost buy failed";
           set({ lastError: msg });

@@ -210,8 +210,13 @@
 }
 .hp-bar-fill {
   height: 100%; border-radius: 4px;
-  transition: width 0.2s ease;
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   background: linear-gradient(90deg, #dc2626, #ef4444, #f87171);
+  will-change: width;
+}
+.hp-label-value {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
 }
 .hp-bar-fill.low { background: linear-gradient(90deg, #7f1d1d, #dc2626); }
 .hp-label {

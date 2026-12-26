@@ -1,0 +1,25 @@
+name: apply-boss-mid-boost
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/apply_boss_mid_boost.py"
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply mid-fight boost + smooth HP
+        run: python3 scripts/apply_boss_mid_boost.py
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add artifacts/api-server/src/routes/mini/battle.ts \
+                  artifacts/mini-app/src/store/gameStore.ts \
+                  artifacts/mini-app/src/styles/game.css
+          git diff --cached --quiet && echo "no changes" && exit 0
+          git commit -m "fix(boss): mid-fight boost applies to DPS + smooth HP (applied)"
+          git push

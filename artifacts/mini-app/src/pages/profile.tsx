@@ -112,7 +112,6 @@ export default function ProfilePage() {
   const [invItems, setInvItems] = useState<InventoryItem[]>([]);
   const [invCollections, setInvCollections] = useState<InventoryCollection[]>([]);
   const [invLoading, setInvLoading] = useState(false);
-  const [sellingId, setSellingId] = useState<number | null>(null);
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [withdrawPending, setWithdrawPending] = useState(false);
   const [withdrawHistory, setWithdrawHistory] = useState<WithdrawalHistoryItem[]>([]);
@@ -151,20 +150,6 @@ export default function ProfilePage() {
     }
   }
 
-  async function sellItem(id: number) {
-    if (sellingId) return;
-    setSellingId(id);
-    try {
-      const r = await inventoryApi.sell(id);
-      hapticNotify("success");
-      showToast(t.profile.sold(r.receivedTon), "success");
-      setInvItems((prev) => prev.filter((x) => x.id !== id));
-      qc.invalidateQueries({ queryKey: getGetUserProfileQueryKey(telegramId ?? "") });
-    } catch (e) {
-      hapticNotify("error");
-      showToast(e instanceof Error ? e.message : t.profile.serverError, "error");
-    } finally { setSellingId(null); }
-  }
 
   async function startVerification() {
     if (!telegramId || topupChecking) return;
@@ -419,8 +404,8 @@ export default function ProfilePage() {
         <div style={{ background: "rgba(17,24,39,0.95)", border: "1px solid rgba(168,85,247,0.25)", borderRadius: 18, padding: 16, marginBottom: 14 }}>
           <div style={{ fontSize: 13, fontWeight: 800, color: "#c084fc", marginBottom: 10 }}>{t.profile.inventoryTitle}</div>
           {invLoading ? <div style={{ color: "#64748b", fontSize: 12 }}>{t.profile.inventoryLoading}</div>
-            : invItems.length === 0 ? <div style={{ color: "#64748b", fontSize: 12 }}>{t.profile.inventoryEmpty}</div>
-            : invItems.map((it) => (
+            : invItems.filter((it) => isTgGiftItem(it)).length === 0 ? <div style={{ color: "#64748b", fontSize: 12 }}>{lang === "en" ? "No NFTs yet" : "Нет NFT"}</div>
+            : invItems.filter((it) => isTgGiftItem(it)).map((it) => (
               <div key={it.id} style={{ display: "flex", alignItems: "center", gap: 12, background: "rgba(30,45,69,0.55)", borderRadius: 12, padding: "10px 12px", marginBottom: 8, border: "1px solid rgba(168,85,247,0.2)" }}>
                 {isTgGiftItem(it) ? <TgGiftMini item={it} size={44} /> : (
                   <div style={{ width: 44, height: 44, borderRadius: 10, flexShrink: 0, background: "linear-gradient(135deg,#7c3aed55,#a855f755)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
@@ -433,10 +418,6 @@ export default function ProfilePage() {
                     {isTgGiftItem(it) ? [it.model, it.backdrop, it.symbol].filter(Boolean).join(" · ") : `≈ ${it.valueTon} TON`}
                   </div>
                 </div>
-                <button type="button" disabled={sellingId === it.id} onClick={() => { haptic("light"); void sellItem(it.id); }}
-                  style={{ padding: "8px 12px", borderRadius: 10, border: "none", cursor: "pointer", background: "linear-gradient(135deg,#16a34a,#22c55e)", color: "#fff", fontSize: 12, fontWeight: 700, fontFamily: "inherit", opacity: sellingId === it.id ? 0.6 : 1 }}>
-                  {sellingId === it.id ? "…" : t.profile.sell}
-                </button>
               </div>
             ))}
         </div>

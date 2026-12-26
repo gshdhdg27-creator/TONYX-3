@@ -1,0 +1,25 @@
+name: restore-profile-simple
+on:
+  push:
+    paths:
+      - "artifacts/TRIGGER_PROFILE_SIMPLE"
+  workflow_dispatch:
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore profile from good commit
+        run: |
+          set -eux
+          git checkout 60a19238 -- artifacts/mini-app/src/pages/profile.tsx
+          wc -c artifacts/mini-app/src/pages/profile.tsx
+          git config user.name "tonyx-fix"
+          git config user.email "fix@tonyx.local"
+          git add artifacts/mini-app/src/pages/profile.tsx
+          git commit -m "fix(profile): restore full profile.tsx from 60a19238" || true
+          git push

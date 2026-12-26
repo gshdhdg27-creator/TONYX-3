@@ -11,56 +11,24 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Patch CollectionScreen layout
+      - name: Patch layout
         run: |
           set -euo pipefail
           F=artifacts/mini-app/src/components/collection/CollectionScreen.tsx
-          test -f "$F"
-          python3 << 'PY'
+          python3 -c "
           from pathlib import Path
-          p = Path("artifacts/mini-app/src/components/collection/CollectionScreen.tsx")
+          p = Path('$F')
           t = p.read_text()
-          old = '''    <div
-      className="collection-screen"
-      style={{
-        height: "calc(100dvh - 74px)",
-        display: "flex",
-        flexDirection: "column",
-        overflow: "hidden",
-      }}
-    >'''
-          new = '''    <div
-      className="collection-screen"
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 40,
-        display: "flex",
-        flexDirection: "column",
-        overflow: "hidden",
-        background: "#08080f",
-      }}
-    >'''
-          if old not in t:
-              if 'position: "fixed"' in t and 'collection-screen' in t:
-                  print("already patched")
-              else:
-                  raise SystemExit("pattern not found in CollectionScreen")
-          else:
-              t = t.replace(old, new, 1)
-          t = t.replace(
-              'paddingBottom: "calc(110px + env(safe-area-inset-bottom, 0px))",',
-              'paddingBottom: "calc(120px + env(safe-area-inset-bottom, 0px))",',
-              1,
-          )
-          p.write_text(t)
-          assert 'position: "fixed"' in t
-          assert '100dvh - 74' not in t
-          print("OK", len(t))
-          PY
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          t2 = t.replace('height: \"calc(100dvh - 74px)\",', 'position: \"fixed\", inset: 0, zIndex: 40, background: \"#08080f\",')
+          if t2 == t:
+              raise SystemExit('height pattern not found')
+          t2 = t2.replace('paddingBottom: \"calc(110px + env(safe-area-inset-bottom, 0px))\",', 'paddingBottom: \"calc(120px + env(safe-area-inset-bottom, 0px))\",')
+          p.write_text(t2)
+          print('patched ok')
+          "
+          grep -n 'position:\|100dvh\|08080f' "$F" | head
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add "$F"
-          git diff --cached --stat
-          git commit -m "fix(collection): fill viewport under bottom nav (no black gap)" || echo no-change
-          git push
+          git commit -m 'fix(collection): fill viewport under bottom nav (no black gap)' || echo no-change
+          git push origin HEAD:main

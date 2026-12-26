@@ -1,0 +1,52 @@
+name: patch-profile-inv
+on:
+  push:
+    paths:
+      - "artifacts/TRIGGER_PATCH_INV"
+  workflow_dispatch:
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch inventory panel
+        run: |
+          set -eux
+          python3 << 'ENDPY'
+          from pathlib import Path
+          import re
+          p = Path("artifacts/mini-app/src/pages/profile.tsx")
+          text = p.read_text()
+          text = text.replace("  const [sellingId, setSellingId] = useState<number | null>(null);\n", "")
+          m = re.search(r"\n  async function sellItem\(id: number\) \{[\s\S]*?\n  \}\n", text)
+          if m:
+              text = text[:m.start()] + "\n" + text[m.end():]
+              print("removed sellItem")
+          # remove sell button block inside inventory map
+          text2, n = re.subn(
+              r"\s*<button type=\"button\" disabled=\{sellingId === it\.id\}[\s\S]*?\{sellingId === it\.id \? \"…\" : t\.profile\.sell\}\s*</button>",
+              "",
+              text,
+              count=1,
+          )
+          print("removed sell btn", n)
+          text = text2
+          # filter only NFT gifts in the list
+          text = text.replace(
+              ": invItems.length === 0 ? <div style={{ color: \"#64748b\", fontSize: 12 }}>{t.profile.inventoryEmpty}</div>\n            : invItems.map((it) => (",
+              ": invItems.filter((it) => isTgGiftItem(it)).length === 0 ? <div style={{ color: \"#64748b\", fontSize: 12 }}>{lang === \"en\" ? \"No NFTs yet\" : \"Нет NFT\"}</div>\n            : invItems.filter((it) => isTgGiftItem(it)).map((it) => (",
+          )
+          if "sellingId" in text:
+              raise SystemExit("sellingId still present")
+          if "t.profile.sell" in text:
+              raise SystemExit("sell label still present")
+          p.write_text(text)
+          print("ok", len(text))
+          ENDPY
+          git config user.name "tonyx-fix"
+          git config user.email "fix@tonyx.local"
+          git add artifacts/mini-app/src/pages/profile.tsx
+          git commit -m "fix(profile): inventory shows only NFTs, no sell button"
+          git push

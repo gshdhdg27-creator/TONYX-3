@@ -3,6 +3,12 @@ import type { ChestReward } from "../../types/game";
 import { NFT_CONFIGS } from "../../constants/nft";
 
 function rewardLabel(r: ChestReward): { label: string; val: string; icon: string } {
+  if (r.type === "boss_key")
+    return {
+      icon: "🔑",
+      label: `Ключ от кейса (босс ${r.bossLevel ?? "?"})`,
+      val: `+${r.amount ?? 1}`,
+    };
   if (r.type === "ton")
     return { icon: "💎", label: "TON", val: `+${r.amount?.toFixed(3)}` };
   if (r.type === "tonyx")

@@ -40,13 +40,19 @@ export default function HomePage() {
   useGameStore((s) => s.configVersion);
 
   const { telegramId } = useTelegram();
-  const { data: profile } = useGetUserProfile(telegramId ?? "", {
+  const { data: profile, refetch: refetchProfile } = useGetUserProfile(telegramId ?? "", {
     query: {
       enabled: !!telegramId,
       refetchInterval: 30_000,
       refetchOnWindowFocus: true,
     },
   } as Parameters<typeof useGetUserProfile>[1]);
+
+  useEffect(() => {
+    const onBal = () => { void refetchProfile(); };
+    window.addEventListener("tonyx-balance-changed", onBal);
+    return () => window.removeEventListener("tonyx-balance-changed", onBal);
+  }, [refetchProfile]);
 
   useEffect(() => {
     if (!profile) return;

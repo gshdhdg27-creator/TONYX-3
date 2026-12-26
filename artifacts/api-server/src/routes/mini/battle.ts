@@ -240,7 +240,9 @@ router.post("/claim", async (req: Request, res: Response) => {
       });
       return;
     }
-    const rewards: Array<{ type: "ton" | "tonyx" | "nft_fragment" | "nft_full"; amount?: number; nftId?: string; fragmentNftId?: string }> = [];
+    const rewards: Array<{ type: "ton" | "tonyx" | "nft_fragment" | "nft_full" | "boss_key"; amount?: number; nftId?: string; fragmentNftId?: string; bossLevel?: number }> = [];
+    // Case key is the primary boss reward (always)
+    rewards.push({ type: "boss_key", amount: 1, bossLevel });
     rewards.push({ type: "ton", amount: boss.rewardTon });
     rewards.push({ type: "tonyx", amount: boss.rewardTonyx });
     const roll = Math.random();
@@ -410,16 +412,19 @@ router.post("/revive", async (req: Request, res: Response) => {
       return;
     }
     if (method === "ton") {
+      const costTon = Number(cost?.ton ?? 0);
+      if (!(costTon > 0)) { res.status(400).json({ error: "Invalid revive cost" }); return; }
       const user = await db.select().from(usersTable).where(eq(usersTable.telegramId, telegramId)).then((r) => r[0] ?? null);
       if (!user) { res.status(404).json({ error: "User not found" }); return; }
       const userTon = Number(user.ton);
-      if (userTon < cost.ton) { res.status(400).json({ error: "Not enough TON", need: cost.ton, have: userTon }); return; }
-      const newTon = userTon - cost.ton;
-      await Promise.all([
-        db.update(usersTable).set({ ton: String(newTon), updatedAt: new Date() }).where(eq(usersTable.telegramId, telegramId)),
-        db.update(miniUserBossStateTable).set({ respawnAt: null, reviveAdsWatched: 0, updatedAt: new Date() }).where(eq(miniUserBossStateTable.id, bossState.id)),
-      ]);
-      res.json({ ok: true, method: "ton", balances: { ton: newTon }, bossRespawnAt: null });
+      if (!(userTon >= costTon)) { res.status(400).json({ error: "Not enough TON", need: costTon, have: userTon }); return; }
+      const newTon = Math.round((userTon - costTon) * 1e6) / 1e6;
+      await db.update(usersTable).set({ ton: String(newTon), updatedAt: new Date() }).where(eq(usersTable.telegramId, telegramId));
+      await db.update(miniUserBossStateTable).set({ respawnAt: null, reviveAdsWatched: 0, updatedAt: new Date() }).where(eq(miniUserBossStateTable.id, bossState.id));
+      // Re-read authoritative balance after write
+      const refreshed = await db.select().from(usersTable).where(eq(usersTable.telegramId, telegramId)).then((r) => r[0] ?? null);
+      const finalTon = refreshed ? Number(refreshed.ton) : newTon;
+      res.json({ ok: true, method: "ton", balances: { ton: finalTon }, deductedTon: costTon, bossRespawnAt: null });
       return;
     }
     if (cost.ads === null) { res.status(400).json({ error: "This boss can only be revived with TON" }); return; }

@@ -743,12 +743,20 @@ export const useGameStore = create<GameStore>()(
           const res = await battleApi.revive(level, "ton");
           const newRespawnAt = { ...get().bossRespawnAt };
           delete newRespawnAt[level];
-          set({
-            balances: res.balances
-              ? { ...get().balances, ton: res.balances.ton }
-              : get().balances,
-            bossRespawnAt: newRespawnAt,
-          });
+          if (res.balances && typeof res.balances.ton === "number") {
+            set({
+              balances: { ...get().balances, ton: res.balances.ton },
+              bossRespawnAt: newRespawnAt,
+            });
+          } else {
+            const costMap: Record<number, number> = { 1: 0.1, 2: 0.25, 3: 0.5, 4: 1.0, 5: 2.5 };
+            const cost = res.deductedTon ?? costMap[level] ?? 0;
+            const ton = Math.max(0, Math.round((get().balances.ton - cost) * 1e6) / 1e6);
+            set({ balances: { ...get().balances, ton }, bossRespawnAt: newRespawnAt });
+          }
+          try {
+            window.dispatchEvent(new CustomEvent("tonyx-balance-changed", { detail: { ton: get().balances.ton } }));
+          } catch { /* ignore */ }
         } catch (e) {
           set({ lastError: e instanceof Error ? e.message : "Revive failed" });
         }

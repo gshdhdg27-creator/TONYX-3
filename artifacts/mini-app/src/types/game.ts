@@ -64,13 +64,15 @@ export interface NFTInventory {
 }
 
 // ─── CHEST ─────────────────────────────────────────────
-export type ChestRewardType = "ton" | "tonyx" | "nft_fragment" | "nft_full";
+export type ChestRewardType = "ton" | "tonyx" | "nft_fragment" | "nft_full" | "boss_key";
 
 export interface ChestReward {
   type: ChestRewardType;
   amount?: number;
   nftId?: NftId;
   fragmentNftId?: NftId;
+  /** Boss level for boss_key reward */
+  bossLevel?: number;
 }
 
 // ─── BATTLE ────────────────────────────────────────────

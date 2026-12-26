@@ -1,10 +1,11 @@
 /** Server-authoritative battle API. All economy mutations go through here. */
 
 export type ChestReward = {
-  type: "ton" | "tonyx" | "nft_fragment" | "nft_full";
+  type: "ton" | "tonyx" | "nft_fragment" | "nft_full" | "boss_key";
   amount?: number;
   nftId?: string;
   fragmentNftId?: string;
+  bossLevel?: number;
 };
 
 export type ActiveBattleInfo = {
@@ -117,6 +118,7 @@ export const battleApi = {
       ok: boolean;
       method: string;
       balances?: { ton: number };
+      deductedTon?: number;
       bossRespawnAt: number | null;
       revived?: boolean;
       reviveAdsWatched?: number;

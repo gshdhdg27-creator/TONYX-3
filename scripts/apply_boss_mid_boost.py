@@ -154,7 +154,7 @@ NEW_GS = """      buyDpsBoost: async (multiplier, _costTon, tierArg) => {
           const tonMult = data.tonBoostMultiplier;
           const ab = data.activeBattle;
           const dps =
-            typeof data.totalDps === "number" and data.totalDps > 0
+            typeof data.totalDps === "number" && data.totalDps > 0
               ? data.totalDps
               : calcTotalDps(ownedMages, equippedSlots, {
                   ...boost,

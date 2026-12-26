@@ -1,0 +1,27 @@
+name: apply-boss-key-revive
+on:
+  push:
+    paths:
+      - "scripts/apply_boss_key_revive.py"
+  workflow_dispatch:
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/apply_boss_key_revive.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add artifacts/api-server/src/routes/mini/battle.ts \
+                  artifacts/mini-app/src/types/game.ts \
+                  artifacts/mini-app/src/lib/battleApi.ts \
+                  artifacts/mini-app/src/components/chest/ChestScreen.tsx \
+                  artifacts/mini-app/src/store/gameStore.ts \
+                  artifacts/mini-app/src/pages/home.tsx
+          git diff --cached --quiet && echo no-changes && exit 0
+          git commit -m "fix(boss): case key on claim + TON deducted on revive"
+          git push

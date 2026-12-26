@@ -117,7 +117,7 @@ function modeForSection(section: Section): MenuMode {
 
 export default function BottomNav() {
   const [location, setLocation] = useLocation();
-  const { telegramId } = useTelegram();
+  const { telegramId, photoUrl } = useTelegram();
   const { t } = useLang();
   const profileTaps = useRef(0);
   const profileTapAt = useRef(0);
@@ -422,16 +422,19 @@ export default function BottomNav() {
           height: 54,
           borderRadius: "50%",
           border: profileActive
-            ? "2px solid #e2e8f0"
-            : "2px solid rgba(255,255,255,0.12)",
+            ? "2px solid #67e8f9"
+            : "2px solid rgba(255,255,255,0.14)",
           padding: 0,
-          background: profileActive
-            ? "linear-gradient(145deg, #f1f5f9, #cbd5e1)"
-            : "linear-gradient(145deg, rgba(18,22,36,0.96), rgba(10,12,22,0.98))",
-          backdropFilter: "blur(18px)",
-          WebkitBackdropFilter: "blur(18px)",
+          overflow: "hidden",
+          background: photoUrl
+            ? "#0a0e18"
+            : profileActive
+              ? "linear-gradient(145deg, #f1f5f9, #cbd5e1)"
+              : "linear-gradient(145deg, rgba(18,22,36,0.96), rgba(10,12,22,0.98))",
+          backdropFilter: photoUrl ? "none" : "blur(18px)",
+          WebkitBackdropFilter: photoUrl ? "none" : "blur(18px)",
           boxShadow: profileActive
-            ? "0 8px 28px rgba(0,0,0,0.4), 0 0 20px rgba(226,232,240,0.35)"
+            ? "0 8px 28px rgba(0,0,0,0.4), 0 0 18px rgba(103,232,249,0.35)"
             : "0 8px 28px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.04)",
           cursor: "pointer",
           zIndex: 110,
@@ -441,126 +444,137 @@ export default function BottomNav() {
           transition: "all 0.28s cubic-bezier(0.34,1.15,0.64,1)",
         }}
       >
-        <ProfileIcon active={profileActive} />
+        {photoUrl ? (
+          <img
+            src={photoUrl}
+            alt=""
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              borderRadius: "50%",
+              display: "block",
+            }}
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).style.display = "none";
+              const fb = (e.currentTarget.nextElementSibling as HTMLElement | null);
+              if (fb) fb.style.display = "flex";
+            }}
+          />
+        ) : null}
+        <span
+          style={{
+            display: photoUrl ? "none" : "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: "100%",
+            height: "100%",
+          }}
+        >
+          <ProfileIcon active={profileActive} />
+        </span>
       </button>
     </>
   );
 }
 
 function MarketIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#67e8f9";
+  const s = active ? "#0b1020" : "#e2e8f0";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <path d="M5 8.5h14v10H5z" stroke={s} strokeWidth="3" opacity="0.28"/>
-      <path d="M5 8.5h14v10H5z" stroke={s} strokeWidth="1.7"/>
-      <path d="M5 8.5L7.2 4.5h9.6L19 8.5" stroke={s} strokeWidth="1.7" strokeLinejoin="round"/>
-      <path d="M9.5 13.5h5" stroke={s} strokeWidth="1.8" strokeLinecap="round"/>
-      <circle cx="12" cy="6.4" r="1" fill={s}/>
+      <path d="M4 9h16l-1.2 11H5.2L4 9z" fill={s} opacity="0.95"/>
+      <path d="M7 9V7a5 5 0 0110 0v2" stroke={s} strokeWidth="1.8" strokeLinecap="round"/>
+      <path d="M9 13h6" stroke={active ? "#67e8f9" : "#0b1020"} strokeWidth="1.6" strokeLinecap="round" opacity="0.55"/>
     </svg>
   );
 }
 function NftIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#67e8f9";
+  const s = active ? "#0b1020" : "#e2e8f0";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <path d="M12 3.2l7.5 4.3v8.6L12 20.4l-7.5-4.3V7.5L12 3.2z" stroke={s} strokeWidth="3.2" opacity="0.28" strokeLinejoin="round"/>
-      <path d="M12 3.2l7.5 4.3v8.6L12 20.4l-7.5-4.3V7.5L12 3.2z" stroke={s} strokeWidth="1.7" strokeLinejoin="round"/>
-      <path d="M12 8.2v7.6M8.2 10.4l7.6 4.4M8.2 14.8l7.6-4.4" stroke={s} strokeWidth="1.35" opacity="0.9"/>
+      <path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4L12 2.8z" fill={s}/>
+      <path d="M12 8v8M8.5 10.2l7 4M8.5 14.2l7-4" stroke={active ? "#67e8f9" : "#0b1020"} strokeWidth="1.4" opacity="0.5"/>
     </svg>
   );
 }
 function InventoryIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#67e8f9";
+  const s = active ? "#0b1020" : "#e2e8f0";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <rect x="4.5" y="7.5" width="15" height="12" rx="1.2" stroke={s} strokeWidth="1.7" opacity="0.32"/>
-      <rect x="4.5" y="7.5" width="15" height="12" rx="1.2" stroke={s} strokeWidth="1.7"/>
-      <path d="M8.5 7.5V6a3.5 3.5 0 017 0v1.5" stroke={s} strokeWidth="1.7"/>
-      <path d="M4.5 12h15" stroke={s} strokeWidth="1.4" opacity="0.7"/>
-      <circle cx="12" cy="15.2" r="1.6" stroke={s} strokeWidth="1.5"/>
-      <circle cx="12" cy="15.2" r="0.45" fill={s}/>
+      <rect x="4" y="7" width="16" height="13" rx="2" fill={s}/>
+      <path d="M8 7V5.8A4 4 0 0112 2a4 4 0 014 3.8V7" stroke={s} strokeWidth="1.8"/>
+      <rect x="10.4" y="12.2" width="3.2" height="3.6" rx="0.6" fill={active ? "#67e8f9" : "#0b1020"} opacity="0.55"/>
     </svg>
   );
 }
 function CasesIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#67e8f9";
+  const s = active ? "#0b1020" : "#e2e8f0";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <path d="M4 9.2h16v10.3H4z" stroke={s} strokeWidth="3" opacity="0.28"/>
-      <path d="M4 9.2h16v10.3H4z" stroke={s} strokeWidth="1.7"/>
-      <path d="M8.2 9.2V6.8A2.3 2.3 0 0110.5 4.5h3A2.3 2.3 0 0115.8 6.8v2.4" stroke={s} strokeWidth="1.7"/>
-      <path d="M4 13h16" stroke={s} strokeWidth="1.4" opacity="0.75"/>
-      <rect x="10.4" y="14.6" width="3.2" height="3.2" stroke={s} strokeWidth="1.4"/>
-      <circle cx="12" cy="16.2" r="0.55" fill={s}/>
+      <path d="M3.5 9h17v11H3.5z" fill={s} rx="1"/>
+      <path d="M8 9V6.5A2.5 2.5 0 0110.5 4h3A2.5 2.5 0 0116 6.5V9" stroke={s} strokeWidth="1.8"/>
+      <path d="M3.5 13h17" stroke={active ? "#67e8f9" : "#0b1020"} strokeWidth="1.5" opacity="0.45"/>
+      <rect x="10.5" y="14.5" width="3" height="3" rx="0.5" fill={active ? "#67e8f9" : "#0b1020"} opacity="0.55"/>
     </svg>
   );
 }
 function PvpIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#67e8f9";
+  const s = active ? "#0b1020" : "#e2e8f0";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <circle cx="12" cy="12" r="8.2" stroke={s} strokeWidth="1.5" opacity="0.32"/>
-      <circle cx="12" cy="12" r="8.2" stroke={s} strokeWidth="1.5"/>
-      <circle cx="12" cy="12" r="2.2" stroke={s} strokeWidth="1.6"/>
-      <path d="M12 3.8v3.2M12 17v3.2M3.8 12h3.2M17 12h3.2" stroke={s} strokeWidth="1.6" strokeLinecap="round"/>
-      <circle cx="12" cy="12" r="0.7" fill={s}/>
+      <path d="M5 4l6 6-2.2 2.2L5.5 9.8 4 11.2l3.2 3.2L5.8 16H3.5v-2.2L5 12.3 3.2 10.5 5 4z" fill={s}/>
+      <path d="M19 4l-6 6 2.2 2.2 3.3-2.4L20 11.2l-3.2 3.2L18.2 16H20.5v-2.2L19 12.3l1.8-1.8L19 4z" fill={s}/>
+      <circle cx="12" cy="13.5" r="1.4" fill={active ? "#67e8f9" : "#0b1020"} opacity="0.7"/>
     </svg>
   );
 }
 function SoloIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#67e8f9";
+  const s = active ? "#0b1020" : "#e2e8f0";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <path d="M12 3.5l2.2 6.2H21l-5.2 4 2 6.3L12 16.2 6.2 20l2-6.3L3 9.7h6.8L12 3.5z" stroke={s} strokeWidth="2.8" opacity="0.28" strokeLinejoin="round"/>
-      <path d="M12 3.5l2.2 6.2H21l-5.2 4 2 6.3L12 16.2 6.2 20l2-6.3L3 9.7h6.8L12 3.5z" stroke={s} strokeWidth="1.55" strokeLinejoin="round"/>
-      <circle cx="12" cy="11.2" r="1.1" fill={s}/>
+      <rect x="3" y="7" width="18" height="11" rx="3" fill={s}/>
+      <circle cx="8.2" cy="12.5" r="2" fill={active ? "#67e8f9" : "#0b1020"} opacity="0.55"/>
+      <path d="M15.2 11h2.8M16.6 9.6v2.8" stroke={active ? "#67e8f9" : "#0b1020"} strokeWidth="1.5" strokeLinecap="round" opacity="0.55"/>
+      <path d="M8 7V5.5M16 7V5.5" stroke={s} strokeWidth="1.6" strokeLinecap="round"/>
     </svg>
   );
 }
 function BossIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#67e8f9";
+  const s = active ? "#0b1020" : "#e2e8f0";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <path d="M12 4.2L14.8 9.5 20.5 10.2 16.2 14.2 17.4 19.8 12 17 6.6 19.8 7.8 14.2 3.5 10.2 9.2 9.5 12 4.2z" stroke={s} strokeWidth="2.9" opacity="0.28" strokeLinejoin="round"/>
-      <path d="M12 4.2L14.8 9.5 20.5 10.2 16.2 14.2 17.4 19.8 12 17 6.6 19.8 7.8 14.2 3.5 10.2 9.2 9.5 12 4.2z" stroke={s} strokeWidth="1.55" strokeLinejoin="round"/>
-      <circle cx="12" cy="12" r="1.2" fill={s}/>
+      <path d="M4 9l2.5-3.5L9.5 8 12 4l2.5 4 3-2.5L20 9l-1 9H5L4 9z" fill={s}/>
+      <circle cx="12" cy="12.5" r="1.4" fill={active ? "#67e8f9" : "#0b1020"} opacity="0.55"/>
     </svg>
   );
 }
 function CardsIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#67e8f9";
+  const s = active ? "#0b1020" : "#e2e8f0";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <rect x="7.2" y="4" width="9.6" height="13.6" rx="1.2" stroke={s} strokeWidth="1.6" transform="rotate(-18 12 10.8)" opacity="0.45"/>
-      <rect x="7.2" y="4.8" width="9.6" height="13.6" rx="1.2" stroke={s} strokeWidth="2.8" opacity="0.25"/>
-      <rect x="7.2" y="4.8" width="9.6" height="13.6" rx="1.2" stroke={s} strokeWidth="1.65"/>
-      <path d="M10 9.2h4M10 12h2.8" stroke={s} strokeWidth="1.5" strokeLinecap="round"/>
-      <circle cx="12" cy="15.4" r="1" fill={s}/>
+      <rect x="5" y="4" width="10" height="14" rx="1.5" fill={s} opacity="0.45" transform="rotate(-14 10 11)"/>
+      <rect x="7" y="5" width="11" height="15" rx="1.5" fill={s}/>
+      <path d="M10 9.5h5M10 12.5h3.5" stroke={active ? "#67e8f9" : "#0b1020"} strokeWidth="1.4" strokeLinecap="round" opacity="0.5"/>
     </svg>
   );
 }
 function CollectionIcon(active: boolean, _c: string) {
-  const s = active ? "#0b1020" : "#67e8f9";
+  const s = active ? "#0b1020" : "#e2e8f0";
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <rect x="3.5" y="3.5" width="7" height="7" rx="1" stroke={s} strokeWidth="1.65"/>
-      <rect x="13.5" y="3.5" width="7" height="7" rx="1" stroke={s} strokeWidth="1.65" opacity="0.7"/>
-      <rect x="3.5" y="13.5" width="7" height="7" rx="1" stroke={s} strokeWidth="1.65" opacity="0.7"/>
-      <rect x="13.5" y="13.5" width="7" height="7" rx="1" stroke={s} strokeWidth="1.65"/>
-      <circle cx="7" cy="7" r="1.15" fill={s}/>
-      <circle cx="17" cy="17" r="1.15" fill={s}/>
-      <path d="M7 17h0.01M17 7h0.01" stroke={s} strokeWidth="2.2" strokeLinecap="round"/>
+      <rect x="3" y="3" width="8" height="8" rx="1.5" fill={s}/>
+      <rect x="13" y="3" width="8" height="8" rx="1.5" fill={s} opacity="0.75"/>
+      <rect x="3" y="13" width="8" height="8" rx="1.5" fill={s} opacity="0.75"/>
+      <rect x="13" y="13" width="8" height="8" rx="1.5" fill={s}/>
     </svg>
   );
 }
 function ProfileIcon({ active }: { active: boolean }) {
-  const s = active ? "#0f172a" : "#67e8f9";
+  const s = active ? "#0f172a" : "#e2e8f0";
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-      <circle cx="12" cy="8.2" r="3.4" stroke={s} strokeWidth="1.75"/>
-      <path d="M5 19.2c0-3.2 2.9-5.2 7-5.2s7 2 7 5.2" stroke={s} strokeWidth="1.75" strokeLinecap="round"/>
-      <circle cx="12" cy="8.2" r="1.1" fill={s} opacity={active ? 0.9 : 0.85}/>
-      <path d="M18.8 12.2h1.6M3.6 12.2h1.6" stroke={s} strokeWidth="1.4" strokeLinecap="round" opacity="0.55"/>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="8" r="4" fill={s}/>
+      <path d="M4 20c0-3.5 3.2-6 8-6s8 2.5 8 6" fill={s}/>
     </svg>
   );
 }

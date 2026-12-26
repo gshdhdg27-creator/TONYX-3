@@ -152,6 +152,16 @@ export const battleApi = {
       tonBoostMultiplier: number;
       tonBoostExpiresAt: number;
       balances: { ton: number };
+      totalDps?: number;
+      activeBattle?: {
+        battleId: number;
+        bossLevel: number;
+        totalDps: number;
+        bossMaxHp: number;
+        startedAt: string;
+        bossHpPercent: number;
+        requiredSec: number;
+      } | null;
     }>("/api/mini/battle/boost/buy", {
       method: "POST",
       body: JSON.stringify({ tier }),

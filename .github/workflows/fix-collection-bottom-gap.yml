@@ -11,24 +11,56 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Apply collection layout fix
+      - name: Patch CollectionScreen layout
         run: |
-          set -e
+          set -euo pipefail
+          F=artifacts/mini-app/src/components/collection/CollectionScreen.tsx
+          test -f "$F"
           python3 << 'PY'
-          import base64
           from pathlib import Path
-          b64 = Path(".github/collection_layout.b64").read_text().replace("\n","").replace(" ","")
-          data = base64.b64decode(b64)
           p = Path("artifacts/mini-app/src/components/collection/CollectionScreen.tsx")
-          p.write_bytes(data)
-          text = data.decode()
-          assert 'position: "fixed"' in text
-          assert '100dvh - 74' not in text
-          assert 'background: "#08080f"' in text
-          print("written", p, "bytes", len(data))
+          t = p.read_text()
+          old = '''    <div
+      className="collection-screen"
+      style={{
+        height: "calc(100dvh - 74px)",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
+      }}
+    >'''
+          new = '''    <div
+      className="collection-screen"
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 40,
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
+        background: "#08080f",
+      }}
+    >'''
+          if old not in t:
+              if 'position: "fixed"' in t and 'collection-screen' in t:
+                  print("already patched")
+              else:
+                  raise SystemExit("pattern not found in CollectionScreen")
+          else:
+              t = t.replace(old, new, 1)
+          t = t.replace(
+              'paddingBottom: "calc(110px + env(safe-area-inset-bottom, 0px))",',
+              'paddingBottom: "calc(120px + env(safe-area-inset-bottom, 0px))",',
+              1,
+          )
+          p.write_text(t)
+          assert 'position: "fixed"' in t
+          assert '100dvh - 74' not in t
+          print("OK", len(t))
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add artifacts/mini-app/src/components/collection/CollectionScreen.tsx
+          git add "$F"
+          git diff --cached --stat
           git commit -m "fix(collection): fill viewport under bottom nav (no black gap)" || echo no-change
           git push

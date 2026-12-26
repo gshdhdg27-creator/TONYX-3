@@ -1,0 +1,62 @@
+name: restore-profile-nft
+on:
+  workflow_dispatch:
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore and patch profile
+        run: |
+          set -e
+          git checkout 60a19238 -- artifacts/mini-app/src/pages/profile.tsx
+          python3 << 'PY'
+          from pathlib import Path
+          import re
+          p = Path("artifacts/mini-app/src/pages/profile.tsx")
+          text = p.read_text()
+          text = text.replace("  const [sellingId, setSellingId] = useState<number | null>(null);\n", "")
+          m = re.search(r"\n  async function sellItem\(id: number\) \{[\s\S]*?\n  \}\n", text)
+          if m:
+              text = text[:m.start()] + "\n" + text[m.end():]
+          old_start = text.find('{activePanel === "inventory" && (')
+          lang_btn = text.find("{t.profile.changeLanguage}", old_start)
+          old_end = text.rfind("<button type=\"button\"", old_start, lang_btn)
+          new_panel = '''{activePanel === "inventory" && (
+        <div style={{ background: "rgba(17,24,39,0.95)", border: "1px solid rgba(168,85,247,0.25)", borderRadius: 18, padding: 16, marginBottom: 14 }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: "#c084fc", marginBottom: 10 }}>{t.profile.inventoryTitle}</div>
+          {(() => {
+            const nftItems = invItems.filter((it) => isTgGiftItem(it));
+            if (invLoading) return <div style={{ color: "#64748b", fontSize: 12 }}>{t.profile.inventoryLoading}</div>;
+            if (nftItems.length === 0) return <div style={{ color: "#64748b", fontSize: 12 }}>{lang === "en" ? "No NFTs yet" : "Нет NFT"}</div>;
+            return nftItems.map((it) => (
+              <div key={it.id} style={{ display: "flex", alignItems: "center", gap: 12, background: "rgba(30,45,69,0.55)", borderRadius: 12, padding: "10px 12px", marginBottom: 8, border: "1px solid rgba(168,85,247,0.2)" }}>
+                <TgGiftMini item={it} size={44} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700 }}>{lang === "en" && it.nameEn ? it.nameEn : it.nameRu}</div>
+                  <div style={{ fontSize: 11, color: "#94a3b8" }}>
+                    {[it.model, it.backdrop, it.symbol].filter(Boolean).join(" · ") || `≈ ${it.valueTon} TON`}
+                  </div>
+                </div>
+              </div>
+            ));
+          })()}
+        </div>
+      )}
+
+      '''
+          text = text[:old_start] + new_panel + text[old_end:]
+          assert "sellItem" not in text
+          assert "nftItems" in text
+          p.write_text(text)
+          print("patched", len(text))
+          PY
+          git config user.name "tonyx-fix"
+          git config user.email "fix@tonyx.local"
+          git add artifacts/mini-app/src/pages/profile.tsx
+          git commit -m "fix(profile): inventory only NFTs, remove sell button"
+          git push

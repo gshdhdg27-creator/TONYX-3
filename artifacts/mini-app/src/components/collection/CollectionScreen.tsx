@@ -360,7 +360,7 @@ export default function CollectionScreen() {
     <div
       className="collection-screen"
       style={{
-        height: "calc(100dvh - 74px)",
+        position: "fixed", inset: 0, zIndex: 40, background: "#08080f",
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
@@ -459,7 +459,7 @@ export default function CollectionScreen() {
           WebkitOverflowScrolling: "touch",
           touchAction: "pan-y",
           padding: "4px 14px",
-          paddingBottom: "calc(110px + env(safe-area-inset-bottom, 0px))",
+          paddingBottom: "calc(120px + env(safe-area-inset-bottom, 0px))",
           display: "flex",
           flexDirection: "column",
           gap: 16,

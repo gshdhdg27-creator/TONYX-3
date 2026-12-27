@@ -31,12 +31,14 @@ export type SpinHistoryItem = {
 
 type TabId = "date" | "lucky" | "big" | "mine";
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: "date", label: tr(lang, 'По дате') },
-  { id: "lucky", label: tr(lang, 'Везучие') },
-  { id: "big", label: tr(lang, 'Крупные') },
-  { id: "mine", label: tr(lang, 'Мои игры') },
-];
+function getTabs(lang: "ru" | "en"): { id: TabId; label: string }[] {
+  return [
+    { id: "date", label: tr(lang, "По дате") },
+    { id: "lucky", label: tr(lang, "Везучие") },
+    { id: "big", label: tr(lang, "Крупные") },
+    { id: "mine", label: tr(lang, "Мои игры") },
+  ];
+}
 
 type Props = {
   onClose: () => void;
@@ -112,6 +114,7 @@ function fmtAmt(n: number) {
 
 export default function SpinHistoryModal({ onClose, onReplay, telegramId }: Props) {
   const { lang } = useLang();
+  const TABS = getTabs(lang);
   const [tab, setTab] = useState<TabId>("date");
   const [items, setItems] = useState<SpinHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);

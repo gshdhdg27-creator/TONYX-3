@@ -6,6 +6,8 @@ import HpBar from "../ui/HpBar";
 import BossArena from "../boss/BossArena";
 import MageAttackFX from "./MageAttackFX";
 import FinishButton from "./FinishButton";
+import { useLang } from "../../lib/LanguageContext";
+import { bossName, ui } from "../../lib/i18nExtra";
 
 export default function BattleScreen() {
   useBattleLoop();
@@ -15,15 +17,16 @@ export default function BattleScreen() {
   const hp = useGameStore((s) => s.battle.bossHpPercent);
   const dps = useGameStore((s) => s.battle.totalDps);
   const resetBattle = useGameStore((s) => s.resetBattle);
+  const { lang } = useLang();
+  const u = ui(lang);
   const boss = BOSSES[bossLevel];
 
   return (
     <div className="battle-screen">
-      {/* Spacer so fixed Header doesn't overlap content */}
       <div style={{ height: 56, flexShrink: 0 }} />
 
       <div style={{ padding: "6px 16px 6px" }}>
-        <HpBar hp={hp} maxHp={boss.maxHp} bossName={boss.name} />
+        <HpBar hp={hp} maxHp={boss.maxHp} bossName={bossName(lang, bossLevel, boss.name)} />
       </div>
       <div className="dps-display">
         ⚔️ <span>{dps.toLocaleString()}</span> DPS
@@ -35,7 +38,7 @@ export default function BattleScreen() {
       </div>
       <div style={{ padding: "0 16px 16px", flexShrink: 0 }}>
         <button className="btn btn-ghost btn-full btn-sm" onClick={resetBattle}>
-          ← Отступить
+          {u.battle.retreat}
         </button>
       </div>
     </div>

@@ -1,10 +1,10 @@
 /**
- * BossBattleScene — WebGL mage-vs-boss fight with HAND-BUILT characters
- * 1) Procedural instancing (spell orbs)
- * 2) PBR materials
- * 3) Planar reflections
- * 4) Emissive bloom
- * 5) Color grading
+ * BossBattleScene — photo-accurate characters + cinematic WebGL
+ * 1) Procedural instancing (spell orbs / sparks)
+ * 2) PBR textures (photo maps on MeshStandardMaterial)
+ * 3) Planar reflections (Reflector floor)
+ * 4) Emissive bloom (UnrealBloomPass)
+ * 5) Color grading (custom ShaderPass)
  */
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
@@ -19,16 +19,30 @@ import { MAGES } from "../../constants/mages";
 import { useLang } from "../../lib/LanguageContext";
 import { bossName } from "../../lib/i18nExtra";
 
-const PARTICLE_COUNT = 120;
+import shadowDogg from "@assets/v4d96_1782562379031.jpg";
+import rageDogg from "@assets/E0PG6_1782562379030.jpg";
+import infernoDogg from "@assets/N9BAm_1782562379029.jpg";
+import stormDogg from "@assets/W1jh3_1782562379027.jpg";
+import bossDoggPrime from "@assets/Hshpb_1782562379024.jpg";
+
+const BOSS_IMAGES: Record<number, string> = {
+  1: shadowDogg,
+  2: rageDogg,
+  3: infernoDogg,
+  4: stormDogg,
+  5: bossDoggPrime,
+};
+
+const PARTICLE_COUNT = 128;
 const HEX = (c: string) => new THREE.Color(c);
 
 const ColorGradeShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
-    uContrast: { value: 1.14 },
-    uSaturation: { value: 1.22 },
-    uVignette: { value: 0.48 },
-    uTint: { value: new THREE.Color(0.07, 0.02, 0.12) },
+    uContrast: { value: 1.12 },
+    uSaturation: { value: 1.2 },
+    uVignette: { value: 0.42 },
+    uTint: { value: new THREE.Color(0.06, 0.02, 0.12) },
     uBoost: { value: 0.0 },
   },
   vertexShader: /* glsl */ `
@@ -51,277 +65,121 @@ const ColorGradeShader = {
       c.rgb = (c.rgb - 0.5) * uContrast + 0.5;
       float luma = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
       c.rgb = mix(vec3(luma), c.rgb, uSaturation);
-      c.rgb += uTint * 0.4;
-      c.rgb += vec3(0.14, 0.05, 0.2) * uBoost;
+      c.rgb += uTint * 0.35;
+      c.rgb += vec3(0.12, 0.04, 0.18) * uBoost;
       float d = distance(vUv, vec2(0.5));
-      c.rgb *= smoothstep(0.98, 0.22, d * (0.5 + uVignette));
+      c.rgb *= smoothstep(0.98, 0.28, d * (0.5 + uVignette));
       gl_FragColor = c;
     }
   `,
 };
 
-function mat(opts: {
-  color: number | string;
+function pbrMat(opts: {
+  map?: THREE.Texture | null;
+  color?: number | string;
   metalness?: number;
   roughness?: number;
   emissive?: number | string;
   emissiveIntensity?: number;
+  transparent?: boolean;
+  opacity?: number;
+  side?: THREE.Side;
 }) {
   return new THREE.MeshStandardMaterial({
-    color: opts.color,
-    metalness: opts.metalness ?? 0.35,
-    roughness: opts.roughness ?? 0.45,
+    map: opts.map ?? null,
+    color: opts.color ?? 0xffffff,
+    metalness: opts.metalness ?? 0.25,
+    roughness: opts.roughness ?? 0.5,
     emissive: opts.emissive ?? 0x000000,
     emissiveIntensity: opts.emissiveIntensity ?? 0,
+    transparent: opts.transparent ?? false,
+    opacity: opts.opacity ?? 1,
+    side: opts.side ?? THREE.FrontSide,
   });
 }
 
-/** Procedural stylized mage — hood, robe, staff, glowing core */
-function createMageCharacter(type: string, accent: string): THREE.Group {
+/** Portrait card: photo (PBR map) + metallic frame + emissive rim */
+function createPortrait(
+  tex: THREE.Texture,
+  w: number,
+  h: number,
+  accent: string,
+  opts?: { dead?: boolean },
+): THREE.Group {
   const g = new THREE.Group();
-  const col = HEX(accent);
-  const dark = col.clone().multiplyScalar(0.25);
-  const mid = col.clone().multiplyScalar(0.55);
+  const dead = !!opts?.dead;
 
-  // Robe body
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.22, 0.55, 6, 12),
-    mat({ color: dark, metalness: 0.15, roughness: 0.7, emissive: accent, emissiveIntensity: 0.12 }),
+  // Soft shadow plate behind
+  const back = new THREE.Mesh(
+    new THREE.PlaneGeometry(w * 1.08, h * 1.08),
+    pbrMat({
+      color: 0x0a0612,
+      metalness: 0.6,
+      roughness: 0.4,
+      emissive: accent,
+      emissiveIntensity: dead ? 0.05 : 0.22,
+    }),
   );
-  body.position.y = 0.55;
-  body.castShadow = true;
-  g.add(body);
+  back.position.z = -0.04;
+  g.add(back);
 
-  // Hood
-  const hood = new THREE.Mesh(
-    new THREE.ConeGeometry(0.28, 0.38, 10),
-    mat({ color: mid, metalness: 0.2, roughness: 0.55, emissive: accent, emissiveIntensity: 0.18 }),
+  // Photo plane — looks like the real character art
+  const photo = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, h),
+    pbrMat({
+      map: tex,
+      metalness: 0.12,
+      roughness: 0.55,
+      emissive: accent,
+      emissiveIntensity: dead ? 0.04 : 0.28,
+      transparent: true,
+      opacity: dead ? 0.55 : 1,
+    }),
   );
-  hood.position.y = 1.12;
-  hood.castShadow = true;
-  g.add(hood);
+  photo.name = "photo";
+  photo.castShadow = true;
+  g.add(photo);
 
-  // Head / face plate
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.14, 12, 12),
-    mat({ color: 0x1e1230, metalness: 0.4, roughness: 0.4, emissive: accent, emissiveIntensity: 0.35 }),
-  );
-  head.position.y = 0.98;
-  g.add(head);
+  // Metal frame edges (top/bottom/left/right thin boxes)
+  const frameMat = pbrMat({
+    color: 0x1a1028,
+    metalness: 0.9,
+    roughness: 0.22,
+    emissive: accent,
+    emissiveIntensity: dead ? 0.08 : 0.4,
+  });
+  const t = 0.04;
+  const top = new THREE.Mesh(new THREE.BoxGeometry(w + t * 2, t, 0.06), frameMat);
+  const bot = new THREE.Mesh(new THREE.BoxGeometry(w + t * 2, t, 0.06), frameMat);
+  const left = new THREE.Mesh(new THREE.BoxGeometry(t, h, 0.06), frameMat);
+  const right = new THREE.Mesh(new THREE.BoxGeometry(t, h, 0.06), frameMat);
+  top.position.set(0, h / 2 + t / 2, 0.02);
+  bot.position.set(0, -h / 2 - t / 2, 0.02);
+  left.position.set(-w / 2 - t / 2, 0, 0.02);
+  right.position.set(w / 2 + t / 2, 0, 0.02);
+  g.add(top, bot, left, right);
 
-  // Eyes
-  const eyeMat = mat({ color: 0xffffff, emissive: accent, emissiveIntensity: 2.2, metalness: 0, roughness: 0.25 });
-  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), eyeMat);
-  const eyeR = eyeL.clone();
-  eyeL.position.set(-0.05, 1.0, 0.12);
-  eyeR.position.set(0.05, 1.0, 0.12);
-  g.add(eyeL, eyeR);
-
-  // Shoulders
-  const shoulderGeo = new THREE.SphereGeometry(0.1, 8, 8);
-  const shMat = mat({ color: mid, metalness: 0.5, roughness: 0.35, emissive: accent, emissiveIntensity: 0.25 });
-  const shL = new THREE.Mesh(shoulderGeo, shMat);
-  const shR = new THREE.Mesh(shoulderGeo, shMat);
-  shL.position.set(-0.28, 0.78, 0);
-  shR.position.set(0.28, 0.78, 0);
-  g.add(shL, shR);
-
-  // Arms
-  const armGeo = new THREE.CapsuleGeometry(0.05, 0.28, 4, 8);
-  const armMat = mat({ color: dark, metalness: 0.2, roughness: 0.6 });
-  const armL = new THREE.Mesh(armGeo, armMat);
-  const armR = new THREE.Mesh(armGeo, armMat);
-  armL.position.set(-0.34, 0.55, 0.05);
-  armR.position.set(0.34, 0.55, 0.05);
-  armL.rotation.z = 0.35;
-  armR.rotation.z = -0.35;
-  g.add(armL, armR);
-
-  // Staff
-  const staff = new THREE.Group();
-  const pole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.025, 0.03, 1.15, 8),
-    mat({ color: 0x3b2a1a, metalness: 0.6, roughness: 0.4 }),
-  );
-  pole.position.y = 0.55;
-  staff.add(pole);
-  const gem = new THREE.Mesh(
-    type === "lightning" || type === "fire"
-      ? new THREE.OctahedronGeometry(0.11, 0)
-      : new THREE.IcosahedronGeometry(0.1, 0),
-    mat({ color: accent, metalness: 0.3, roughness: 0.2, emissive: accent, emissiveIntensity: 2.8 }),
-  );
-  gem.position.y = 1.2;
-  gem.name = "gem";
-  staff.add(gem);
-  // orbit rings around gem
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.16, 0.015, 6, 20),
-    mat({ color: accent, metalness: 0.8, roughness: 0.2, emissive: accent, emissiveIntensity: 1.4 }),
-  );
-  ring.position.y = 1.2;
-  ring.rotation.x = Math.PI / 2.4;
-  ring.name = "ring";
-  staff.add(ring);
-  staff.position.set(0.42, 0.15, 0.05);
-  staff.name = "staff";
-  g.add(staff);
-
-  // Element accent on chest
-  const core = new THREE.Mesh(
-    new THREE.SphereGeometry(0.07, 10, 10),
-    mat({ color: 0xffffff, metalness: 0.2, roughness: 0.25, emissive: accent, emissiveIntensity: 1.8 }),
-  );
-  core.position.set(0, 0.62, 0.2);
-  core.name = "core";
-  g.add(core);
+  // Emissive corner gems
+  const gemMat = pbrMat({
+    color: 0xffffff,
+    metalness: 0.2,
+    roughness: 0.2,
+    emissive: accent,
+    emissiveIntensity: 2.2,
+  });
+  for (const [x, y] of [
+    [-w / 2, h / 2],
+    [w / 2, h / 2],
+    [-w / 2, -h / 2],
+    [w / 2, -h / 2],
+  ] as const) {
+    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 10), gemMat.clone());
+    gem.position.set(x, y, 0.06);
+    gem.name = "gem";
+    g.add(gem);
+  }
 
   g.userData.accent = accent;
-  g.userData.type = type;
-  return g;
-}
-
-/** Procedural boss dogg — body, head, jaws, horns, glowing eyes, elemental aura */
-function createBossCharacter(level: number, accent: string): THREE.Group {
-  const g = new THREE.Group();
-  const col = HEX(accent);
-  const dark = col.clone().multiplyScalar(0.18);
-  const mid = col.clone().multiplyScalar(0.4);
-  const scale = 0.95 + level * 0.08;
-
-  // Torso
-  const torso = new THREE.Mesh(
-    new THREE.SphereGeometry(0.72, 20, 16),
-    mat({ color: dark, metalness: 0.25, roughness: 0.55, emissive: accent, emissiveIntensity: 0.2 }),
-  );
-  torso.scale.set(1.15, 0.95, 0.9);
-  torso.position.y = 1.05;
-  torso.castShadow = true;
-  g.add(torso);
-
-  // Chest plate
-  const chest = new THREE.Mesh(
-    new THREE.SphereGeometry(0.4, 16, 12),
-    mat({ color: mid, metalness: 0.7, roughness: 0.3, emissive: accent, emissiveIntensity: 0.45 }),
-  );
-  chest.scale.set(1.1, 0.85, 0.5);
-  chest.position.set(0, 1.05, 0.35);
-  g.add(chest);
-
-  // Head
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.42, 16, 14),
-    mat({ color: dark, metalness: 0.2, roughness: 0.5, emissive: accent, emissiveIntensity: 0.25 }),
-  );
-  head.scale.set(1.05, 0.9, 1.15);
-  head.position.set(0, 1.75, 0.35);
-  head.castShadow = true;
-  head.name = "head";
-  g.add(head);
-
-  // Snout
-  const snout = new THREE.Mesh(
-    new THREE.ConeGeometry(0.22, 0.45, 10),
-    mat({ color: mid, metalness: 0.3, roughness: 0.45, emissive: accent, emissiveIntensity: 0.2 }),
-  );
-  snout.rotation.x = Math.PI / 2;
-  snout.position.set(0, 1.62, 0.72);
-  g.add(snout);
-
-  // Jaw
-  const jaw = new THREE.Mesh(
-    new THREE.BoxGeometry(0.38, 0.12, 0.35),
-    mat({ color: 0x1a0a12, metalness: 0.4, roughness: 0.4, emissive: accent, emissiveIntensity: 0.15 }),
-  );
-  jaw.position.set(0, 1.45, 0.65);
-  jaw.name = "jaw";
-  g.add(jaw);
-
-  // Fangs
-  const fangMat = mat({ color: 0xf8fafc, metalness: 0.5, roughness: 0.25, emissive: 0xffe4e6, emissiveIntensity: 0.3 });
-  for (const x of [-0.1, 0.1]) {
-    const fang = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.14, 6), fangMat);
-    fang.position.set(x, 1.42, 0.82);
-    fang.rotation.x = Math.PI;
-    g.add(fang);
-  }
-
-  // Eyes
-  const eyeMat = mat({ color: 0xffffff, emissive: accent, emissiveIntensity: 3.5, metalness: 0, roughness: 0.15 });
-  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), eyeMat);
-  const eyeR = eyeL.clone();
-  eyeL.position.set(-0.16, 1.82, 0.62);
-  eyeR.position.set(0.16, 1.82, 0.62);
-  eyeL.name = "eyeL";
-  eyeR.name = "eyeR";
-  g.add(eyeL, eyeR);
-
-  // Horns — more on higher levels
-  const hornMat = mat({ color: 0x2a1520, metalness: 0.65, roughness: 0.3, emissive: accent, emissiveIntensity: 0.5 });
-  const hornCount = Math.min(2 + level, 6);
-  for (let i = 0; i < hornCount; i++) {
-    const side = i % 2 === 0 ? -1 : 1;
-    const row = Math.floor(i / 2);
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.07 - row * 0.01, 0.45 + row * 0.08, 7), hornMat);
-    horn.position.set(side * (0.28 + row * 0.05), 2.05 + row * 0.08, 0.15 - row * 0.05);
-    horn.rotation.z = side * (0.35 + row * 0.1);
-    horn.rotation.x = -0.25;
-    g.add(horn);
-  }
-
-  // Legs
-  const legGeo = new THREE.CapsuleGeometry(0.12, 0.35, 4, 8);
-  const legMat = mat({ color: dark, metalness: 0.25, roughness: 0.55 });
-  for (const x of [-0.35, 0.35]) {
-    const leg = new THREE.Mesh(legGeo, legMat);
-    leg.position.set(x, 0.35, 0.1);
-    leg.castShadow = true;
-    g.add(leg);
-    const paw = new THREE.Mesh(
-      new THREE.SphereGeometry(0.14, 10, 8),
-      mat({ color: mid, metalness: 0.3, roughness: 0.5, emissive: accent, emissiveIntensity: 0.15 }),
-    );
-    paw.scale.set(1.2, 0.55, 1.3);
-    paw.position.set(x, 0.08, 0.18);
-    g.add(paw);
-  }
-
-  // Back spines
-  for (let i = 0; i < 4; i++) {
-    const sp = new THREE.Mesh(
-      new THREE.ConeGeometry(0.06, 0.28, 6),
-      mat({ color: mid, metalness: 0.5, roughness: 0.35, emissive: accent, emissiveIntensity: 0.6 }),
-    );
-    sp.position.set(0, 1.35 + i * 0.12, -0.55);
-    sp.rotation.x = -0.9;
-    g.add(sp);
-  }
-
-  // Elemental crown / aura core above head
-  const aura = new THREE.Mesh(
-    level >= 4 ? new THREE.OctahedronGeometry(0.2, 0) : new THREE.IcosahedronGeometry(0.16, 0),
-    mat({ color: 0xffffff, metalness: 0.2, roughness: 0.2, emissive: accent, emissiveIntensity: 2.4 }),
-  );
-  aura.position.set(0, 2.35, 0.2);
-  aura.name = "aura";
-  g.add(aura);
-
-  // Shoulder armor plates for high levels
-  if (level >= 3) {
-    for (const x of [-1, 1]) {
-      const plate = new THREE.Mesh(
-        new THREE.BoxGeometry(0.28, 0.18, 0.35),
-        mat({ color: mid, metalness: 0.8, roughness: 0.25, emissive: accent, emissiveIntensity: 0.35 }),
-      );
-      plate.position.set(x * 0.7, 1.25, 0.1);
-      plate.rotation.z = x * -0.4;
-      g.add(plate);
-    }
-  }
-
-  g.scale.setScalar(scale);
-  g.userData.accent = accent;
-  g.userData.level = level;
   return g;
 }
 
@@ -356,11 +214,11 @@ export default function BossBattleScene() {
     const h = Math.max(el.clientHeight || 260, 220);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x09050f, 0.04);
+    scene.fog = new THREE.FogExp2(0x09050f, 0.038);
 
     const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 80);
-    camera.position.set(0, 2.0, 7.2);
-    camera.lookAt(0, 1.2, 0);
+    camera.position.set(0, 1.85, 6.6);
+    camera.lookAt(0, 1.25, 0);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -371,57 +229,76 @@ export default function BossBattleScene() {
     renderer.setSize(w, h);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.06;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     el.appendChild(renderer.domElement);
 
-    scene.add(new THREE.AmbientLight(0x6b5cff, 0.32));
-    const key = new THREE.DirectionalLight(0xffe6c8, 1.4);
-    key.position.set(4, 7, 5);
+    // Lighting (PBR)
+    scene.add(new THREE.AmbientLight(0x6b5cff, 0.34));
+    const key = new THREE.DirectionalLight(0xffe6c8, 1.35);
+    key.position.set(3.5, 6.5, 4.5);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0x7c3aed, 0.6);
-    rim.position.set(-5, 3, -3);
-    scene.add(rim);
-    const bossLight = new THREE.PointLight(HEX(boss.color), 2.0, 14);
-    bossLight.position.set(0, 2.4, 1);
+    const fill = new THREE.DirectionalLight(0x7c3aed, 0.55);
+    fill.position.set(-4, 2.5, -2);
+    scene.add(fill);
+    const bossLight = new THREE.PointLight(HEX(boss.color), 1.9, 12);
+    bossLight.position.set(0, 2.2, 0.8);
     scene.add(bossLight);
 
-    // Floor reflection + PBR ring
-    const floorGeo = new THREE.CircleGeometry(6, 64);
+    // 3) Planar reflections
+    const floorGeo = new THREE.CircleGeometry(5.8, 64);
     const reflector = new Reflector(floorGeo, {
       clipBias: 0.003,
       textureWidth: Math.min(1024, w * 2),
       textureHeight: Math.min(1024, h * 2),
-      color: 0x140c22,
+      color: 0x120a1e,
     });
     reflector.rotation.x = -Math.PI / 2;
     scene.add(reflector);
 
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(2.2, 2.5, 64),
-      mat({ color: 0x2a1848, metalness: 0.9, roughness: 0.22, emissive: boss.color, emissiveIntensity: 0.25 }),
+      new THREE.RingGeometry(2.15, 2.4, 64),
+      pbrMat({
+        color: 0x2a1848,
+        metalness: 0.88,
+        roughness: 0.24,
+        emissive: boss.color,
+        emissiveIntensity: 0.28,
+      }),
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.02;
     scene.add(ring);
 
-    // —— Boss character (procedural) ——
-    const bossRoot = createBossCharacter(bossLevel, boss.color);
-    bossRoot.position.set(0, 0, -0.3);
-    scene.add(bossRoot);
-    if (bossIsDead) {
-      bossRoot.traverse((o) => {
-        if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) {
-          o.material.emissiveIntensity *= 0.15;
-          o.material.color.multiplyScalar(0.4);
-        }
-      });
-    }
+    // Pedestal under boss portrait
+    const pedestal = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 1.15, 0.14, 32),
+      pbrMat({
+        color: 0x10081c,
+        metalness: 0.75,
+        roughness: 0.3,
+        emissive: boss.color,
+        emissiveIntensity: 0.3,
+      }),
+    );
+    pedestal.position.y = 0.07;
+    pedestal.receiveShadow = true;
+    scene.add(pedestal);
 
-    // —— Mage characters (procedural) ——
+    const loader = new THREE.TextureLoader();
+
+    // —— Boss photo (exact art) ——
+    const bossTex = loader.load(BOSS_IMAGES[bossLevel]);
+    bossTex.colorSpace = THREE.SRGBColorSpace;
+    bossTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const bossRoot = createPortrait(bossTex, 2.55, 2.55, boss.color, { dead: bossIsDead });
+    bossRoot.position.set(0, 1.55, 0);
+    scene.add(bossRoot);
+
+    // —— Mage photos (exact art) ——
     const mageRigs: MageRig[] = [];
     const slotIds = equippedSlots.filter(Boolean) as string[];
     const n = Math.min(slotIds.length, 5);
@@ -430,27 +307,35 @@ export default function BossBattleScene() {
       const cfg = MAGES.find((m) => m.id === mid);
       if (!cfg) continue;
       const accent = cfg.attackColor || "#a78bfa";
-      const root = createMageCharacter(cfg.type || "wind", accent);
-      const t = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
-      root.position.set(t * 2.15, 0, 2.55);
-      root.lookAt(0, 1.2, 0);
-      // face boss: adjust after lookAt
-      root.rotation.y += Math.PI;
+      const url = cfg.image || "/mages/frost-weaver.jpg";
+      const mtex = loader.load(url);
+      mtex.colorSpace = THREE.SRGBColorSpace;
+      mtex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      const root = createPortrait(mtex, 0.95, 0.95, accent);
+      const tpos = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
+      root.position.set(tpos * 2.15, 0.85, 2.5);
+      root.lookAt(0, 1.4, 0);
       scene.add(root);
-      const light = new THREE.PointLight(HEX(accent), 0.9, 4.5);
-      light.position.set(t * 2.15, 1.2, 2.4);
+      const light = new THREE.PointLight(HEX(accent), 1.0, 4.2);
+      light.position.set(tpos * 2.15, 1.15, 2.35);
       scene.add(light);
       mageRigs.push({
         root,
         color: HEX(accent),
-        nextShot: performance.now() + 250 + i * 160,
+        nextShot: performance.now() + 220 + i * 150,
         light,
       });
     }
 
-    // Instanced spell orbs
-    const orbGeo = new THREE.SphereGeometry(0.07, 10, 10);
-    const orbMat = mat({ color: 0xffffff, metalness: 0.15, roughness: 0.2, emissive: 0xffffff, emissiveIntensity: 2.8 });
+    // 1) Procedural instancing — spell orbs
+    const orbGeo = new THREE.SphereGeometry(0.065, 10, 10);
+    const orbMat = pbrMat({
+      color: 0xffffff,
+      metalness: 0.15,
+      roughness: 0.2,
+      emissive: 0xffffff,
+      emissiveIntensity: 2.6,
+    });
     const instanced = new THREE.InstancedMesh(orbGeo, orbMat, PARTICLE_COUNT);
     instanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     const colorArr = new Float32Array(PARTICLE_COUNT * 3);
@@ -476,7 +361,7 @@ export default function BossBattleScene() {
       color: new THREE.Color(1, 1, 1),
     }));
     const dummy = new THREE.Object3D();
-    const hitTarget = new THREE.Vector3(0, 1.6, -0.2);
+    const hitTarget = new THREE.Vector3(0, 1.55, 0.1);
 
     function spawnOrb(from: THREE.Vector3, to: THREE.Vector3, color: THREE.Color) {
       const p = particles.find((x) => !x.active);
@@ -484,32 +369,33 @@ export default function BossBattleScene() {
       p.active = true;
       p.pos.copy(from);
       const dir = to.clone().sub(from).normalize();
-      p.vel.copy(dir).multiplyScalar(3.4 + Math.random() * 1.5);
+      p.vel.copy(dir).multiplyScalar(3.5 + Math.random() * 1.4);
       p.vel.x += (Math.random() - 0.5) * 0.35;
-      p.vel.y += 0.5 + Math.random() * 0.5;
+      p.vel.y += 0.45 + Math.random() * 0.55;
       p.life = 0;
       p.maxLife = 0.5 + Math.random() * 0.35;
-      p.scale = 0.75 + Math.random() * 0.7;
+      p.scale = 0.7 + Math.random() * 0.75;
       p.color.copy(color);
     }
 
     function spawnBurst(at: THREE.Vector3, color: THREE.Color) {
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 8; i++) {
         const p = particles.find((x) => !x.active);
         if (!p) break;
         p.active = true;
         p.pos.copy(at);
-        p.vel.set((Math.random() - 0.5) * 3, 1 + Math.random() * 2.5, (Math.random() - 0.5) * 3);
+        p.vel.set((Math.random() - 0.5) * 2.8, 1 + Math.random() * 2.2, (Math.random() - 0.5) * 2.8);
         p.life = 0;
-        p.maxLife = 0.3 + Math.random() * 0.25;
-        p.scale = 0.35 + Math.random() * 0.45;
+        p.maxLife = 0.28 + Math.random() * 0.25;
+        p.scale = 0.35 + Math.random() * 0.5;
         p.color.copy(color);
       }
     }
 
+    // 4 + 5) Bloom + color grading
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.95, 0.5, 0.2);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.9, 0.52, 0.2);
     composer.addPass(bloom);
     const grade = new ShaderPass(ColorGradeShader);
     composer.addPass(grade);
@@ -540,65 +426,55 @@ export default function BossBattleScene() {
       const hp = store.battle.bossHpPercent;
       const anim = store.bossAnimState;
 
-      // Boss animation
-      const bob = Math.sin(t * (active ? 3.4 : 1.5)) * (active ? 0.05 : 0.03);
-      bossRoot.position.y = bob;
+      // Boss motion — photo stays recognizable
+      const bob = Math.sin(t * (active ? 3.0 : 1.5)) * (active ? 0.05 : 0.03);
       let shake = 0;
       if (active && (anim === "rage" || anim === "roar" || anim === "stomp" || anim === "fire_breath")) {
-        shake = Math.sin(t * 30) * 0.07;
-        bossRoot.rotation.y = Math.sin(t * 8) * 0.08;
-      } else {
-        bossRoot.rotation.y = Math.sin(t * 0.6) * 0.12;
+        shake = Math.sin(t * 28) * 0.06;
       }
       bossRoot.position.x = shake;
-      bossRoot.scale.setScalar((0.95 + bossLevel * 0.08) * (dead ? 0.92 : 1));
+      bossRoot.position.y = 1.55 + bob;
+      bossRoot.rotation.z = active ? Math.sin(t * 2.2) * 0.03 : 0;
+      const pulse = dead ? 0.96 : active ? 1 + Math.sin(t * 5.5) * 0.015 : 1;
+      bossRoot.scale.setScalar(pulse);
 
-      const jaw = bossRoot.getObjectByName("jaw");
-      if (jaw) jaw.rotation.x = active ? Math.sin(t * 6) * 0.25 : Math.sin(t * 1.5) * 0.08;
-      const aura = bossRoot.getObjectByName("aura");
-      if (aura) {
-        aura.rotation.y = t * 1.5;
-        aura.rotation.x = t * 0.7;
+      const bossPhoto = bossRoot.getObjectByName("photo") as THREE.Mesh | undefined;
+      if (bossPhoto?.material instanceof THREE.MeshStandardMaterial) {
+        bossPhoto.material.emissiveIntensity = dead ? 0.04 : active ? 0.35 + Math.sin(t * 4) * 0.12 : 0.25;
+        bossPhoto.material.opacity = dead ? 0.5 : 1;
       }
-      const eyeL = bossRoot.getObjectByName("eyeL") as THREE.Mesh | undefined;
-      const eyeR = bossRoot.getObjectByName("eyeR") as THREE.Mesh | undefined;
-      if (eyeL?.material instanceof THREE.MeshStandardMaterial) {
-        eyeL.material.emissiveIntensity = dead ? 0.2 : 2.5 + Math.sin(t * 5) * 1.2;
-      }
-      if (eyeR?.material instanceof THREE.MeshStandardMaterial) {
-        eyeR.material.emissiveIntensity = dead ? 0.2 : 2.5 + Math.sin(t * 5) * 1.2;
-      }
+      bossRoot.traverse((o) => {
+        if (o.name === "gem" && o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) {
+          o.material.emissiveIntensity = dead ? 0.3 : 1.8 + Math.sin(t * 6) * 0.8;
+        }
+      });
 
-      bossLight.intensity = dead ? 0.35 : active ? 2.4 + Math.sin(t * 4) * 0.5 : 1.5;
-      grade.uniforms.uBoost.value = THREE.MathUtils.lerp(grade.uniforms.uBoost.value, active ? 0.4 : 0, 0.06);
-      bloom.strength = active ? 1.15 : 0.75;
+      bossLight.intensity = dead ? 0.3 : active ? 2.3 + Math.sin(t * 4) * 0.45 : 1.5;
+      grade.uniforms.uBoost.value = THREE.MathUtils.lerp(grade.uniforms.uBoost.value, active ? 0.38 : 0, 0.05);
+      bloom.strength = active ? 1.1 : 0.72;
 
-      // Mages animate + shoot
+      // Mages float + cast
       for (const m of mageRigs) {
-        m.root.position.y = Math.sin(t * 3.2 + m.root.position.x) * 0.06;
-        const staff = m.root.getObjectByName("staff");
-        if (staff) staff.rotation.z = Math.sin(t * 2.5 + m.root.position.x) * 0.15;
-        const gem = m.root.getObjectByName("gem");
-        if (gem) {
-          gem.rotation.y = t * 2;
-          gem.rotation.x = t * 1.3;
-        }
-        const ringObj = m.root.getObjectByName("ring");
-        if (ringObj) ringObj.rotation.z = t * 3;
-        const core = m.root.getObjectByName("core");
-        if (core instanceof THREE.Mesh && core.material instanceof THREE.MeshStandardMaterial) {
-          core.material.emissiveIntensity = active ? 1.6 + Math.sin(t * 8) * 0.6 : 0.8;
-        }
-        m.light.intensity = active ? 1.1 + Math.sin(t * 5) * 0.35 : 0.4;
+        m.root.position.y = 0.85 + Math.sin(t * 3.1 + m.root.position.x) * 0.05;
+        m.root.rotation.z = Math.sin(t * 2 + m.root.position.x) * 0.04;
+        m.root.traverse((o) => {
+          if (o.name === "gem" && o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) {
+            o.material.emissiveIntensity = active ? 2.2 + Math.sin(t * 7) * 0.7 : 1.2;
+          }
+          if (o.name === "photo" && o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) {
+            o.material.emissiveIntensity = active ? 0.4 + Math.sin(t * 5) * 0.12 : 0.22;
+          }
+        });
+        m.light.intensity = active ? 1.15 + Math.sin(t * 5) * 0.3 : 0.45;
 
         if (active && !dead && now >= m.nextShot) {
-          const from = m.root.position.clone().add(new THREE.Vector3(0.35, 1.15, 0));
+          const from = m.root.position.clone().add(new THREE.Vector3(0, 0.2, -0.15));
           spawnOrb(from, hitTarget, m.color);
-          m.nextShot = now + Math.max(160, 850 / Math.max(1, store.battle.totalDps / 25));
+          m.nextShot = now + Math.max(160, 820 / Math.max(1, store.battle.totalDps / 25));
         }
       }
 
-      // Particles
+      // Integrate instanced particles
       let anyHit = false;
       for (let i = 0; i < PARTICLE_COUNT; i++) {
         const p = particles[i];
@@ -611,15 +487,11 @@ export default function BossBattleScene() {
         }
         p.life += dt;
         p.pos.addScaledVector(p.vel, dt);
-        p.vel.y -= 1.1 * dt;
-        if (p.pos.distanceTo(hitTarget) < 0.5 && p.vel.length() > 0.5) {
-          // approaching boss
-          const toBoss = hitTarget.clone().sub(p.pos);
-          if (toBoss.length() < 0.55) {
-            anyHit = true;
-            p.active = false;
-            spawnBurst(hitTarget, p.color);
-          }
+        p.vel.y -= 1.15 * dt;
+        if (p.pos.distanceTo(hitTarget) < 0.5) {
+          anyHit = true;
+          p.active = false;
+          spawnBurst(hitTarget, p.color);
         }
         if (p.life >= p.maxLife || p.pos.y < 0) p.active = false;
         const lifeK = Math.max(0, 1 - p.life / p.maxLife);
@@ -633,18 +505,15 @@ export default function BossBattleScene() {
       if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true;
 
       if (anyHit && active) {
-        bossRoot.position.x += (Math.random() - 0.5) * 0.1;
-        bossRoot.rotation.z = (Math.random() - 0.5) * 0.06;
-      } else {
-        bossRoot.rotation.z *= 0.9;
+        bossRoot.position.x += (Math.random() - 0.5) * 0.09;
       }
 
       if (active) {
-        grade.uniforms.uContrast.value = 1.1 + (1 - hp / 100) * 0.18;
-        grade.uniforms.uVignette.value = 0.42 + (1 - hp / 100) * 0.28;
+        grade.uniforms.uContrast.value = 1.1 + (1 - hp / 100) * 0.16;
+        grade.uniforms.uVignette.value = 0.4 + (1 - hp / 100) * 0.26;
       }
 
-      ring.rotation.z = t * 0.12;
+      ring.rotation.z = t * 0.14;
       composer.render();
     };
     raf = requestAnimationFrame(animate);

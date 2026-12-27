@@ -95,7 +95,6 @@ export default function GamesPage() {
     telegramId ? { telegramId } : undefined,
     { query: { enabled: !!telegramId, refetchInterval: 8000 } },
   );
-  const [lang] = useState<Lang>((profile as any)?.lang === "en" ? "en" : "ru");
   const [active, setActive] = useState<ActiveGame>(null);
   const [toast, setToast] = useState<{ msg: string; type: "success" | "error" | "info" } | null>(null);
   const [gamesEnabled, setGamesEnabled] = useState<Record<string, boolean>>({});

@@ -1,3 +1,4 @@
+import { tr } from "@/lib/tr";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useGameStore } from "../../store/gameStore";
 import {
@@ -315,7 +316,7 @@ export default function CollectionScreen() {
       notifyInventoryUpdated();
     } catch (e) {
       hapticNotify("error");
-      setMsg(e instanceof Error ? e.message : "Ошибка");
+      setMsg(e instanceof Error ? e.message : tr(lang, 'Ошибка'));
     } finally {
       setClaimingId(null);
     }
@@ -388,7 +389,7 @@ export default function CollectionScreen() {
           🏆 NFT Collection
         </span>
         <span style={{ fontSize: 12, fontWeight: 700, color: "#94a3b8" }}>
-          {list.length} подарков
+          {list.length} {tr(lang, "подарков")}
         </span>
       </div>
 

@@ -1,3 +1,5 @@
+import { useLang } from "@/lib/LanguageContext";
+import { tr } from "@/lib/tr";
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import WinnerModal from "./WinnerModal";
 import FairnessModal, { type FairData } from "@/components/FairnessModal";
@@ -94,6 +96,7 @@ export function JackpotWheel({
   centerLabel?: string;
   centerGreen?: boolean;
 }) {
+  const { lang } = useLang();
   const sectors = useMemo(() => buildSectors(players), [players]);
   const gradient = sectors.length
     ? `conic-gradient(${sectors
@@ -559,18 +562,18 @@ export default function SpinGame({
 
   const placeBet = async (overrideAmount?: number) => {
     if (!telegramId) {
-      setError("Открой игру из Telegram");
+      setError(tr(lang, 'Открой игру из Telegram'));
       return;
     }
     if (loading || spinning) return;
     if (round?.status === "finished" && !winnerBanner) {
-      setError("Раунд завершён, подожди новый");
+      setError(tr(lang, 'Раунд завершён, подожди новый'));
       return;
     }
     const amount = betMode === "ton" ? (overrideAmount ?? parseFloat(bet)) : 0;
     if (betMode === "ton" && (!amount || amount <= 0)) return;
     if (betMode === "gift" && selectedGiftIds.length === 0) {
-      setError("Выбери NFT подарок");
+      setError(tr(lang, 'Выбери NFT подарок'));
       return;
     }
     setLoading(true);
@@ -613,7 +616,7 @@ export default function SpinGame({
       }
       fetchState();
     } catch {
-      setError("Сеть недоступна");
+      setError(tr(lang, 'Сеть недоступна'));
     } finally {
       setLoading(false);
     }
@@ -625,9 +628,9 @@ export default function SpinGame({
   const canBet = !spinning && (round?.status === "waiting" || round?.status === "starting" || !round);
 
   let centerLabel = "—";
-  if (spinning) centerLabel = "ИГРА";
+  if (spinning) centerLabel = tr(lang, 'ИГРА');
   else if (countdown !== null && countdown > 0) centerLabel = String(countdown);
-  else if (round?.status === "waiting") centerLabel = "ЖДЁМ";
+  else if (round?.status === "waiting") centerLabel = tr(lang, 'ЖДЁМ');
   else if (round?.status === "starting") centerLabel = "…";
   else centerLabel = "PvP";
 
@@ -748,7 +751,7 @@ export default function SpinGame({
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 800, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       @{(p.username || p.telegramId || "").replace(/^@/, "")}
-                      {p.telegramId === telegramId ? " (вы)" : ""}
+                      {p.telegramId === telegramId ? tr(lang, ' (вы)') : ""}
                     </div>
                     <div style={{ fontSize: 12, marginTop: 2, fontWeight: 700, display: "flex", alignItems: "center", gap: 5 }}>
                       <span style={{
@@ -829,7 +832,7 @@ export default function SpinGame({
               color: betMode === "gift" ? "#fff" : "rgba(255,255,255,0.55)",
               opacity: canBet ? 1 : 0.5,
             }}
-            title="NFT гифты"
+            title={tr(lang, 'NFT гифты')}
           >🎁</button>
           <button
             type="button"
@@ -858,7 +861,7 @@ export default function SpinGame({
               background: "#12121a", color: "#94a3b8", cursor: "pointer", fontFamily: "inherit", fontWeight: 700,
               display: "flex", alignItems: "center", justifyContent: "center",
             }}
-            title="Изменить чипы"
+            title={tr(lang, 'Изменить чипы')}
           >✎</button>
           {spinChips.map((v, i) => (
             <button
@@ -932,7 +935,7 @@ export default function SpinGame({
           >
             {loading ? "…" : (
               <>
-                <span style={{ fontWeight: 800 }}>{players.some((p) => p.telegramId === telegramId) ? "Добавить" : "Поставить"}</span>
+                <span style={{ fontWeight: 800 }}>{players.some((p) => p.telegramId === telegramId) ? tr(lang, 'Добавить') : tr(lang, 'Поставить')}</span>
                 {selectedGifts.length === 1 && selectedGifts[0].imageUrl ? (
                   <img src={selectedGifts[0].imageUrl} alt="" style={{ width: 28, height: 28, borderRadius: 8, objectFit: "cover", background: "#111" }} />
                 ) : selectedGifts.length > 1 ? (
@@ -968,7 +971,7 @@ export default function SpinGame({
             onClick={(e) => e.stopPropagation()}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <div style={{ fontWeight: 900, fontSize: 16 }}>Выбрать гифты</div>
+              <div style={{ fontWeight: 900, fontSize: 16 }}>{tr(lang, 'Выбрать гифты')}</div>
               <button type="button" onClick={() => setGiftPickerOpen(false)}
                 style={{ width: 36, height: 36, borderRadius: 12, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.06)", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
                 ✕
@@ -978,7 +981,7 @@ export default function SpinGame({
               Можно выбрать несколько. По умолчанию — самый дешёвый.
             </div>
             {giftsLoading ? (
-              <div style={{ opacity: 0.7, fontSize: 13, padding: 12 }}>Загрузка…</div>
+              <div style={{ opacity: 0.7, fontSize: 13, padding: 12 }}>{tr(lang, 'Загрузка…')}</div>
             ) : gifts.length === 0 ? (
               <div style={{ fontSize: 13, lineHeight: 1.5, padding: 8 }}>
                 Нет доступных NFT.{" "}
@@ -1154,7 +1157,7 @@ export default function SpinGame({
               value={editVal}
               onChange={(e) => setEditVal(e.target.value.replace(",", "."))}
               inputMode="decimal"
-              placeholder="Сумма"
+              placeholder={tr(lang, 'Сумма')}
               style={{
                 width: "100%", boxSizing: "border-box", padding: "12px", borderRadius: 12,
                 border: "1px solid rgba(255,255,255,0.12)", background: "rgba(0,0,0,0.35)",

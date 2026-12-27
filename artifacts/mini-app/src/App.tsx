@@ -1,3 +1,5 @@
+import { useLang } from "@/lib/LanguageContext";
+import { tr } from "@/lib/tr";
 import { useEffect, useState, useCallback, useRef, type CSSProperties } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
@@ -52,9 +54,9 @@ function BannedScreen({ reason }: { reason: string | null }) {
       fontFamily: "'Space Grotesk','Inter',system-ui,sans-serif", padding: "0 32px", textAlign: "center", gap: 0,
     }}>
       <div style={{ fontSize: 64, marginBottom: 24 }}>🚫</div>
-      <div style={{ fontSize: 22, fontWeight: 900, color: "#f87171", marginBottom: 12 }}>Аккаунт заблокирован</div>
+      <div style={{ fontSize: 22, fontWeight: 900, color: "#f87171", marginBottom: 12 }}>{tr(lang, 'Аккаунт заблокирован')}</div>
       <div style={{ fontSize: 14, color: "#64748b", lineHeight: 1.6, maxWidth: 300 }}>
-        {reason || "Нарушение правил платформы."}<br /><br />
+        {reason || tr(lang, 'Нарушение правил платформы.')}<br /><br />
         Если это ошибка — обратитесь в поддержку.
       </div>
     </div>
@@ -69,7 +71,7 @@ function SoftDeletedScreen() {
       fontFamily: "'Space Grotesk','Inter',system-ui,sans-serif", padding: "0 32px", textAlign: "center", gap: 0,
     }}>
       <div style={{ fontSize: 64, marginBottom: 24 }}>🗑</div>
-      <div style={{ fontSize: 22, fontWeight: 900, color: "#94a3b8", marginBottom: 12 }}>Аккаунт деактивирован</div>
+      <div style={{ fontSize: 22, fontWeight: 900, color: "#94a3b8", marginBottom: 12 }}>{tr(lang, 'Аккаунт деактивирован')}</div>
       <div style={{ fontSize: 14, color: "#64748b", lineHeight: 1.6, maxWidth: 300 }}>
         Ваш аккаунт был деактивирован администратором.<br /><br />
         Обратитесь в поддержку для восстановления.

@@ -1,3 +1,5 @@
+import { useLang } from "@/lib/LanguageContext";
+import { tr } from "@/lib/tr";
 /**
  * Plinko — sequential multi-ball, autoplay, curved multipliers
  * Stream: play-batch + launch every 110ms (no wait for land)
@@ -235,14 +237,14 @@ export default function PlinkoGame({
 
   const fetchBatch = async (n: number): Promise<BallResult[]> => {
     const count = Math.max(1, Math.min(MAX_BALLS, n));
-    if (stakeRef.current > balanceRef.current + 1e-9) { flash("Недостаточно TON"); return []; }
+    if (stakeRef.current > balanceRef.current + 1e-9) { flash(tr(lang, 'Недостаточно TON')); return []; }
     const res = await fetch("/api/mini/games/plinko/play-batch", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ telegramId, stake: stakeRef.current, risk: riskRef.current, rows: rowsRef.current, count }),
     });
     const d = await res.json().catch(() => ({}));
-    if (!res.ok) { flash(d.error ?? "Ошибка"); return []; }
+    if (!res.ok) { flash(d.error ?? tr(lang, 'Ошибка')); return []; }
     const results: BallResult[] = (Array.isArray(d.results) ? d.results : []).map((r: any) => ({
       path: Array.isArray(r.path) ? r.path : [],
       slot: Number(r.slot) || 0,
@@ -287,7 +289,7 @@ export default function PlinkoGame({
     try {
       const results = await fetchBatch(ballsRefN.current);
       await streamResults(results, true);
-    } catch { flash("Сеть недоступна"); }
+    } catch { flash(tr(lang, 'Сеть недоступна')); }
     finally { setBusy(false); }
   };
 
@@ -303,7 +305,7 @@ export default function PlinkoGame({
     setAutoLeft(left);
     try {
       while (!stopAutoRef.current) {
-        if (stakeRef.current > balanceRef.current + 1e-9) { flash("Недостаточно TON"); break; }
+        if (stakeRef.current > balanceRef.current + 1e-9) { flash(tr(lang, 'Недостаточно TON')); break; }
         const want = infinite ? 10 : Math.min(10, Math.max(1, left));
         const results = await fetchBatch(want);
         if (!results.length) break;
@@ -322,7 +324,7 @@ export default function PlinkoGame({
         }
         if (!infinite && left <= 0) break;
       }
-    } catch { flash("Сеть недоступна"); }
+    } catch { flash(tr(lang, 'Сеть недоступна')); }
     finally {
       setAutoPlay(false);
       setBusy(false);
@@ -359,7 +361,7 @@ export default function PlinkoGame({
         riskSlot={
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div style={riskRow}>
-              {([["low", "Лёгкий"], ["med", "Средний"], ["high", "Сложный"]] as [Risk, string][]).map(([r, label]) => (
+              {([["low", tr(lang, 'Лёгкий')], ["med", tr(lang, 'Средний')], ["high", tr(lang, 'Сложный')]] as [Risk, string][]).map(([r, label]) => (
                 <button key={r} type="button" disabled={busy || autoPlay} onClick={() => { setRisk(r); haptic("light"); }}
                   style={{ ...riskBtn, background: risk === r ? "rgba(124,58,237,0.35)" : "rgba(15,23,42,0.85)", borderColor: risk === r ? "rgba(167,139,250,0.65)" : "rgba(51,65,85,0.8)", color: risk === r ? "#e9d5ff" : "#94a3b8" }}>{label}</button>
               ))}

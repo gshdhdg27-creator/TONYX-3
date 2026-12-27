@@ -1,3 +1,5 @@
+import { useLang } from "@/lib/LanguageContext";
+import { tr } from "@/lib/tr";
 import { useEffect, useMemo, useState } from "react";
 import FairnessModal, { type FairData } from "@/components/FairnessModal";
 
@@ -30,10 +32,10 @@ export type SpinHistoryItem = {
 type TabId = "date" | "lucky" | "big" | "mine";
 
 const TABS: { id: TabId; label: string }[] = [
-  { id: "date", label: "По дате" },
-  { id: "lucky", label: "Везучие" },
-  { id: "big", label: "Крупные" },
-  { id: "mine", label: "Мои игры" },
+  { id: "date", label: tr(lang, 'По дате') },
+  { id: "lucky", label: tr(lang, 'Везучие') },
+  { id: "big", label: tr(lang, 'Крупные') },
+  { id: "mine", label: tr(lang, 'Мои игры') },
 ];
 
 type Props = {
@@ -109,6 +111,7 @@ function fmtAmt(n: number) {
 }
 
 export default function SpinHistoryModal({ onClose, onReplay, telegramId }: Props) {
+  const { lang } = useLang();
   const [tab, setTab] = useState<TabId>("date");
   const [items, setItems] = useState<SpinHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -206,7 +209,7 @@ export default function SpinHistoryModal({ onClose, onReplay, telegramId }: Prop
           }}
         >
           <div style={{ fontWeight: 800, fontSize: 16, letterSpacing: "-0.01em" }}>
-            {detail ? `Игра #${detail.id}` : "История игр"}
+            {detail ? `Игра #${detail.id}` : tr(lang, 'История игр')}
           </div>
           <button
             type="button"
@@ -303,7 +306,7 @@ export default function SpinHistoryModal({ onClose, onReplay, telegramId }: Prop
         )}
 
         {loading ? (
-          <div style={{ opacity: 0.6, padding: 32, textAlign: "center", fontSize: 14 }}>Загрузка…</div>
+          <div style={{ opacity: 0.6, padding: 32, textAlign: "center", fontSize: 14 }}>{tr(lang, 'Загрузка…')}</div>
         ) : err ? (
           <div style={{ color: "#fca5a5", padding: 20, textAlign: "center", fontSize: 14 }}>{err}</div>
         ) : detail ? (

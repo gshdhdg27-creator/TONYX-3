@@ -1,3 +1,4 @@
+import { tr } from "@/lib/tr";
 import { useLang } from "@/lib/LanguageContext";
 import { giftTitle } from "@/lib/i18nExtra";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
@@ -242,7 +243,7 @@ export default function NftMarketPage() {
   const handleBuy = async () => {
     if (!selected || buying) return;
     if (!cfg.buyEnabled && !buyEnabled) {
-      flash("Покупка отключена");
+      flash(tr(lang, 'Покупка отключена'));
       return;
     }
     setBuying(true);
@@ -308,7 +309,7 @@ export default function NftMarketPage() {
             fontFamily: "inherit",
           }}
         >
-          {sort === "new" ? "новые" : sort === "price_asc" ? "↑ цена" : "↓ цена"}
+          {sort === "new" ? tr(lang, 'новые') : sort === "price_asc" ? tr(lang, '↑ цена') : tr(lang, '↓ цена')}
         </button>
       </div>
 
@@ -318,7 +319,7 @@ export default function NftMarketPage() {
         </div>
       )}
 
-      {loading && <div style={{ padding: 24, color: "#9ca3af", textAlign: "center" }}>Загрузка лотов…</div>}
+      {loading && <div style={{ padding: 24, color: "#9ca3af", textAlign: "center" }}>{tr(lang, 'Загрузка лотов…')}</div>}
       {loadError && <div style={{ padding: 24, color: "#f87171", textAlign: "center" }}>{loadError}</div>}
 
       {!loading && cfg.enabled && (
@@ -419,7 +420,7 @@ export default function NftMarketPage() {
                 <span style={{ fontWeight: 700 }}>{selected.symbol || "—"}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", padding: "10px 0 5px", fontSize: 13, borderTop: "1px solid rgba(255,255,255,0.08)", marginTop: 6 }}>
-                <span style={{ color: "#94a3b8" }}>Цена</span>
+                <span style={{ color: "#94a3b8" }}>{tr(lang, 'Цена')}</span>
                 <span style={{ fontWeight: 900 }}>{fmtPrice(selected.priceTon)} TON</span>
               </div>
             </div>
@@ -433,7 +434,7 @@ export default function NftMarketPage() {
                 onClick={() => void handleBuy()}
                 style={{ padding: "13px 0", borderRadius: 14, border: "none", background: "#0098EA", color: "#fff", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit", opacity: buying || !canBuy ? 0.55 : 1 }}
               >
-                {!canBuy ? "Покупка отключена" : buying ? "…" : `Купить · ${fmtPrice(selected.priceTon)}`}
+                {!canBuy ? tr(lang, 'Покупка отключена') : buying ? "…" : `Купить · ${fmtPrice(selected.priceTon)}`}
               </button>
             </div>
           </div>

@@ -1,3 +1,5 @@
+import { useLang } from "@/lib/LanguageContext";
+import { tr } from "@/lib/tr";
 /**
  * Race — 30 balls, ordered obstacles, funnel→tube→bowl, avatars, deterministic seed.
  */
@@ -73,6 +75,7 @@ function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
 }
 
 export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
+  const { lang } = useLang();
   const { username, firstName, photoUrl } = useTelegram();
   const myName = (firstName || username || "You").replace(/^@/, "");
   const myPhoto = photoUrl ?? null;
@@ -389,15 +392,15 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
   <div style={root}>
   <style>{`@keyframes raceRingSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
   <div style={header}>
-  <button type="button" onClick={onClose} style={backBtn}>← Назад</button>
+  <button type="button" onClick={onClose} style={backBtn}>{tr(lang, '← Назад')}</button>
   <div style={{ width: 40, flexShrink: 0 }} aria-hidden />
   <div style={{ flex: 1, textAlign: "center" }}>
   <div style={{ fontWeight: 900, fontSize: 15 }}>Race</div>
   <div style={{ fontSize: 11, color: "#888" }}>
-  {phase === "lobby" && "Ожидание игроков"}
+  {phase === "lobby" && tr(lang, 'Ожидание игроков')}
   {phase === "countdown" && `Старт через ${countdown}`}
   {phase === "racing" && `${finishedCount}/${TOTAL_BALLS}`}
-  {phase === "finished" && "Финиш"}
+  {phase === "finished" && tr(lang, 'Финиш')}
   </div>
   </div>
   <div style={{ width: 36 }} />
@@ -435,7 +438,7 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
 
   <div style={{ display: "flex", justifyContent: "space-between", maxWidth: 320, margin: "12px auto", padding: "0 16px" }}>
   <div style={{ textAlign: "center" }}>
-  <div style={{ fontSize: 11, color: "#94a3b8" }}>Тотал</div>
+  <div style={{ fontSize: 11, color: "#94a3b8" }}>{tr(lang, 'Тотал')}</div>
   <div style={{ fontWeight: 900, display: "flex", alignItems: "center", gap: 4, justifyContent: "center" }}>
   {totalPot.toFixed(1)} <TonIcon size={14} />
   </div>
@@ -445,7 +448,7 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
   <div style={{ fontWeight: 900 }}>{TOTAL_BALLS}</div>
   </div>
   <div style={{ textAlign: "center" }}>
-  <div style={{ fontSize: 11, color: "#94a3b8" }}>Игроки</div>
+  <div style={{ fontSize: 11, color: "#94a3b8" }}>{tr(lang, 'Игроки')}</div>
   <div style={{ fontWeight: 900 }}>{players.length}</div>
   </div>
   </div>
@@ -490,7 +493,7 @@ export default function RaceGame({ telegramId, tonBalance, onClose }: Props) {
   style={{ width: "100%", maxWidth: 380, display: "block", margin: "0 auto", background: "#e8eef2", borderRadius: 12 }} />
   <button type="button" onClick={() => { followLeader.current = !followLeader.current; }}
   style={{ display: "block", margin: "8px auto", background: "rgba(0,0,0,0.55)", color: "#fff", border: "none", borderRadius: 20, padding: "6px 12px", fontSize: 12, cursor: "pointer" }}>
-  {followLeader.current ? "👁 За лидером" : "🖐 Вручную"}
+  {followLeader.current ? tr(lang, '👁 За лидером') : tr(lang, '🖐 Вручную')}
   </button>
   </div>
   )}

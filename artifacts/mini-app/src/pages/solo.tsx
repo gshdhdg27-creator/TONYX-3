@@ -1,3 +1,4 @@
+import { tr } from "@/lib/tr";
 import { useState, useEffect, type CSSProperties } from "react";
 import { useTelegram } from "@/lib/telegram";
 import { useLang } from "@/lib/LanguageContext";
@@ -41,7 +42,7 @@ export default function SoloPage() {
   if (tab === "mines") {
     return (
       <div style={{ minHeight: "100dvh", padding: "48px 12px 110px", background: "#0a0612" }}>
-        <button type="button" onClick={() => setTab("pick")} style={back}>← Назад</button>
+        <button type="button" onClick={() => setTab("pick")} style={back}>{tr(lang, '← Назад')}</button>
         <MinesGame telegramId={telegramId ?? ""} balance={tonBalance} lang={lang} onBalanceChange={refreshBalance} />
       </div>
     );
@@ -49,7 +50,7 @@ export default function SoloPage() {
   if (tab === "coin") {
     return (
       <div style={{ minHeight: "100dvh", padding: "48px 12px 110px", background: "#0a0612" }}>
-        <button type="button" onClick={() => setTab("pick")} style={back}>← Назад</button>
+        <button type="button" onClick={() => setTab("pick")} style={back}>{tr(lang, '← Назад')}</button>
         <CoinFlipGame telegramId={telegramId ?? ""} balance={tonBalance} onBalanceChange={refreshBalance} />
       </div>
     );
@@ -57,7 +58,7 @@ export default function SoloPage() {
   if (tab === "crash") {
     return (
       <div style={{ minHeight: "100dvh", padding: "48px 12px 110px", background: "#0a0612" }}>
-        <button type="button" onClick={() => setTab("pick")} style={back}>← Назад</button>
+        <button type="button" onClick={() => setTab("pick")} style={back}>{tr(lang, '← Назад')}</button>
         <CrashGame telegramId={telegramId ?? ""} balance={tonBalance} onBalanceChange={refreshBalance} />
       </div>
     );
@@ -65,7 +66,7 @@ export default function SoloPage() {
   if (tab === "plinko") {
     return (
       <div style={{ minHeight: "100dvh", padding: "48px 12px 110px", background: "#0a0612" }}>
-        <button type="button" onClick={() => setTab("pick")} style={back}>← Назад</button>
+        <button type="button" onClick={() => setTab("pick")} style={back}>{tr(lang, '← Назад')}</button>
         <PlinkoGame telegramId={telegramId ?? ""} balance={tonBalance} onBalanceChange={refreshBalance} />
       </div>
     );
@@ -73,7 +74,7 @@ export default function SoloPage() {
   if (tab === "upgrade") {
     return (
       <div style={{ minHeight: "100dvh", padding: "48px 12px 110px", background: "#0a0612" }}>
-        <button type="button" onClick={() => setTab("pick")} style={back}>← Назад</button>
+        <button type="button" onClick={() => setTab("pick")} style={back}>{tr(lang, '← Назад')}</button>
         <UpgradeGame telegramId={telegramId ?? ""} balance={tonBalance} onBalanceChange={refreshBalance} />
       </div>
     );
@@ -81,7 +82,7 @@ export default function SoloPage() {
   if (tab === "pickaxe") {
     return (
       <div style={{ minHeight: "100dvh", padding: "48px 12px 110px", background: "#0a0612" }}>
-        <button type="button" onClick={() => setTab("pick")} style={back}>← Назад</button>
+        <button type="button" onClick={() => setTab("pick")} style={back}>{tr(lang, '← Назад')}</button>
         <PickaxeGame telegramId={telegramId ?? ""} balance={tonBalance} onBalanceChange={refreshBalance} />
       </div>
     );
@@ -91,13 +92,13 @@ export default function SoloPage() {
     <div style={page}>
       <div style={header}>
         <div style={title}>Solo</div>
-        <div style={subtitle}>Выбери игру</div>
+        <div style={subtitle}>{tr(lang, 'Выбери игру')}</div>
       </div>
 
       <div style={grid}>
         <GameCard
           scene="pickaxe"
-          name="Кирка"
+          name={tr(lang, 'Кирка')}
           online={9}
           maxBet="500 TON"
           gradient="linear-gradient(145deg, #0ea5e9 0%, #6366f1 45%, #a855f7 100%)"

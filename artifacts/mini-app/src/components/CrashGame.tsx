@@ -1,3 +1,5 @@
+import { useLang } from "@/lib/LanguageContext";
+import { tr } from "@/lib/tr";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { CRASH_ROCKET_SRC } from "@/components/crashRocketSrc";
 import CasinoBetBar from "@/components/CasinoBetBar";
@@ -150,7 +152,7 @@ export default function CrashGame({
             crash: Number(d.prevCrashPoint),
             hash: String(d.prevHash || ""),
             at: Date.now() - ROUND_MS,
-            status: "Завершён",
+            status: tr(lang, 'Завершён'),
           });
         }
       }
@@ -227,7 +229,7 @@ export default function CrashGame({
               crash: c,
               hash: hashMapRef.current.get(prev) || "",
               at: Date.now(),
-              status: "Завершён",
+              status: tr(lang, 'Завершён'),
             });
           }
         }
@@ -278,7 +280,7 @@ export default function CrashGame({
               crash,
               hash: hashMapRef.current.get(st.roundId) || "",
               at: Date.now(),
-              status: "Завершён",
+              status: tr(lang, 'Завершён'),
             });
           }
         } else {
@@ -303,7 +305,7 @@ export default function CrashGame({
           crash,
           hash: hashMapRef.current.get(st.roundId) || "",
           at: Date.now(),
-          status: "Завершён",
+          status: tr(lang, 'Завершён'),
         });
       }
     };
@@ -378,7 +380,7 @@ export default function CrashGame({
   const placeBet = async () => {
     if (busy || phase !== "betting" || !telegramId || betActive) return;
     if (stake < MIN_BET || stake > balance + 1e-9) {
-      setMsg("Недостаточно TON");
+      setMsg(tr(lang, 'Недостаточно TON'));
       return;
     }
     setBusy(true);
@@ -391,15 +393,15 @@ export default function CrashGame({
       });
       const d = await r.json();
       if (!r.ok || d.error) {
-        setMsg(d.error || "Ошибка ставки");
+        setMsg(d.error || tr(lang, 'Ошибка ставки'));
         return;
       }
       setBetActive(true);
       betRoundRef.current = roundId;
       onBalanceChange();
-      setMsg("Ставка принята");
+      setMsg(tr(lang, 'Ставка принята'));
     } catch {
-      setMsg("Сеть недоступна");
+      setMsg(tr(lang, 'Сеть недоступна'));
     } finally {
       setBusy(false);
     }
@@ -414,7 +416,7 @@ export default function CrashGame({
         <div>
           <div style={S.badge}>CRASH · #{roundId || "—"}</div>
           <div style={S.phasePill}>
-            {phase === "betting" ? "СТАВКИ" : phase === "fly" ? "ПОЛЁТ" : "КРАШ"}
+            {phase === "betting" ? tr(lang, 'СТАВКИ') : phase === "fly" ? tr(lang, 'ПОЛЁТ') : tr(lang, 'КРАШ')}
           </div>
         </div>
         <div style={S.balMini}>{balance.toFixed(2)} TON</div>
@@ -463,7 +465,7 @@ export default function CrashGame({
               <ResultBanner
                 kind={betActive && mult >= cashoutAt ? "win" : "lose"}
                 title={betActive && mult >= cashoutAt ? `WIN ×${cashoutAt.toFixed(2)}` : `CRASH ×${mult.toFixed(2)}`}
-                subtitle={betActive ? (mult >= cashoutAt ? "Авто-вывод сработал" : "Не успел") : "Раунд завершён"}
+                subtitle={betActive ? (mult >= cashoutAt ? tr(lang, 'Авто-вывод сработал') : tr(lang, 'Не успел')) : tr(lang, 'Раунд завершён')}
               />
             ) : null}
           </>

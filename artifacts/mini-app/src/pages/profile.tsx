@@ -1,3 +1,4 @@
+import { tr } from "@/lib/tr";
 import { useState, useEffect, useRef, type CSSProperties } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTonConnectUI, useTonAddress } from "@tonconnect/ui-react";
@@ -107,6 +108,7 @@ type ActivePanel = null | "topup" | "withdraw" | "inventory" | "referrals";
 type TopupStep = "idle" | "verifying" | "credited" | "timeout";
 
 export default function ProfilePage() {
+  const { lang } = useLang();
   const { telegramId, username, firstName, photoUrl } = useTelegram();
   const { t, lang, setLang } = useLang();
   const qc = useQueryClient();
@@ -401,7 +403,7 @@ export default function ProfilePage() {
             background: "rgba(245,158,11,0.18)",
             border: "1px solid rgba(245,158,11,0.35)",
             color: "#fbbf24", fontSize: 12, fontWeight: 800 }}>
-          ✅ {lang === "en" ? "Tasks" : "Задания"}
+          ✅ {lang === "en" ? "Tasks" : tr(lang, 'Задания')}
         </button>
       </div>
 
@@ -473,19 +475,19 @@ export default function ProfilePage() {
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 10, background: "rgba(255,255,255,0.04)", borderRadius: 10, padding: "10px 12px" }}>
-                <span style={{ color: "#94a3b8", fontSize: 12 }}>{lang === "en" ? "Model" : "Модель"}</span>
+                <span style={{ color: "#94a3b8", fontSize: 12 }}>{lang === "en" ? "Model" : tr(lang, 'Модель')}</span>
                 <span style={{ color: "#e2e8f0", fontSize: 12, fontWeight: 700, textAlign: "right" }}>{selectedNft.model || "—"}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 10, background: "rgba(255,255,255,0.04)", borderRadius: 10, padding: "10px 12px" }}>
-                <span style={{ color: "#94a3b8", fontSize: 12 }}>{lang === "en" ? "Backdrop" : "Фон"}</span>
+                <span style={{ color: "#94a3b8", fontSize: 12 }}>{lang === "en" ? "Backdrop" : tr(lang, 'Фон')}</span>
                 <span style={{ color: "#e2e8f0", fontSize: 12, fontWeight: 700, textAlign: "right" }}>{selectedNft.backdrop || "—"}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 10, background: "rgba(255,255,255,0.04)", borderRadius: 10, padding: "10px 12px" }}>
-                <span style={{ color: "#94a3b8", fontSize: 12 }}>{lang === "en" ? "Symbol" : "Символ"}</span>
+                <span style={{ color: "#94a3b8", fontSize: 12 }}>{lang === "en" ? "Symbol" : tr(lang, 'Символ')}</span>
                 <span style={{ color: "#e2e8f0", fontSize: 12, fontWeight: 700, textAlign: "right" }}>{selectedNft.symbol || "—"}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 10, background: "rgba(103,232,249,0.08)", border: "1px solid rgba(103,232,249,0.25)", borderRadius: 10, padding: "10px 12px" }}>
-                <span style={{ color: "#67e8f9", fontSize: 12, fontWeight: 700 }}>{lang === "en" ? "Price" : "Цена"}</span>
+                <span style={{ color: "#67e8f9", fontSize: 12, fontWeight: 700 }}>{lang === "en" ? "Price" : tr(lang, 'Цена')}</span>
                 <span style={{ color: "#67e8f9", fontSize: 13, fontWeight: 800 }}>{selectedNft.valueTon != null ? `≈ ${Number(selectedNft.valueTon).toFixed(2)} TON` : "—"}</span>
               </div>
             </div>
@@ -494,7 +496,7 @@ export default function ProfilePage() {
               onClick={() => { haptic("light"); setSelectedNft(null); }}
               style={{ width: "100%", padding: "12px 0", borderRadius: 12, border: "1px solid rgba(148,163,184,0.3)", background: "rgba(30,41,59,0.8)", color: "#e2e8f0", fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}
             >
-              {lang === "en" ? "Close" : "Закрыть"}
+              {lang === "en" ? "Close" : tr(lang, 'Закрыть')}
             </button>
           </div>
         </div>

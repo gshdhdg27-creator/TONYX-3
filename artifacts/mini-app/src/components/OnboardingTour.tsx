@@ -1,3 +1,5 @@
+import { useLang } from "../lib/LanguageContext";
+import { tr } from "../lib/tr";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 
@@ -77,50 +79,54 @@ interface TourStep {
   desc: string;
 }
 
-const STEPS: TourStep[] = [
+function getSteps(lang: "ru" | "en"): TourStep[] {
+  return [
   {
     route: "/",
     selector: '[data-tour="home-mining"]',
-    title: "Главная — Твой пассивный доход",
-    desc: "Здесь запущен автоматический майнинг TON!\n\nБазовый доход +1.0% в день. Нажми «🚀 БУСТ», чтобы ускорить майнинг и зарабатывать больше каждую секунду!",
+    title: tr(lang, "Главная — Твой пассивный доход"),
+    desc: tr(lang, "Здесь запущен автоматический майнинг TON!\n\nБазовый доход +1.0% в день. Нажми «🚀 БУСТ», чтобы ускорить майнинг и зарабатывать больше каждую секунду!"),
   },
   {
     route: "/market",
     selector: '[data-tour="market-orders"]',
-    title: "Маркет — P2P торговля",
-    desc: "Полноценный P2P рынок внутри TONYX. Пользователи обменивают TON на токен TONYX.\n\nВыбирай ордера (START, BASE, PRO, ELITE) или нажми «+ Создать предложение» внизу!",
+    title: tr(lang, "Маркет — P2P торговля"),
+    desc: tr(lang, "Полноценный P2P рынок внутри TONYX. Пользователи обменивают TON на токен TONYX.\n\nВыбирай ордера (START, BASE, PRO, ELITE) или нажми «+ Создать предложение» внизу!"),
   },
   {
     route: "/games",
     selector: '[data-tour="games-section"]',
-    title: "Игры — Развлекайся и побеждай",
-    desc: "Хочешь быстро приумножить монеты?\n\n⚔️ PvP Арена — сражайся с другими игроками за весь банк.\n💣 Mines и Игромания — обходи мины и выбирай уровень риска сам!",
+    title: tr(lang, "Игры — Развлекайся и побеждай"),
+    desc: tr(lang, "Хочешь быстро приумножить монеты?\n\n⚔️ PvP Арена — сражайся с другими игроками за весь банк.\n💣 Mines и Игромания — обходи мины и выбирай уровень риска сам!"),
   },
   {
     route: "/tasks",
     selector: '[data-tour="tasks-watchad"]',
-    title: "Задания — Лёгкий TON без вложений",
-    desc: "Самый простой способ получить первые монеты!\n\nСмотри рекламу и сразу получай +0.0001 TON за просмотр. До 100 просмотров в день!",
+    title: tr(lang, "Задания — Лёгкий TON без вложений"),
+    desc: tr(lang, "Самый простой способ получить первые монеты!\n\nСмотри рекламу и сразу получай +0.0001 TON за просмотр. До 100 просмотров в день!"),
   },
   {
     route: "/profile",
     selector: '[data-tour="profile-referral"]',
-    title: "Профиль — Реферальная программа",
-    desc: "Скопируй ссылку и приглашай друзей — ты навсегда получаешь 10% от TON-наград каждого реферала!\n\nЗдесь же — кошельки TON и TONYX, история операций и вывод средств.",
+    title: tr(lang, "Профиль — Реферальная программа"),
+    desc: tr(lang, "Скопируй ссылку и приглашай друзей — ты навсегда получаешь 10% от TON-наград каждого реферала!\n\nЗдесь же — кошельки TON и TONYX, история операций и вывод средств."),
   },
-];
+  ];
+}
 
 const PAD = 10;
 
 interface Rect { top: number; left: number; width: number; height: number; }
 
 export function OnboardingTour({ onDone }: { onDone: () => void }) {
+  const { lang } = useLang();
   const [step, setStep] = useState(0);
   const [, navigate] = useLocation();
   const [rect, setRect] = useState<Rect | null>(null);
   const [animKey, setAnimKey] = useState(0);
   const attemptRef = useRef(0);
 
+  const STEPS = getSteps(lang);
   const current = STEPS[step];
   const isLast = step === STEPS.length - 1;
 
@@ -234,7 +240,7 @@ export function OnboardingTour({ onDone }: { onDone: () => void }) {
               className={`ob-btn${isLast ? " ob-btn-final" : ""}`}
               onClick={next}
             >
-              {isLast ? "ПОЕХАЛИ! 🚀" : "Далее →"}
+              {isLast ? tr(lang, 'ПОЕХАЛИ! 🚀') : tr(lang, 'Далее →')}
             </button>
           </div>
         </div>

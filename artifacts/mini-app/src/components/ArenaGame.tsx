@@ -1,3 +1,4 @@
+import { tr } from "@/lib/tr";
 import { useLang } from "@/lib/LanguageContext";
 import { gamesUi } from "@/lib/i18nGames";
 import {
@@ -713,10 +714,10 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
   const giftStakeTotal = selectedGifts.reduce((s, g) => s + (g.valueTon || 0), 0);
 
   async function placeBet(amount: number) {
-    if (!telegramId) { flash("Откройте в Telegram", "err"); return; }
-    if (!canBet) { flash("Сейчас нельзя ставить", "err"); return; }
+    if (!telegramId) { flash(tr(lang, 'Откройте в Telegram'), "err"); return; }
+    if (!canBet) { flash(tr(lang, 'Сейчас нельзя ставить'), "err"); return; }
     if (!amount || amount < MIN_STAKE) { flash(`Мин. ${MIN_STAKE}`, "err"); return; }
-    if (amount > balanceTon + 1e-9) { flash("Недостаточно TON", "err"); return; }
+    if (amount > balanceTon + 1e-9) { flash(tr(lang, 'Недостаточно TON'), "err"); return; }
     setBusy(true); haptic("light");
     try {
       const me = arena?.players.find((p) => p.telegramId === telegramId);
@@ -724,16 +725,16 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
       const body = me ? { telegramId, additionalStake: amount } : { telegramId, stake: amount };
       const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const d = await r.json();
-      if (!r.ok) { flash(d.error ?? "Ошибка", "err"); return; }
+      if (!r.ok) { flash(d.error ?? tr(lang, 'Ошибка'), "err"); return; }
       setArena(d as ArenaState); refreshBalance();
       flash(me ? `+${amount} TON` : `Ставка ${amount} TON`, "ok");
-    } catch { flash("Сеть", "err"); }
+    } catch { flash(tr(lang, 'Сеть'), "err"); }
     finally { setBusy(false); }
   }
 
   async function placeGiftBet() {
-    if (!telegramId) { flash("Откройте в Telegram", "err"); return; }
-    if (!canBet) { flash("Сейчас нельзя ставить", "err"); return; }
+    if (!telegramId) { flash(tr(lang, 'Откройте в Telegram'), "err"); return; }
+    if (!canBet) { flash(tr(lang, 'Сейчас нельзя ставить'), "err"); return; }
     if (selectedGiftIds.length === 0) { flash("Выбери NFT", "err"); return; }
     setBusy(true); haptic("light");
     try {
@@ -749,14 +750,14 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
         }),
       });
       const d = await r.json();
-      if (!r.ok) { flash(d.error ?? "Ошибка", "err"); return; }
+      if (!r.ok) { flash(d.error ?? tr(lang, 'Ошибка'), "err"); return; }
       setArena(d as ArenaState);
       setSelectedGiftIds([]);
       setGiftPickerOpen(false);
       refreshBalance();
       loadGifts();
       flash(me ? `Докид NFT +${giftStakeTotal.toFixed(2)} TON` : `Ставка ${giftStakeTotal.toFixed(2)} TON (NFT)`, "ok");
-    } catch { flash("Сеть", "err"); }
+    } catch { flash(tr(lang, 'Сеть'), "err"); }
     finally { setBusy(false); }
   }
 
@@ -822,7 +823,7 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
       <style>{CSS}</style>
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "radial-gradient(ellipse 80% 35% at 50% 0%, rgba(99,102,241,0.12), transparent 60%)" }} />
 
-      <button type="button" onClick={onClose} style={backBtn}>← Назад</button>
+      <button type="button" onClick={onClose} style={backBtn}>{tr(lang, '← Назад')}</button>
 
       <div style={header}>
         <div style={{ width: 40, flexShrink: 0 }} aria-hidden />
@@ -833,7 +834,7 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
           background: "rgba(255,255,255,0.06)",
           border: "1px solid rgba(255,255,255,0.1)",
           fontSize: 17,
-        }} title="История">⏱</button>
+        }} title={tr(lang, 'История')}>⏱</button>
       </div>
 
       {/* Card like Portals screenshot */}
@@ -1388,7 +1389,7 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
         <div style={overlay} onClick={() => setShowHistory(false)}>
           <div style={{ ...sheet, maxHeight: "80vh", overflow: "auto", animation: "arPop .3s ease-out" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <div style={{ fontWeight: 900, fontSize: 16 }}>История игр</div>
+              <div style={{ fontWeight: 900, fontSize: 16 }}>{tr(lang, 'История игр')}</div>
               <button type="button" onClick={() => setShowHistory(false)} style={{ ...iconBtn, width: 36, height: 36 }}>✕</button>
             </div>
             {historyLoading && <div style={{ color: "#94a3b8", fontWeight: 600 }}>{g.loading}</div>}

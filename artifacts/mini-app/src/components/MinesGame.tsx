@@ -1,3 +1,5 @@
+import { useLang } from "@/lib/LanguageContext";
+import { tr } from "@/lib/tr";
 /**
  * Premium Mines — Stake-style 5×5
  * Resume + CasinoBetBar (1win/Stake unified controls)
@@ -191,7 +193,7 @@ export default function MinesGame({
   const startGame = async () => {
     if (busy) return;
     if (bet < MIN_BET || bet > balance + 1e-9) {
-      flash("Недостаточно TON", "error");
+      flash(tr(lang, 'Недостаточно TON'), "error");
       hapticNotify("error");
       return;
     }
@@ -204,7 +206,7 @@ export default function MinesGame({
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        flash(d.error || "Ошибка старта", "error");
+        flash(d.error || tr(lang, 'Ошибка старта'), "error");
         hapticNotify("error");
         return;
       }
@@ -216,7 +218,7 @@ export default function MinesGame({
       onBalanceChange();
       haptic("medium");
     } catch {
-      flash("Сеть недоступна", "error");
+      flash(tr(lang, 'Сеть недоступна'), "error");
     } finally {
       setBusy(false);
     }
@@ -236,7 +238,7 @@ export default function MinesGame({
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        flash(d.error || "Ошибка", "error");
+        flash(d.error || tr(lang, 'Ошибка'), "error");
         return;
       }
       const key = `${row}-${col}`;
@@ -262,7 +264,7 @@ export default function MinesGame({
         }
       }
     } catch {
-      flash("Сеть недоступна", "error");
+      flash(tr(lang, 'Сеть недоступна'), "error");
     } finally {
       setBusy(false);
     }
@@ -280,7 +282,7 @@ export default function MinesGame({
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        flash(d.error || "Ошибка кэшаута", "error");
+        flash(d.error || tr(lang, 'Ошибка кэшаута'), "error");
         return;
       }
       const payout = Number(d.payout ?? d.game?.payout ?? 0);
@@ -297,7 +299,7 @@ export default function MinesGame({
       onBalanceChange();
       flash(`+${formatTon(payout)} TON`, "success");
     } catch {
-      flash("Сеть недоступна", "error");
+      flash(tr(lang, 'Сеть недоступна'), "error");
     } finally {
       setBusy(false);
     }
@@ -325,7 +327,7 @@ export default function MinesGame({
 
       <div style={hero}>
         <div style={heroLabel}>
-          {isPlaying ? "ТЕКУЩИЙ" : isOver ? (game!.status === "won" ? "ВЫИГРЫШ" : "ПРОИГРЫШ") : "СЛЕДУЮЩИЙ"}
+          {isPlaying ? tr(lang, 'ТЕКУЩИЙ') : isOver ? (game!.status === "won" ? tr(lang, 'ВЫИГРЫШ') : tr(lang, 'ПРОИГРЫШ')) : tr(lang, 'СЛЕДУЮЩИЙ')}
         </div>
         <div
           className="mn-hero-mult"
@@ -433,7 +435,7 @@ export default function MinesGame({
         canCashout={isPlaying && (game?.safeCount ?? 0) > 0}
         playLabel={busy ? t.busy : t.startGame}
         cashoutLabel="CASHOUT"
-        resultLabel="ЕЩЁ РАЗ"
+        resultLabel={tr(lang, 'ЕЩЁ РАЗ')}
         riskSlot={
           !isPlaying ? (
             <MineCountSelector

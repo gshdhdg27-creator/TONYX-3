@@ -1,3 +1,5 @@
+import { useLang } from "../lib/LanguageContext";
+import { tr } from "../lib/tr";
 import { useEffect, useState, useMemo } from "react";
 const rocketSrc = "/rocket.png";
 

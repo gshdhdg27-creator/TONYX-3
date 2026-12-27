@@ -1,3 +1,5 @@
+import { useLang } from "../lib/LanguageContext";
+import { tr } from "../lib/tr";
 /**
  * PickaxeGame — shaft like original video: open well, side walls, ore columns, bounce physics
  */
@@ -145,7 +147,7 @@ export default function PickaxeGame({
   const play = async () => {
     if (busy || phase === "falling" || phase === "spinning") return;
     if (!telegramId) { setErr("Нет telegramId"); return; }
-    if (bet <= 0 || bet > balance + 1e-9) { setErr("Недостаточно TON"); return; }
+    if (bet <= 0 || bet > balance + 1e-9) { setErr(tr(lang, 'Недостаточно TON')); return; }
     setBusy(true); setErr(""); setPayout(null);
     setPhase("spinning"); setSpinning(true);
     setGrid(makeMine()); setPickX(COLS * CELL / 2); setPickY(0); setCamY(0);
@@ -159,7 +161,7 @@ export default function PickaxeGame({
         body: JSON.stringify({ telegramId: String(telegramId), bet }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || data?.message || "Ошибка");
+      if (!res.ok) throw new Error(data?.error || data?.message || tr(lang, 'Ошибка'));
       const raw = data.tier as string | null;
       if (raw === "gold") apiTier = "iron";
       else if (raw === "wood" || raw === "stone" || raw === "iron" || raw === "diamond") apiTier = raw;
@@ -167,7 +169,7 @@ export default function PickaxeGame({
       apiPay = Number(data.payout || 0);
       if (typeof data.balance === "number") onBalanceChange?.(data.balance);
     } catch (e: any) {
-      setErr(e?.message || "Сеть"); setBusy(false); setPhase("idle"); setSpinning(false); return;
+      setErr(e?.message || tr(lang, 'Сеть')); setBusy(false); setPhase("idle"); setSpinning(false); return;
     }
 
     const forced = empty >= EMPTY_G - 1 && !apiTier

@@ -1,3 +1,4 @@
+import { tr } from "@/lib/tr";
 import { useLang } from "@/lib/LanguageContext";
 import { giftTitle, ui } from "@/lib/i18nExtra";
 import { useEffect, useState, type CSSProperties } from "react";
@@ -152,22 +153,22 @@ export default function InventoryPage() {
           }}>{label}</button>
         ))}
       </div>
-      {topTab !== "gifts" && <div style={{ textAlign: "center", color: "#6b7280", padding: 48, fontSize: 13 }}>{topTab === "offers" ? "Офферы скоро" : "История скоро"}</div>}
+      {topTab !== "gifts" && <div style={{ textAlign: "center", color: "#6b7280", padding: 48, fontSize: 13 }}>{topTab === "offers" ? tr(lang, 'Офферы скоро') : tr(lang, 'История скоро')}</div>}
       {topTab === "gifts" && (
         <>
           <div style={{ display: "flex", margin: "0 14px 12px", background: "rgba(255,255,255,0.06)", borderRadius: 999, padding: 3 }}>
-            <button type="button" onClick={() => setTab("gifts")} style={{ flex: 1, padding: "9px 0", borderRadius: 999, border: "none", background: tab === "gifts" ? "#fff" : "transparent", color: tab === "gifts" ? "#0b0b0d" : "#9ca3af", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>Не выставл. {items.length}</button>
-            <button type="button" onClick={() => setTab("listed")} style={{ flex: 1, padding: "9px 0", borderRadius: 999, border: "none", background: tab === "listed" ? "#fff" : "transparent", color: tab === "listed" ? "#0b0b0d" : "#9ca3af", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>Выставл. {listed.length}</button>
+            <button type="button" onClick={() => setTab("gifts")} style={{ flex: 1, padding: "9px 0", borderRadius: 999, border: "none", background: tab === "gifts" ? "#fff" : "transparent", color: tab === "gifts" ? "#0b0b0d" : "#9ca3af", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>{tr(lang, "Не выставл.")} {items.length}</button>
+            <button type="button" onClick={() => setTab("listed")} style={{ flex: 1, padding: "9px 0", borderRadius: 999, border: "none", background: tab === "listed" ? "#fff" : "transparent", color: tab === "listed" ? "#0b0b0d" : "#9ca3af", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>{tr(lang, "Выставл.")} {listed.length}</button>
           </div>
           <div style={{ padding: "0 14px 10px" }}>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Быстрый поиск" style={{ width: "100%", boxSizing: "border-box", height: 42, borderRadius: 14, border: "1px solid rgba(255,255,255,0.06)", background: "rgba(255,255,255,0.06)", color: "#f3f4f6", padding: "0 14px", fontSize: 14, fontFamily: "inherit" }} />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr(lang, 'Быстрый поиск')} style={{ width: "100%", boxSizing: "border-box", height: 42, borderRadius: 14, border: "1px solid rgba(255,255,255,0.06)", background: "rgba(255,255,255,0.06)", color: "#f3f4f6", padding: "0 14px", fontSize: 14, fontFamily: "inherit" }} />
           </div>
-          {loading && <div style={{ textAlign: "center", color: "#6b7280", padding: 40, fontSize: 13 }}>Загрузка…</div>}
+          {loading && <div style={{ textAlign: "center", color: "#6b7280", padding: 40, fontSize: 13 }}>{tr(lang, 'Загрузка…')}</div>}
           {!loading && grid.length === 0 && (
             <div style={{ textAlign: "center", padding: "48px 20px" }}>
               <div style={{ fontSize: 56, marginBottom: 8 }}>🦩</div>
-              <div style={{ fontSize: 16, fontWeight: 800, color: "#f3f4f6", marginBottom: 6 }}>Если подарков нет</div>
-              <div style={{ fontSize: 13, color: "#6b7280" }}>{tab === "gifts" ? "Купите их на маркетплейсе" : "Нет лотов на продаже"}</div>
+              <div style={{ fontSize: 16, fontWeight: 800, color: "#f3f4f6", marginBottom: 6 }}>{tr(lang, 'Если подарков нет')}</div>
+              <div style={{ fontSize: 13, color: "#6b7280" }}>{tab === "gifts" ? tr(lang, 'Купите их на маркетплейсе') : tr(lang, 'Нет лотов на продаже')}</div>
             </div>
           )}
           {!loading && grid.length > 0 && (
@@ -207,12 +208,12 @@ export default function InventoryPage() {
             </div>
             {tab === "gifts" ? (
               <>
-                <label style={{ fontSize: 12, color: "#9ca3af", fontWeight: 600 }}>Цена продажи (TON)</label>
-                <input type="number" step="any" min="0" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Например 2.5" style={{ width: "100%", boxSizing: "border-box", margin: "6px 0 14px", background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, padding: "12px 14px", color: "#f1f5f9", fontSize: 15, fontFamily: "inherit" }} />
-                <button type="button" disabled={busy} onClick={() => void listForSale(selected)} style={{ width: "100%", padding: "13px 0", borderRadius: 14, border: "none", background: "#0098EA", color: "#fff", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit", opacity: busy ? 0.7 : 1 }}>{busy ? "…" : "Выставить на маркет"}</button>
+                <label style={{ fontSize: 12, color: "#9ca3af", fontWeight: 600 }}>{tr(lang, 'Цена продажи (TON)')}</label>
+                <input type="number" step="any" min="0" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={tr(lang, 'Например 2.5')} style={{ width: "100%", boxSizing: "border-box", margin: "6px 0 14px", background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, padding: "12px 14px", color: "#f1f5f9", fontSize: 15, fontFamily: "inherit" }} />
+                <button type="button" disabled={busy} onClick={() => void listForSale(selected)} style={{ width: "100%", padding: "13px 0", borderRadius: 14, border: "none", background: "#0098EA", color: "#fff", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit", opacity: busy ? 0.7 : 1 }}>{busy ? "…" : tr(lang, 'Выставить на маркет')}</button>
               </>
             ) : (
-              <button type="button" disabled={busy} onClick={() => void unlist(selected)} style={{ width: "100%", padding: "13px 0", borderRadius: 14, border: "none", background: "#ea580c", color: "#fff", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit", opacity: busy ? 0.7 : 1 }}>{busy ? "…" : "Снять с продажи"}</button>
+              <button type="button" disabled={busy} onClick={() => void unlist(selected)} style={{ width: "100%", padding: "13px 0", borderRadius: 14, border: "none", background: "#ea580c", color: "#fff", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit", opacity: busy ? 0.7 : 1 }}>{busy ? "…" : tr(lang, 'Снять с продажи')}</button>
             )}
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { tr } from "@/lib/tr";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -109,7 +110,7 @@ export default function TasksPage() {
       },
       onError: (e: unknown) => {
         hapticNotify("error");
-        showToast((e as { data?: { error?: string } })?.data?.error ?? "Ошибка сервера", "error");
+        showToast((e as { data?: { error?: string } })?.data?.error ?? tr(lang, 'Ошибка сервера'), "error");
       },
     },
   });
@@ -155,7 +156,7 @@ export default function TasksPage() {
       },
       onError: (e: unknown) => {
         hapticNotify("error");
-        showToast((e as { data?: { error?: string } })?.data?.error ?? "Ошибка", "error");
+        showToast((e as { data?: { error?: string } })?.data?.error ?? tr(lang, 'Ошибка'), "error");
       },
     },
   });
@@ -209,7 +210,7 @@ export default function TasksPage() {
           boxShadow: "0 2px 12px rgba(0,0,0,0.5)",
         }}
       >
-        ← {lang === "en" ? "Back" : "Назад"}
+        ← {lang === "en" ? "Back" : tr(lang, 'Назад')}
       </button>
 
       <div style={{ marginBottom: 16 }}>

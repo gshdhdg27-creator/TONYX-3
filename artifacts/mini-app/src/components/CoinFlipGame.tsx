@@ -1,3 +1,5 @@
+import { useLang } from "@/lib/LanguageContext";
+import { tr } from "@/lib/tr";
 /**
  * CoinFlip — casino style (CasinoBetBar + 3D coin)
  * Max bet = balance (no artificial 15 TON cap)
@@ -233,7 +235,7 @@ export default function CoinFlipGame({
     if (busy || spinning) return;
     const stake = Math.round(Number(bet) * 1000) / 1000;
     if (!telegramId) {
-      flash("Нет Telegram ID");
+      flash(tr(lang, 'Нет Telegram ID'));
       return;
     }
     if (!Number.isFinite(stake) || stake < MIN_BET) {
@@ -241,7 +243,7 @@ export default function CoinFlipGame({
       return;
     }
     if (stake > balance + 1e-9) {
-      flash("Недостаточно TON");
+      flash(tr(lang, 'Недостаточно TON'));
       return;
     }
 
@@ -258,7 +260,7 @@ export default function CoinFlipGame({
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        flash(d.error ?? "Ошибка сети");
+        flash(d.error ?? tr(lang, 'Ошибка сети'));
         setBusy(false);
         return;
       }
@@ -325,7 +327,7 @@ export default function CoinFlipGame({
       }
       onBalanceChange();
     } catch {
-      flash("Ошибка сети");
+      flash(tr(lang, 'Ошибка сети'));
       setSpinning(false);
     } finally {
       setBusy(false);
@@ -377,14 +379,14 @@ export default function CoinFlipGame({
               <div className="cf-rim-inner" />
               <div className="cf-shine" />
               <EagleSvg />
-              <div className="cf-label">Орёл</div>
+              <div className="cf-label">{tr(lang, 'Орёл')}</div>
             </div>
             <div className="cf-face cf-tails">
               <div className="cf-rim" />
               <div className="cf-rim-inner" />
               <div className="cf-shine" />
               <CrestSvg />
-              <div className="cf-label">Решка</div>
+              <div className="cf-label">{tr(lang, 'Решка')}</div>
             </div>
           </div>
           {sparks.length > 0 && (
@@ -417,7 +419,7 @@ export default function CoinFlipGame({
             className="cf-result-title"
             style={{ color: lastResult.won ? "#86efac" : "#fca5a5" }}
           >
-            {lastResult.won ? "Победа!" : "Мимо"}
+            {lastResult.won ? tr(lang, 'Победа!') : tr(lang, 'Мимо')}
           </div>
           <div
             className="cf-result-sub"
@@ -425,7 +427,7 @@ export default function CoinFlipGame({
           >
             {lastResult.won
               ? `+${lastResult.payout.toFixed(2)} TON`
-              : `Выпало: ${lastResult.result === "heads" ? "Орёл" : "Решка"}`}
+              : `Выпало: ${lastResult.result === "heads" ? tr(lang, 'Орёл') : tr(lang, 'Решка')}`}
           </div>
         </div>
       )}
@@ -474,7 +476,7 @@ export default function CoinFlipGame({
               }}
             >
               <EagleSvg size={28} />
-              <span style={{ fontWeight: 900, fontSize: 13 }}>Орёл</span>
+              <span style={{ fontWeight: 900, fontSize: 13 }}>{tr(lang, 'Орёл')}</span>
             </button>
             <button
               type="button"
@@ -494,7 +496,7 @@ export default function CoinFlipGame({
               }}
             >
               <CrestSvg size={28} />
-              <span style={{ fontWeight: 900, fontSize: 13 }}>Решка</span>
+              <span style={{ fontWeight: 900, fontSize: 13 }}>{tr(lang, 'Решка')}</span>
             </button>
           </div>
         }

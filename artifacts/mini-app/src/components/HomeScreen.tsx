@@ -1,3 +1,4 @@
+import { tr } from "../lib/tr";
 import { useEffect, useRef, useState } from "react";
 import { useGameStore } from "../store/gameStore";
 import { getMageDps } from "../constants/mages";

@@ -1,3 +1,4 @@
+import { tr } from "@/lib/tr";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useGetUserProfile } from "@workspace/api-client-react";
 import { useTelegram, haptic, hapticNotify } from "@/lib/telegram";

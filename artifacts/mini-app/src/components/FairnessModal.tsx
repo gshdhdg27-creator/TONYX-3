@@ -1,3 +1,5 @@
+import { useLang } from "../lib/LanguageContext";
+import { tr } from "../lib/tr";
 import { useState, useEffect } from "react";
 
 export interface FairData {
@@ -39,6 +41,7 @@ interface Props {
 }
 
 export default function FairnessModal({ fair, status, gameType, gameId, onClose, onClientSeedChanged }: Props) {
+  const { lang } = useLang();
   const [localSeed, setLocalSeed] = useState(fair.clientSeed);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);

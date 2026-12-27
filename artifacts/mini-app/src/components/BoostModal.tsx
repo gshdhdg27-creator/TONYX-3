@@ -1,3 +1,5 @@
+import { useLang } from "@/lib/LanguageContext";
+import { tr } from "@/lib/tr";
 import { useRef, useState } from "react";
 import { useGameStore } from "../store/gameStore";
 import { showRewardedAd, ADSGRAM_BLOCK_ID, type AdError } from "@/lib/adsgram";
@@ -31,6 +33,7 @@ function removeAdsgramOverlays(snapshot: Set<Element>) {
 }
 
 export default function BoostModal({ onClose }: Props) {
+  const { lang } = useLang();
   const boost = useGameStore((s) => s.boost);
   const balances = useGameStore((s) => s.balances);
   const watchAd = useGameStore((s) => s.watchAd);
@@ -195,7 +198,7 @@ export default function BoostModal({ onClose }: Props) {
             disabled={adBoostActive || watching}
             style={{ flexShrink: 0 }}
           >
-            {watching ? "⏳" : adBoostActive ? "Готово" : "▶ Смотреть"}
+            {watching ? "⏳" : adBoostActive ? tr(lang, 'Готово') : "▶ Смотреть"}
           </button>
         </div>
         {adError && (
@@ -250,7 +253,7 @@ export default function BoostModal({ onClose }: Props) {
                 disabled={isBuying || !canAfford || active || buying !== null}
                 style={{ flexShrink: 0, minWidth: 64 }}
               >
-                {isBuying ? "…" : active ? "Готово" : `${pkg.costTon} TON`}
+                {isBuying ? "…" : active ? tr(lang, 'Готово') : `${pkg.costTon} TON`}
               </button>
             </div>
           );

@@ -1,3 +1,5 @@
+import { useLang } from "@/lib/LanguageContext";
+import { tr } from "@/lib/tr";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { casesApi, type CaseListItem, type CaseRewardPreview } from "@/lib/casesApi";
 import { haptic, hapticNotify } from "@/lib/telegram";
@@ -346,7 +348,7 @@ export default function CasesGame({
           }}
           style={backBtn}
         >
-          ← {lang === "en" ? "Back" : "Назад"}
+          ← {lang === "en" ? "Back" : tr(lang, 'Назад')}
         </button>
 
         <div style={{ textAlign: "center", marginBottom: 10, position: "relative", zIndex: 2 }}>
@@ -483,7 +485,7 @@ export default function CasesGame({
       <div className="cx-bg" />
       <div style={{ position: "relative", zIndex: 2 }}>
         <div style={{ fontWeight: 900, fontSize: 22, color: "#F8FAFC", marginBottom: 12 }}>
-          {lang === "en" ? "Cases" : "Кейсы"}
+          {lang === "en" ? "Cases" : tr(lang, 'Кейсы')}
         </div>
 
         {error && (
@@ -508,7 +510,7 @@ export default function CasesGame({
                 fontFamily: "inherit",
               }}
             >
-              {f === "all" ? (lang === "en" ? "All" : "Все") : f === "key" ? (lang === "en" ? "Boss keys" : "Ключи боссов") : "TON / TX"}
+              {f === "all" ? (lang === "en" ? "All" : tr(lang, 'Все')) : f === "key" ? (lang === "en" ? "Boss keys" : "Ключи боссов") : "TON / TX"}
             </button>
           ))}
         </div>

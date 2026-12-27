@@ -1,3 +1,5 @@
+import { useLang } from "@/lib/LanguageContext";
+import { tr } from "@/lib/tr";
 import { useState, type CSSProperties } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useGetUserProfile, getGetUserProfileQueryKey } from "@workspace/api-client-react";
@@ -10,6 +12,7 @@ import { GameCard } from "@/components/GameCard";
 type Tab = "pick" | "arena" | "spin" | "race";
 
 export default function PvpPage() {
+  const { lang } = useLang();
   const { telegramId } = useTelegram();
   const qc = useQueryClient();
   const id = telegramId ?? "";
@@ -71,12 +74,12 @@ export default function PvpPage() {
     <div style={page}>
       <div style={header}>
         <div style={title}>PvP</div>
-        <div style={sub}>Арена · Spin · Race · NFT + TON</div>
+        <div style={sub}>{tr(lang, 'Арена · Spin · Race · NFT + TON')}</div>
       </div>
 
       <div style={{ padding: "8px 16px 120px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
         <GameCard
-          name="АРЕНА"
+          name={tr(lang, 'АРЕНА')}
           scene="arena"
           badge="PvP"
           badgeColor="#a855f7"

@@ -1,3 +1,5 @@
+import { useLang } from "../lib/LanguageContext";
+import { tr } from "../lib/tr";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 type InvItem = { id: number; itemId: string; nameRu: string; nameEn?: string; valueTon: number; imageUrl: string | null; rarity?: string | null };
@@ -117,7 +119,7 @@ export default function UpgradeGame({ telegramId, balance, onBalanceChange }: { 
 
   const play = async () => {
     if (busy || !telegramId || !source || !target) return;
-    if (target.valueTon <= source.valueTon) { flash("Цель должна быть дороже"); return; }
+    if (target.valueTon <= source.valueTon) { flash(tr(lang, 'Цель должна быть дороже')); return; }
     setBusy(true); setResult(null); setSparks([]); haptic("medium");
     try {
       const res = await fetch("/api/mini/games/upgrade/play", {
@@ -125,7 +127,7 @@ export default function UpgradeGame({ telegramId, balance, onBalanceChange }: { 
         body: JSON.stringify({ telegramId, inventoryId: source.id, targetId: target.id }),
       });
       const d = await res.json();
-      if (!res.ok) { flash(d.error ?? "Ошибка"); setBusy(false); void load(); return; }
+      if (!res.ok) { flash(d.error ?? tr(lang, 'Ошибка')); setBusy(false); void load(); return; }
       await spinTo(Number(d.roll) || 0);
       setResult(d as PlayResult);
       if (d.won) {
@@ -138,11 +140,11 @@ export default function UpgradeGame({ telegramId, balance, onBalanceChange }: { 
         flash(`✨ УСПЕХ · ${d.target?.nameRu ?? "NFT"}`);
       } else {
         hapticNotify("error");
-        flash("💔 Мимо · предмет сгорел");
+        flash(tr(lang, '💔 Мимо · предмет сгорел'));
       }
       setSource(null); setTarget(null); void load(); onBalanceChange();
       try { window.dispatchEvent(new CustomEvent("tonyx-inventory-updated")); } catch { /* */ }
-    } catch { flash("Сеть недоступна"); }
+    } catch { flash(tr(lang, 'Сеть недоступна')); }
     finally { setBusy(false); }
   };
 
@@ -239,7 +241,7 @@ export default function UpgradeGame({ telegramId, balance, onBalanceChange }: { 
               <div style={{ ...S.price, color: "#6ee7b7" }}>{target.valueTon} TON</div>
             </>
           ) : (
-            <div style={S.empty}><div style={{ ...S.plus, borderColor: "rgba(52,211,153,.3)", color: "#6ee7b7" }}>＋</div>{source ? "Только дороже" : "Сначала свой"}</div>
+            <div style={S.empty}><div style={{ ...S.plus, borderColor: "rgba(52,211,153,.3)", color: "#6ee7b7" }}>＋</div>{source ? tr(lang, 'Только дороже') : tr(lang, 'Сначала свой')}</div>
           )}
         </button>
       </div>
@@ -253,7 +255,7 @@ export default function UpgradeGame({ telegramId, balance, onBalanceChange }: { 
       )}
 
       <button type="button" disabled={!canPlay} onClick={play} className={canPlay && !busy ? "up-btn-ready" : undefined} style={{ ...S.btn, opacity: canPlay ? 1 : .35, background: canPlay ? undefined : "rgba(30,41,59,.8)" }}>
-        {busy ? "Крутим…" : "Upgrade"}
+        {busy ? tr(lang, 'Крутим…') : "Upgrade"}
       </button>
       <div style={S.hint}>Проигрыш — NFT сгорает. В целях только дороже твоего.</div>
 
@@ -263,20 +265,20 @@ export default function UpgradeGame({ telegramId, balance, onBalanceChange }: { 
             <div style={S.handle} />
             <div style={S.modalHead}>
               <div>
-                <div style={{ fontWeight: 900, fontSize: 17 }}>{pickSide === "source" ? "Твой NFT" : "Цель апгрейда"}</div>
+                <div style={{ fontWeight: 900, fontSize: 17 }}>{pickSide === "source" ? tr(lang, 'Твой NFT') : tr(lang, 'Цель апгрейда')}</div>
                 <div style={{ fontSize: 12, color: "#64748b", marginTop: 3 }}>
                   {pickSide === "source"
                     ? `${myItems.length} в инвентаре`
                     : source
                       ? `Только > ${source.valueTon} TON · ${filteredTargets.length} шт.`
-                      : "Сначала выбери свой NFT"}
+                      : tr(lang, 'Сначала выбери свой NFT')}
                 </div>
               </div>
               <button type="button" onClick={() => setPickSide(null)} style={S.close}>✕</button>
             </div>
-            <input type="search" placeholder="Поиск…" value={search} onChange={(e) => setSearch(e.target.value)} style={S.search} />
+            <input type="search" placeholder={tr(lang, 'Поиск…')} value={search} onChange={(e) => setSearch(e.target.value)} style={S.search} />
             {loading ? (
-              <div style={{ color: "#64748b", padding: 28, textAlign: "center" }}>Загрузка…</div>
+              <div style={{ color: "#64748b", padding: 28, textAlign: "center" }}>{tr(lang, 'Загрузка…')}</div>
             ) : pickSide === "source" ? (
               filteredMy.length === 0 ? <div style={S.emptyBox}>Нет NFT в инвентаре</div> : (
                 <div style={S.grid}>
@@ -290,12 +292,12 @@ export default function UpgradeGame({ telegramId, balance, onBalanceChange }: { 
                 </div>
               )
             ) : !source ? (
-              <div style={S.emptyBox}>Сначала выбери свой NFT</div>
+              <div style={S.emptyBox}>{tr(lang, 'Сначала выбери свой NFT')}</div>
             ) : filteredTargets.length === 0 ? (
               <div style={S.emptyBox}>
                 {availableTargets.length === 0
                   ? `Нет подарков дороже ${source.valueTon} TON`
-                  : "Ничего не найдено"}
+                  : tr(lang, 'Ничего не найдено')}
               </div>
             ) : (
               <div style={S.grid}>

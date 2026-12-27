@@ -1,3 +1,4 @@
+import { tr } from "../../lib/tr";
 import { useLang } from "../../lib/LanguageContext";
 import { mageName, ui } from "../../lib/i18nExtra";
 import { useState } from "react";
@@ -70,7 +71,7 @@ function MageCard({ mage, owned, equipped, selectMode, onBuy, onSelect }: MageCa
               letterSpacing: 0.3, boxShadow: "0 2px 12px rgba(14,165,233,0.3)", transition: "opacity 0.15s",
             }}
           >
-            {free ? "Получить бесплатно" : `Купить ${mage.priceTon} TON`}
+            {free ? tr(lang, 'Получить бесплатно') : `Купить ${mage.priceTon} TON`}
           </button>
         );
       }
@@ -121,7 +122,7 @@ function MageCard({ mage, owned, equipped, selectMode, onBuy, onSelect }: MageCa
           transition: "opacity 0.15s",
         }}
       >
-        {owned ? "✓ Уже куплен" : free ? "Получить бесплатно" : `${mage.priceTon} TON`}
+        {owned ? "✓ Уже куплен" : free ? tr(lang, 'Получить бесплатно') : `${mage.priceTon} TON`}
       </button>
     );
   };

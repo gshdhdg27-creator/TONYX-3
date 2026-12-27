@@ -1,3 +1,4 @@
+import { tr } from "@/lib/tr";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
@@ -77,7 +78,7 @@ export default function ReferralsPage() {
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        showToast((d as { error?: string }).error ?? (lang === "en" ? "Server error" : "Ошибка сервера"), "error");
+        showToast((d as { error?: string }).error ?? (lang === "en" ? "Server error" : tr(lang, 'Ошибка сервера')), "error");
         hapticNotify("error");
         return;
       }
@@ -89,7 +90,7 @@ export default function ReferralsPage() {
       void refetch();
       qc.invalidateQueries({ queryKey: getGetUserProfileQueryKey(telegramId) });
     } catch {
-      showToast(lang === "en" ? "Network error" : "Ошибка сети", "error");
+      showToast(lang === "en" ? "Network error" : tr(lang, 'Ошибка сети'), "error");
       hapticNotify("error");
     } finally {
       setWithdrawPending(false);
@@ -144,7 +145,7 @@ export default function ReferralsPage() {
           boxShadow: "0 2px 12px rgba(0,0,0,0.5)",
         }}
       >
-        ← {lang === "en" ? "Back" : "Назад"}
+        ← {lang === "en" ? "Back" : tr(lang, 'Назад')}
       </button>
 
       <div style={{ marginBottom: 14 }}>
@@ -169,7 +170,7 @@ export default function ReferralsPage() {
           </div>
         </div>
         <div style={{ background: "rgba(59,130,246,0.12)", border: "1px solid rgba(59,130,246,0.28)", borderRadius: 14, padding: "12px 8px", textAlign: "center" }}>
-          <div style={{ fontSize: 10, color: "#93c5fd", marginBottom: 4 }}>{lang === "en" ? "All time" : "Всего"}</div>
+          <div style={{ fontSize: 10, color: "#93c5fd", marginBottom: 4 }}>{lang === "en" ? "All time" : tr(lang, 'Всего')}</div>
           <div style={{ fontSize: 16, fontWeight: 900, color: "#60a5fa", lineHeight: 1.2 }}>
             {totalEarnedTon.toFixed(4)}
             <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.85 }}>TON</div>
@@ -247,7 +248,7 @@ export default function ReferralsPage() {
           {t.profile.yourReferrals}
         </div>
         {isLoading ? (
-          <div style={{ color: "#64748b", fontSize: 12 }}>{lang === "en" ? "Loading…" : "Загрузка…"}</div>
+          <div style={{ color: "#64748b", fontSize: 12 }}>{lang === "en" ? "Loading…" : tr(lang, 'Загрузка…')}</div>
         ) : refList.length === 0 ? (
           <div style={{ color: "#64748b", fontSize: 12, padding: "8px 0" }}>
             {lang === "en" ? "No referrals yet — share your link!" : "Пока никого нет — поделись ссылкой!"}
@@ -260,7 +261,7 @@ export default function ReferralsPage() {
             }}>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 700 }}>
-                  {r.firstName || r.username || (lang === "en" ? "Player" : "Игрок")}
+                  {r.firstName || r.username || (lang === "en" ? "Player" : tr(lang, 'Игрок'))}
                 </div>
                 {r.username && <div style={{ fontSize: 11, color: "#94a3b8" }}>@{r.username}</div>}
                 {r.joinedAt && (

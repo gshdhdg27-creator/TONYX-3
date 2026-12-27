@@ -1,0 +1,24 @@
+name: fix-layout-tr-scope
+on:
+  push:
+    paths:
+      - "scripts/fix_layout_tr_scope.py"
+  workflow_dispatch:
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/fix_layout_tr_scope.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add artifacts/mini-app/src/components/ArenaHistoryModal.tsx \
+                  artifacts/mini-app/src/components/SpinHistoryModal.tsx \
+                  artifacts/mini-app/src/pages/games/index.tsx
+          git diff --cached --quiet && echo no-changes && exit 0
+          git commit -m "fix: tr(lang) only inside components (history/games layout)"
+          git push

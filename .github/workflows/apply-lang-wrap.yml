@@ -1,0 +1,22 @@
+name: apply-lang-wrap
+on:
+  push:
+    paths:
+      - "scripts/apply_lang_wrap.py"
+  workflow_dispatch:
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/apply_lang_wrap.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add artifacts/mini-app/src
+          git diff --cached --quiet && echo no-changes && exit 0
+          git commit -m "i18n: wrap all UI strings with tr(lang) for EN"
+          git push

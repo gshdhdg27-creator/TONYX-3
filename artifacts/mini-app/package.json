@@ -14,7 +14,8 @@
     "@ton/core": "^0.63.1",
     "@ton/ton": "^16.3.0",
     "@tonconnect/ui-react": "^3.0.0",
-    "zustand": "^5.0.14"
+    "zustand": "^5.0.14",
+    "three": "^0.172.0"
   },
   "devDependencies": {
     "@hookform/resolvers": "^3.10.0",
@@ -79,6 +80,7 @@
     "vaul": "^1.1.2",
     "vite": "catalog:",
     "wouter": "^3.3.5",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@types/three": "^0.172.0"
   }
 }

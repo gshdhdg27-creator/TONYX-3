@@ -7,6 +7,8 @@ import {
 } from "@/lib/inventoryApi";
 import { haptic, hapticNotify } from "@/lib/telegram";
 import {
+import { useLang } from "@/lib/LanguageContext";
+import { giftTitle, ui } from "@/lib/i18nExtra";
   getInventoryCache,
   setInventoryCache,
   refreshInventoryInBackground,
@@ -222,6 +224,8 @@ function sortCollections(list: InventoryCollection[], filter: SortFilter): Inven
 }
 
 export default function CollectionScreen() {
+  const { lang } = useLang();
+  const u = ui(lang);
   const setView = useGameStore((s) => s.setView);
   const cached = getInventoryCache();
   const [list, setList] = useState<InventoryCollection[]>(() => cached?.collections ?? []);
@@ -261,7 +265,7 @@ export default function CollectionScreen() {
         setTimeout(() => setAnimMap({}), 1600);
       }
     } catch {
-      setMsg("Не удалось загрузить коллекцию");
+      setMsg(u.collection.loadError);
     } finally {
       setLoading(false);
     }
@@ -466,7 +470,7 @@ export default function CollectionScreen() {
       >
         {loading && list.length === 0 ? (
           <div style={{ textAlign: "center", paddingTop: 48, color: "#64748b", fontWeight: 700 }}>
-            Загрузка...
+            {u.collection.loading}
           </div>
         ) : visible.length === 0 ? (
           <div
@@ -482,8 +486,8 @@ export default function CollectionScreen() {
             <div style={{ fontSize: 36 }}>🧩</div>
             <div style={{ fontSize: 14, color: "#64748b", fontWeight: 700, textAlign: "center" }}>
               {filter === "ready"
-                ? "Нет NFT с фрагментами"
-                : "Коллекция пуста"}
+                ? u.collection.emptyReady
+                : u.collection.empty}
             </div>
             {filter === "ready" && (
               <button
@@ -502,7 +506,7 @@ export default function CollectionScreen() {
                   fontFamily: "inherit",
                 }}
               >
-                Показать все →
+                {u.collection.showAll}
               </button>
             )}
           </div>
@@ -557,10 +561,10 @@ export default function CollectionScreen() {
                         lineHeight: 1.25,
                       }}
                     >
-                      {c.nameRu}
+                      {giftTitle(lang, c)}
                     </div>
                     <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 8 }}>
-                      {DESC[c.id] ?? "Telegram Gift коллекция"}
+                      {DESC[c.id] ?? u.collection.defaultDesc}
                     </div>
                     <div style={{ fontSize: 12, color: "#a78bfa", fontWeight: 700 }}>
                       {c.owned}/9 · {c.valueTon ?? 0} TON
@@ -607,7 +611,7 @@ export default function CollectionScreen() {
                       opacity: busy ? 0.7 : 1,
                     }}
                   >
-                    {busy ? "..." : can ? "Забрать NFT" : `${c.owned} из 9`}
+                    {busy ? "..." : can ? u.collection.claimNft : `${c.owned} из 9`}
                   </button>
                 </div>
               </div>

@@ -9,6 +9,8 @@ import BossArena from "./boss/BossArena";
 import HpBar from "./ui/HpBar";
 import MageSlot from "./ui/MageSlot";
 import BoostModal from "./BoostModal";
+import { useLang } from "../lib/LanguageContext";
+import { bossName, ui } from "../lib/i18nExtra";
 
 /** Format seconds → "01:23" / "02:30:45" / "3д 02:30:15" */
 function formatTimeLeft(sec: number): string {
@@ -23,6 +25,8 @@ function formatTimeLeft(sec: number): string {
 }
 
 export default function HomeScreen() {
+  const { lang } = useLang();
+  const u = ui(lang);
   const bossLevel        = useGameStore((s) => s.selectedBossLevel);
   const battleBossLevel  = useGameStore((s) => s.battleBossLevel);
   const bossRespawnAt    = useGameStore((s) => s.bossRespawnAt);
@@ -111,12 +115,12 @@ export default function HomeScreen() {
           <HpBar
             hp={bossIsDead ? 0 : battleIsHere ? bossHpPercent : 100}
             maxHp={boss.maxHp}
-            bossName={boss.name}
+            bossName={bossName(lang, bossLevel, boss.name)}
           />
         </div>
 
         <div className="dps-display">
-          ⚔️ <span>{displayDps}</span> ДПС/с
+          ⚔️ <span>{displayDps}</span> {u.bosses.dpsPerSec}
           {boostLabel && (
             <span className="tag tag-boost" style={{ marginLeft: 8 }}>{boostLabel}</span>
           )}
@@ -136,7 +140,7 @@ export default function HomeScreen() {
 
         {!adBoostActive && !tonBoostActive && (
           <div style={{ padding: "2px 16px 4px", fontSize: 11, color: "var(--game-text3)", textAlign: "center" }}>
-            📺 {boost.adWatchedCount}/10 реклам → +20% АТК на 24ч
+            {`📺 ${u.bosses.adsBoost(boost.adWatchedCount, 10)}`}
           </div>
         )}
 
@@ -151,10 +155,10 @@ export default function HomeScreen() {
               <div style={{ textAlign: "center", marginBottom: 10 }}>
                 <div style={{ fontSize: 28, marginBottom: 4 }}>💀</div>
                 <div style={{ fontSize: 14, fontWeight: 900, color: "#f87171", marginBottom: 2 }}>
-                  {boss.name} мёртв
+                  {u.bosses.dead(bossName(lang, bossLevel, boss.name))}
                 </div>
                 <div style={{ fontSize: 12, color: "rgba(248,113,113,0.65)" }}>
-                  Возрождение через&nbsp;
+                  {u.bosses.reviveIn}&nbsp;
                   <span style={{ fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>
                     {formatTimeLeft(respawnSecsLeft)}
                   </span>
@@ -162,7 +166,7 @@ export default function HomeScreen() {
               </div>
 
               <div style={{ fontSize: 11, color: "#4b5563", textAlign: "center", marginBottom: 8 }}>
-                — или возроди сейчас —
+                {u.bosses.orReviveNow}
               </div>
 
               <div style={{ display: "flex", gap: 8 }}>
@@ -198,7 +202,7 @@ export default function HomeScreen() {
                     }}
                   >
                     {adReviveLoading
-                      ? "⏳ загрузка..."
+                      ? u.bosses.loading
                       : `📺 ${adsWatched}/${adsNeeded}`}
                   </button>
                 )}
@@ -215,10 +219,10 @@ export default function HomeScreen() {
                 disabled={!canStart || battleActive}
               >
                 {battleIsOnOtherBoss
-                  ? "⚔️ Бой уже запущен"
+                  ? u.bosses.fightRunning
                   : battleIsHere
                   ? `⚔️ ${formatTimeLeft(secondsToKill)}`
-                  : "⚔️ Начать бой"}
+                  : u.bosses.startFight}
               </button>
               <button
                 className="btn btn-boost"

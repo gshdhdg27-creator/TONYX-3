@@ -1,3 +1,5 @@
+import { useLang } from "@/lib/LanguageContext";
+import { giftTitle, ui } from "@/lib/i18nExtra";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useTelegram, haptic, hapticNotify } from "@/lib/telegram";
 import {
@@ -69,6 +71,8 @@ const CARD_BG = [
 ];
 
 export default function InventoryPage() {
+  const { lang } = useLang();
+  const u = ui(lang);
   const { telegramId } = useTelegram();
   const [items, setItems] = useState<InventoryItem[]>(() => getInventoryCache()?.inventory ?? []);
   const [listed, setListed] = useState<InventoryItem[]>(() => getInventoryCache()?.listed ?? []);
@@ -140,7 +144,7 @@ export default function InventoryPage() {
   return (
     <div style={{ minHeight: "100%", paddingTop: 52, paddingBottom: 24, color: "#e5e7eb", background: "#0b0b0d" }}>
       <div style={{ display: "flex", gap: 4, padding: "4px 10px 10px" }}>
-        {([["gifts", "Гифты"], ["offers", "Офферы"], ["history", "История"]] as const).map(([k, label]) => (
+        {([["gifts", u.inventory.gifts], ["offers", u.inventory.offers], ["history", u.inventory.history]] as const).map(([k, label]) => (
           <button key={k} type="button" onClick={() => { haptic("light"); setTopTab(k); }} style={{
             background: "transparent", border: "none", color: topTab === k ? "#fff" : "#6b7280",
             fontWeight: topTab === k ? 800 : 600, fontSize: 18, padding: "4px 10px 8px", cursor: "pointer", fontFamily: "inherit",
@@ -177,7 +181,7 @@ export default function InventoryPage() {
                       {isTg(item) ? <TgGiftThumb item={item} size={140} /> : src ? <img src={src} alt="" style={{ width: "82%", height: "82%", objectFit: "contain" }} loading="lazy" /> : <span style={{ fontSize: 40 }}>🎁</span>}
                     </div>
                     <div style={{ padding: "0 10px 12px" }}>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: "#f9fafb", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.nameRu || item.nameEn || "Gift"}</div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: "#f9fafb", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{giftTitle(lang, item)}</div>
                       <div style={{ fontSize: 11, color: "#6b7280", marginTop: 2, marginBottom: 8 }}>{isTg(item) ? [item.model, item.symbol].filter(Boolean).join(" · ") : `#${String(item.id).slice(-5)}`}</div>
                       <div style={{ display: "inline-flex", background: "#0098EA", borderRadius: 999, padding: "6px 12px", fontSize: 13, fontWeight: 800, color: "#fff" }}>{fmtPrice(showPrice)} TON</div>
                     </div>
@@ -198,7 +202,7 @@ export default function InventoryPage() {
               ) : giftImg(selected) ? (
                 <img src={giftImg(selected)!} alt="" style={{ width: 100, height: 100, objectFit: "contain" }} />
               ) : <div style={{ fontSize: 48 }}>🎁</div>}
-              <div style={{ fontSize: 17, fontWeight: 800, marginTop: 6 }}>{selected.nameRu || selected.nameEn || "Gift"}</div>
+              <div style={{ fontSize: 17, fontWeight: 800, marginTop: 6 }}>{giftTitle(lang, selected)}</div>
               <div style={{ fontSize: 12, color: "#6b7280", marginTop: 2 }}>{isTg(selected) ? [selected.model, selected.backdrop, selected.symbol].filter(Boolean).join(" · ") : `#${String(selected.id).slice(-6)}`}</div>
             </div>
             {tab === "gifts" ? (

@@ -1,3 +1,5 @@
+import { useLang } from "@/lib/LanguageContext";
+import { giftTitle } from "@/lib/i18nExtra";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTelegram, haptic } from "@/lib/telegram";
 import {
@@ -167,6 +169,7 @@ function TgGiftCard({ listing, size = 148 }: { listing: MarketListing; size?: nu
 }
 
 export default function NftMarketPage() {
+  const { lang } = useLang();
   useTelegram();
   const [cfg, setCfg] = useState<NftMarketConfig>(() => loadNftMarketConfig());
   const [listings, setListings] = useState<MarketListing[]>([]);
@@ -340,7 +343,7 @@ export default function NftMarketPage() {
             >
               <TgGiftCard listing={g} size={132} />
               <div style={{ fontSize: 13, fontWeight: 800, marginTop: 8, color: "#f8fafc" }}>
-                {g.nameRu}
+                {giftTitle(lang, g)}
                 {g.number != null && g.number > 0 ? ` #${g.number}` : ""}
               </div>
               <div style={{ fontSize: 10, color: "#94a3b8", marginTop: 3, minHeight: 28, lineHeight: 1.3 }}>
@@ -398,7 +401,7 @@ export default function NftMarketPage() {
             <div style={{ textAlign: "center" }}>
               <TgGiftCard listing={selected} size={180} />
               <div style={{ marginTop: 12, fontSize: 18, fontWeight: 900 }}>
-                {selected.nameRu}
+                {giftTitle(lang, selected)}
                 {selected.number != null && selected.number > 0 ? ` #${selected.number}` : ""}
               </div>
             </div>

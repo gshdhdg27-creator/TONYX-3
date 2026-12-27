@@ -55,11 +55,13 @@ type SeenMap = Record<string, number[]>;
 /** Only: cheap / expensive / assembled (ready) */
 type SortFilter = "cheap" | "expensive" | "ready";
 
-const FILTERS: { key: SortFilter; label: string }[] = [
-  { key: "cheap", label: "Дешёвые" },
-  { key: "expensive", label: "Дорогие" },
-  { key: "ready", label: "Собранные" },
-];
+function getCollectionFilters(u: ReturnType<typeof ui>): { key: SortFilter; label: string }[] {
+  return [
+    { key: "cheap", label: u.collection.filterCheap },
+    { key: "expensive", label: u.collection.filterExpensive },
+    { key: "ready", label: u.collection.filterReady },
+  ];
+}
 
 function loadSeen(): SeenMap {
   try {
@@ -226,6 +228,7 @@ function sortCollections(list: InventoryCollection[], filter: SortFilter): Inven
 export default function CollectionScreen() {
   const { lang } = useLang();
   const u = ui(lang);
+  const FILTERS = getCollectionFilters(u);
   const setView = useGameStore((s) => s.setView);
   const cached = getInventoryCache();
   const [list, setList] = useState<InventoryCollection[]>(() => cached?.collections ?? []);

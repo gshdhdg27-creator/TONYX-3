@@ -160,7 +160,7 @@ function OrderCard({ order, isMine, onBuy, onBuyback, buying, t }: {
             }}>
               <span style={{ fontSize: 10, fontWeight: 900, color: isAvail ? "#4ade80" : "#64748b" }}>#{qPos}</span>
               <span style={{ fontSize: 8, fontWeight: 700, color: isAvail ? "#22c55e" : "#475569", whiteSpace: "nowrap" }}>
-                {isAvail ? "Доступен" : "В очереди"}
+                {isAvail ? t.statusAvailable : t.statusInQueue}
               </span>
             </div>
           )}
@@ -240,7 +240,7 @@ function CreateOrderModal({ onClose, telegramId, tonyxBalance, onCreated, t }: {
         body: JSON.stringify({ telegramId, tonAmount: tonNum }),
       });
       const d = await r.json();
-      if (!r.ok) { flash(d.error || "Ошибка", "error"); }
+      if (!r.ok) { flash(d.error || t.errorGeneric, "error"); }
       else { hapticNotify("success"); onCreated(); onClose(); }
     } catch { flash(t.errNetwork, "error"); }
     finally { setLoading(false); }
@@ -266,11 +266,11 @@ function CreateOrderModal({ onClose, telegramId, tonyxBalance, onCreated, t }: {
         {/* Balance row */}
         <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
           <div style={{ flex: 1, background: "rgba(30,45,80,0.5)", border: "1px solid rgba(30,58,143,0.3)", borderRadius: 10, padding: "8px 12px", textAlign: "center" }}>
-            <div style={{ fontSize: 9, color: "#475569", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 2 }}>ВАШ БАЛАНС TONYX</div>
+            <div style={{ fontSize: 9, color: "#475569", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 2 }}>{t.yourTonyxBalance}</div>
             <div style={{ fontSize: 15, fontWeight: 900, color: "#60a5fa" }}>{tonyxBalance.toLocaleString()}</div>
           </div>
           <div style={{ flex: 1, background: "rgba(30,45,80,0.5)", border: "1px solid rgba(30,58,143,0.3)", borderRadius: 10, padding: "8px 12px", textAlign: "center" }}>
-            <div style={{ fontSize: 9, color: "#475569", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 2 }}>ЦЕНА ДЛЯ ПОКУПАТЕЛЯ</div>
+            <div style={{ fontSize: 9, color: "#475569", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 2 }}>{t.priceForBuyer}</div>
             <div style={{ fontSize: 15, fontWeight: 900, color: tonyxNum > 0 && tier ? "#fbbf24" : "#334155" }}>
               {tonyxNum > 0 && tier ? `${tonNum.toFixed(2)} TON` : "—"}
             </div>
@@ -279,7 +279,7 @@ function CreateOrderModal({ onClose, telegramId, tonyxBalance, onCreated, t }: {
 
         {/* TONYX Amount input */}
         <div style={{ fontSize: 10, color: "#475569", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 6 }}>
-          КОЛИЧЕСТВО TONYX ДЛЯ ПРОДАЖИ
+          {t.tonyxSellAmount}
         </div>
         <div style={{ display: "flex", gap: 5, marginBottom: 8, flexWrap: "wrap" }}>
           {QUICK_AMOUNTS.map(v => {
@@ -300,7 +300,7 @@ function CreateOrderModal({ onClose, telegramId, tonyxBalance, onCreated, t }: {
           type="number"
           min="3000"
           step="1000"
-          placeholder="Мин. 3 000 TONYX (= 3 TON)"
+          placeholder={t.minTonyxPlaceholder}
           style={{ width: "100%", background: "rgba(15,25,55,0.7)", border: `1px solid ${tier ? TIER_CFG[tier].border : "rgba(30,58,143,0.4)"}`, borderRadius: 12, padding: "12px 14px", color: "#f1f5f9", fontFamily: "inherit", fontSize: 16, outline: "none", boxSizing: "border-box", marginBottom: 14, transition: "border-color 0.2s" }}
         />
 
@@ -310,17 +310,17 @@ function CreateOrderModal({ onClose, telegramId, tonyxBalance, onCreated, t }: {
             {tier ? (
               <div style={{ display: "flex", alignItems: "center", gap: 8, background: TIER_CFG[tier].bg, border: `1px solid ${TIER_CFG[tier].border}`, borderRadius: 12, padding: "10px 14px" }}>
                 <div>
-                  <div style={{ fontSize: 9, color: "#475569", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 2 }}>ОПРЕДЕЛЁН УРОВЕНЬ</div>
+                  <div style={{ fontSize: 9, color: "#475569", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 2 }}>{t.tierDetected}</div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <TierBadge tier={tier} />
-                    <span style={{ fontSize: 12, color: TIER_CFG[tier].color, fontWeight: 800 }}>{TIER_CFG[tier].bonusLabel} бонус</span>
+                    <span style={{ fontSize: 12, color: TIER_CFG[tier].color, fontWeight: 800 }}>{TIER_CFG[tier].bonusLabel} {t.bonusWord}</span>
                     <span style={{ fontSize: 11, color: "#64748b" }}>{TIER_CFG[tier].range}</span>
                   </div>
                 </div>
               </div>
             ) : (
               <div style={{ background: "rgba(220,38,38,0.08)", border: "1px solid rgba(248,113,113,0.25)", borderRadius: 12, padding: "10px 14px", fontSize: 12, color: "#f87171" }}>
-                ⚠️ Минимум 3 000 TONYX (эквивалент 3 TON · уровень START)
+                {t.minTonyxNote}
               </div>
             )}
           </div>
@@ -330,10 +330,10 @@ function CreateOrderModal({ onClose, telegramId, tonyxBalance, onCreated, t }: {
         {tier && tonyxNum >= 3000 && (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 16 }}>
             {[
-              { label: "Вы блокируете",         val: `${tonyxNum.toLocaleString()} TONYX`, color: !hasEnough ? "#f87171" : "#e2e8f0" },
-              { label: "Покупатель получит",     val: `${buyerGets.toLocaleString()} TONYX`, color: "#4ade80" },
-              { label: "Бонус покупателя",       val: TIER_CFG[tier].bonusLabel, color: TIER_CFG[tier].color },
-              { label: "Прибыль покупателя",     val: `+${profit.toFixed(4)} TON`, color: "#4ade80" },
+              { label: t.youLock,         val: `${tonyxNum.toLocaleString()} TONYX`, color: !hasEnough ? "#f87171" : "#e2e8f0" },
+              { label: t.buyerGets,     val: `${buyerGets.toLocaleString()} TONYX`, color: "#4ade80" },
+              { label: t.buyerBonus,       val: TIER_CFG[tier].bonusLabel, color: TIER_CFG[tier].color },
+              { label: t.buyerProfitLabel,     val: `+${profit.toFixed(4)} TON`, color: "#4ade80" },
             ].map(({ label, val, color }) => (
               <div key={label} style={{ background: "rgba(10,20,45,0.8)", border: "1px solid rgba(30,45,80,0.6)", borderRadius: 10, padding: "9px 11px" }}>
                 <div style={{ fontSize: 8, color: "#334155", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 3 }}>{label}</div>
@@ -346,7 +346,7 @@ function CreateOrderModal({ onClose, telegramId, tonyxBalance, onCreated, t }: {
         {/* Insufficient warning */}
         {tier && !hasEnough && (
           <div style={{ background: "rgba(220,38,38,0.08)", border: "1px solid rgba(248,113,113,0.25)", borderRadius: 10, padding: "10px 14px", marginBottom: 12, fontSize: 12, color: "#f87171" }}>
-            Недостаточно TONYX: нужно {tonyxNum.toLocaleString()}, у вас {tonyxBalance.toLocaleString()}
+            {t.insufficientTonyxDetail(tonyxNum, tonyxBalance)}
           </div>
         )}
 
@@ -426,7 +426,7 @@ function BuyOrderModal({ order, onClose, telegramId, tonBalance, onBought, t }: 
         body: JSON.stringify({ telegramId, tonAmount: buyAmount, idempotencyKey: idemKeyRef.current }),
       });
       const d = await r.json();
-      if (!r.ok) { flash(d.error || "Ошибка", "error"); }
+      if (!r.ok) { flash(d.error || t.errorGeneric, "error"); }
       else {
         hapticNotify("success");
         flash(t.toastBought(d.bonusCoins ?? estimatedTonyx, tier.bonusPct), "success");
@@ -581,8 +581,8 @@ function BuybackModal({ order, telegramId, onClose, onDone, t }: {
         body: JSON.stringify({ telegramId }),
       });
       const d = await r.json();
-      if (!r.ok) { flash(d.error || "Ошибка", "error"); }
-      else { hapticNotify("success"); flash(`✅ Получено ${returnTon} TON`, "success"); setTimeout(() => { onDone(); onClose(); }, 1200); }
+      if (!r.ok) { flash(d.error || t.errorGeneric, "error"); }
+      else { hapticNotify("success"); flash(t.receivedTon(returnTon), "success"); setTimeout(() => { onDone(); onClose(); }, 1200); }
     } catch { flash(t.errNetwork, "error"); }
     finally { setLoading(false); }
   };
@@ -593,7 +593,7 @@ function BuybackModal({ order, telegramId, onClose, onDone, t }: {
       <div style={{ width: "100%", background: "linear-gradient(180deg,#0d1526 0%,#0a1020 100%)", border: "1px solid rgba(180,83,9,0.45)", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: "20px 16px 36px" }}>
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-          <div style={{ fontSize: 18, fontWeight: 900, color: "#fbbf24" }}>⚠️ Выкуп своего ордера</div>
+          <div style={{ fontSize: 18, fontWeight: 900, color: "#fbbf24" }}>{t.buybackOwnTitle}</div>
           <button onClick={onClose} disabled={loading} style={{ background: "rgba(255,255,255,0.07)", border: "none", color: "#94a3b8", fontSize: 18, width: 32, height: 32, borderRadius: "50%", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit" }}>×</button>
         </div>
 
@@ -601,15 +601,15 @@ function BuybackModal({ order, telegramId, onClose, onDone, t }: {
         <div style={{ background: "rgba(15,25,50,0.8)", border: `1px solid ${tier.border}`, borderRadius: 14, padding: "12px 14px", marginBottom: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
             <TierBadge tier={order.category} />
-            <span style={{ fontSize: 11, color: "#4a5568" }}>Ордер #{order.id}</span>
+            <span style={{ fontSize: 11, color: "#4a5568" }}>{t.orderIdLabel(order.id)}</span>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             <div style={{ background: "rgba(10,18,42,0.8)", borderRadius: 10, padding: "8px 10px" }}>
-              <div style={{ fontSize: 8, color: "#475569", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 3 }}>СТОИМОСТЬ ОРДЕРА</div>
+              <div style={{ fontSize: 8, color: "#475569", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 3 }}>{t.orderCost}</div>
               <div style={{ fontSize: 18, fontWeight: 900, color: "#e2e8f0" }}>{totalTon.toFixed(2)} TON</div>
             </div>
             <div style={{ background: "rgba(10,18,42,0.8)", borderRadius: 10, padding: "8px 10px" }}>
-              <div style={{ fontSize: 8, color: "#475569", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 3 }}>ВАШИ TONYX</div>
+              <div style={{ fontSize: 8, color: "#475569", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 3 }}>{t.yourTonyxShort}</div>
               <div style={{ fontSize: 18, fontWeight: 900, color: "#60a5fa" }}>{order.amount.toLocaleString()} TONYX</div>
             </div>
           </div>
@@ -618,12 +618,12 @@ function BuybackModal({ order, telegramId, onClose, onDone, t }: {
         {/* Result */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14 }}>
           <div style={{ background: "rgba(22,163,74,0.1)", border: "1px solid rgba(34,197,94,0.3)", borderRadius: 12, padding: "12px 14px" }}>
-            <div style={{ fontSize: 9, color: "#16a34a", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 4 }}>ПОЛУЧИТЕ</div>
+            <div style={{ fontSize: 9, color: "#16a34a", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 4 }}>{t.youReceive}</div>
             <div style={{ fontSize: 26, fontWeight: 900, color: "#4ade80" }}>{returnTon}</div>
             <div style={{ fontSize: 11, color: "#22c55e" }}>TON (50%)</div>
           </div>
           <div style={{ background: "rgba(220,38,38,0.08)", border: "1px solid rgba(248,113,113,0.25)", borderRadius: 12, padding: "12px 14px" }}>
-            <div style={{ fontSize: 9, color: "#dc2626", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 4 }}>СПИСЫВАЕТСЯ</div>
+            <div style={{ fontSize: 9, color: "#dc2626", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 4 }}>{t.deducted}</div>
             <div style={{ fontSize: 20, fontWeight: 900, color: "#f87171" }}>{order.amount.toLocaleString()}</div>
             <div style={{ fontSize: 11, color: "#f87171" }}>TONYX (100%)</div>
           </div>
@@ -638,7 +638,7 @@ function BuybackModal({ order, telegramId, onClose, onDone, t }: {
 
         <div style={{ display: "flex", gap: 10 }}>
           <button onClick={onClose} disabled={loading} style={{ flex: 1, padding: "13px 0", borderRadius: 12, border: "1px solid rgba(100,116,139,0.3)", background: "rgba(30,41,59,0.5)", color: "#64748b", fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>
-            Отмена
+            {t.cancel}
           </button>
           <button onClick={confirm} disabled={loading} style={{ flex: 2, padding: "13px 0", borderRadius: 12, border: "1px solid rgba(251,191,36,0.4)", background: loading ? "rgba(180,83,9,0.15)" : "rgba(180,83,9,0.32)", color: loading ? "#92400e" : "#fbbf24", fontSize: 14, fontWeight: 800, fontFamily: "inherit", cursor: loading ? "not-allowed" : "pointer" }}>
             {loading ? "Выполняется..." : `Выкупить · +${returnTon} TON`}

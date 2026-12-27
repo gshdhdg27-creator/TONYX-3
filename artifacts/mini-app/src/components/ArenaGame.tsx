@@ -1,3 +1,5 @@
+import { useLang } from "@/lib/LanguageContext";
+import { gamesUi } from "@/lib/i18nGames";
 import {
   useCallback, useEffect, useMemo, useRef, useState, type CSSProperties,
 } from "react";
@@ -417,6 +419,8 @@ const CSS = `
 `;
 
 export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onClose }: Props) {
+  const { lang } = useLang();
+  const g = gamesUi(lang);
   const qc = useQueryClient();
   const { data: profile } = useGetUserProfile(telegramId ?? "", {
     query: { enabled: !!telegramId, refetchInterval: 5000 },
@@ -843,13 +847,13 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
         position: "relative",
         zIndex: 1,
       }}>
-        {/* Top bar: Тотал + status */}
+        {/* Top bar: {g.total} + status */}
         <div style={{
           display: "flex", alignItems: "center", justifyContent: "space-between",
           padding: "12px 16px 10px",
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 800, fontSize: 15, color: "#e2e8f0" }}>
-            <span style={{ color: "#94a3b8", fontWeight: 700 }}>Тотал</span>
+            <span style={{ color: "#94a3b8", fontWeight: 700 }}>{g.total}</span>
             <span style={{ fontWeight: 900 }}>{poolLabel}</span>
             <TonIcon size={16} />
           </div>
@@ -887,7 +891,7 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
                   position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
                   color: "rgba(255,255,255,0.35)", fontWeight: 800, fontSize: 15, zIndex: 2, textAlign: "center", padding: 20,
                 }}>
-                  Сделайте первую ставку
+                  {g.firstBet}
                 </div>
               ) : strips.length === 1 ? (
                 /* Single player — large centered avatar like screenshot */
@@ -1056,27 +1060,27 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
           </div>
         </div>
 
-        {/* Footer: Игроки · N | Игра #id */}
+        {/* Footer: {g.players} · N | Игра #id */}
         <div style={{
           display: "flex", alignItems: "center", justifyContent: "space-between",
           padding: "12px 16px 14px",
         }}>
           <div style={{ fontSize: 14, fontWeight: 800, color: "#e2e8f0" }}>
-            Игроки <span style={{ color: "#64748b", fontWeight: 700 }}>·</span> {playerCount}
+            {g.players} <span style={{ color: "#64748b", fontWeight: 700 }}>·</span> {playerCount}
           </div>
           <div style={{ fontSize: 13, fontWeight: 700, color: "#64748b" }}>
-            {arena?.id != null ? `Игра #${arena.id}` : "—"}
+            {arena?.id != null ? g.gameNum(arena.id) : "—"}
           </div>
         </div>
       </div>
 
       <div style={playersCard}>
         <div style={{ fontSize: 11, fontWeight: 800, color: "#94a3b8", letterSpacing: "0.06em", marginBottom: 4 }}>
-          ИГРОКИ · {strips.length}
+          {g.players} · {strips.length}
         </div>
         <div>
           {strips.length === 0 ? (
-            <div style={{ color: "#64748b", fontSize: 13, fontWeight: 600 }}>Пока никого</div>
+            <div style={{ color: "#64748b", fontSize: 13, fontWeight: 600 }}>{g.noOneYet}</div>
           ) : strips.map((s) => {
             const nfts = s.nftStakes ?? [];
             const isNft = nfts.length > 0;
@@ -1113,7 +1117,7 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
                       overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
                     }}>
                       @{(s.username || s.telegramId).replace(/^@/, "").slice(0, 16)}
-                      {s.telegramId === telegramId ? " (вы)" : ""}
+                      {s.telegramId === telegramId ? ` ${g.you}` : ""}
                     </div>
                     <div style={{ fontSize: 12, marginTop: 2, fontWeight: 700, display: "flex", alignItems: "center", gap: 5, color: "#94a3b8" }}>
                       <span style={{ width: 7, height: 7, borderRadius: "50%", background: s.color, flexShrink: 0 }} />
@@ -1189,7 +1193,7 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
 
         {betMode === "ton" ? (
           <>
-            {/* ✎ + 3 чипа + Ва-банк */}
+            {/* ✎ + 3 чипа + {g.allIn} */}
             <div style={{ display: "flex", gap: 8, alignItems: "center", width: "100%" }}>
               <button type="button" onClick={openEdit} style={{
                 flex: "0 0 auto", width: 52, height: 52, padding: 0, fontSize: 18,
@@ -1222,12 +1226,12 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
                   background: "#12121a", border: "1px solid rgba(255,255,255,0.12)",
                   color: "#f1f5f9", whiteSpace: "nowrap", fontFamily: "inherit",
                 }}>
-                Ва-банк
+                {g.allIn}
               </button>
             </div>
             <div style={{ textAlign: "center", marginTop: 4, fontSize: 11, color: "#94a3b8", fontWeight: 600 }}>
-              Баланс: <span style={{ color: "#4ade80", fontWeight: 800 }}>{balanceTon.toFixed(2)} TON</span>
-              {meIn ? " · докид" : ""}
+              {g.balance}: <span style={{ color: "#4ade80", fontWeight: 800 }}>{balanceTon.toFixed(2)} TON</span>
+              {meIn ? ` · ${g.addOn}` : ""}
             </div>
           </>
         ) : (
@@ -1239,7 +1243,7 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
                 background: "#f1f5f9", color: "#0f172a", fontWeight: 800, fontSize: 14,
                 cursor: canBet && !busy ? "pointer" : "not-allowed", opacity: canBet && !busy ? 1 : 0.5,
               }}>
-              Выбрать гифты{selectedGiftIds.length > 1 ? ` (${selectedGiftIds.length})` : ""}
+              {g.pickGifts}{selectedGiftIds.length > 1 ? ` (${selectedGiftIds.length})` : ""}
             </button>
             <button type="button" disabled={busy || !canBet || selectedGiftIds.length === 0}
               onClick={placeGiftBet}
@@ -1253,7 +1257,7 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
               }}>
               {busy ? "…" : (
                 <>
-                  <span style={{ fontWeight: 800 }}>{meIn ? "Добавить" : "Поставить"}</span>
+                  <span style={{ fontWeight: 800 }}>{meIn ? g.addBet : g.placeBet}</span>
                   {selectedGifts.length === 1 && selectedGifts[0].imageUrl ? (
                     <img src={selectedGifts[0].imageUrl} alt="" style={{ width: 28, height: 28, borderRadius: 8, objectFit: "cover", background: "#111" }} />
                   ) : selectedGifts.length > 1 ? (
@@ -1275,14 +1279,14 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
         <div style={overlay} onClick={() => setGiftPickerOpen(false)}>
           <div style={{ ...sheet, maxHeight: "75vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <div style={{ fontWeight: 900, fontSize: 16 }}>Выбрать гифты</div>
+              <div style={{ fontWeight: 900, fontSize: 16 }}>{g.pickGifts}</div>
               <button type="button" onClick={() => setGiftPickerOpen(false)} style={{ ...iconBtn, width: 36, height: 36 }}>✕</button>
             </div>
             <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 10 }}>
-              Можно несколько. По умолчанию — самый дешёвый.
+              {g.pickGiftsHint}
             </div>
             {giftsLoading ? (
-              <div style={{ opacity: 0.7, fontSize: 13 }}>Загрузка…</div>
+              <div style={{ opacity: 0.7, fontSize: 13 }}>{g.loading}</div>
             ) : gifts.length === 0 ? (
               <div style={{ fontSize: 13 }}>Нет доступных NFT</div>
             ) : (
@@ -1387,7 +1391,7 @@ export default function ArenaGame({ telegramId, tonBalance, onBalanceChange, onC
               <div style={{ fontWeight: 900, fontSize: 16 }}>История игр</div>
               <button type="button" onClick={() => setShowHistory(false)} style={{ ...iconBtn, width: 36, height: 36 }}>✕</button>
             </div>
-            {historyLoading && <div style={{ color: "#94a3b8", fontWeight: 600 }}>Загрузка…</div>}
+            {historyLoading && <div style={{ color: "#94a3b8", fontWeight: 600 }}>{g.loading}</div>}
             {!historyLoading && history.length === 0 && <div style={{ color: "#64748b", fontWeight: 600 }}>Пока пусто</div>}
             {history.map((room) => {
               const wp = room.players?.find((p) => p.telegramId === room.winnerId);

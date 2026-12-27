@@ -1,3 +1,5 @@
+import { useLang } from "../../lib/LanguageContext";
+import { mageName, ui } from "../../lib/i18nExtra";
 import { useState } from "react";
 import { useGameStore } from "../../store/gameStore";
 import { MAGES } from "../../constants/mages";
@@ -48,6 +50,8 @@ interface MageCardProps {
 }
 
 function MageCard({ mage, owned, equipped, selectMode, onBuy, onSelect }: MageCardProps) {
+  const { lang } = useLang();
+  const u = ui(lang);
   const rs = RARITY_STYLE[mage.rarity];
   const free = mage.priceTon === 0;
 
@@ -80,7 +84,7 @@ function MageCard({ mage, owned, equipped, selectMode, onBuy, onSelect }: MageCa
               fontSize: 12, fontWeight: 800, cursor: "default", letterSpacing: 0.3,
             }}
           >
-            ⚔️ В слоте
+            {u.cards.inSlot}
           </button>
         );
       }
@@ -94,7 +98,7 @@ function MageCard({ mage, owned, equipped, selectMode, onBuy, onSelect }: MageCa
             letterSpacing: 0.3, boxShadow: "0 2px 12px rgba(16,185,129,0.35)", transition: "opacity 0.15s",
           }}
         >
-          ✔ Выбрать
+          {u.cards.select}
         </button>
       );
     }
@@ -133,7 +137,7 @@ function MageCard({ mage, owned, equipped, selectMode, onBuy, onSelect }: MageCa
       <div style={{ position: "relative", aspectRatio: "3/4", overflow: "hidden" }}>
         <img
           src={mage.image}
-          alt={mage.name}
+          alt={mageName(lang, mage.id, mage.name)}
           style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
           loading="lazy"
         />
@@ -153,7 +157,7 @@ function MageCard({ mage, owned, equipped, selectMode, onBuy, onSelect }: MageCa
             borderRadius: 20, padding: "3px 9px",
             fontSize: 9, fontWeight: 900, color: "#fff", letterSpacing: 0.5,
           }}>
-            {equipped ? "⚔️" : "✓ ЕСТЬ"}
+            {equipped ? "⚔️" : u.cards.ownedBadge}
           </div>
         )}
         <div style={{
@@ -165,7 +169,7 @@ function MageCard({ mage, owned, equipped, selectMode, onBuy, onSelect }: MageCa
             fontSize: 12, fontWeight: 800, color: "#f1f5f9",
             textAlign: "center", lineHeight: 1.2, textShadow: "0 1px 4px rgba(0,0,0,0.8)",
           }}>
-            {mage.name}
+            {mageName(lang, mage.id, mage.name)}
           </div>
         </div>
       </div>
@@ -177,7 +181,7 @@ function MageCard({ mage, owned, equipped, selectMode, onBuy, onSelect }: MageCa
       }}>
         <StatPill label="ATK" value={String(mage.atk)} />
         <div style={{ width: 1, background: "rgba(255,255,255,0.08)", alignSelf: "stretch" }} />
-        <StatPill label="Интервал" value={`${mage.interval}с`} />
+        <StatPill label={u.cards.interval} value={u.cards.sec(mage.interval)} />
         <div style={{ width: 1, background: "rgba(255,255,255,0.08)", alignSelf: "stretch" }} />
         <StatPill label="DPS" value={String(mage.baseDps)} />
       </div>
@@ -189,15 +193,20 @@ function MageCard({ mage, owned, equipped, selectMode, onBuy, onSelect }: MageCa
   );
 }
 
-const FILTERS: { key: "all" | "owned" | "rare" | "epic" | "legendary"; label: string }[] = [
-  { key: "all", label: "Все" },
-  { key: "owned", label: "Куплено" },
-  { key: "rare", label: "Rare" },
-  { key: "epic", label: "Epic" },
-  { key: "legendary", label: "Legendary" },
-];
+function getHeroFilters(u: ReturnType<typeof ui>): { key: "all" | "owned" | "rare" | "epic" | "legendary"; label: string }[] {
+  return [
+    { key: "all", label: u.cards.filterAll },
+    { key: "owned", label: u.cards.filterOwned },
+    { key: "rare", label: "Rare" },
+    { key: "epic", label: "Epic" },
+    { key: "legendary", label: "Legendary" },
+  ];
+}
 
 export default function HeroShopScreen() {
+  const { lang } = useLang();
+  const u = ui(lang);
+  const FILTERS = getHeroFilters(u);
   const setView = useGameStore((s) => s.setView);
   const ownedMages = useGameStore((s) => s.ownedMages);
   const equippedSlots = useGameStore((s) => s.equippedSlots);
@@ -241,13 +250,13 @@ export default function HeroShopScreen() {
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 17, fontWeight: 900, color: "#f1f1f8", letterSpacing: 0.5 }}>
             {selectMode
-              ? `⚔️ Слот ${(pendingSlotIndex ?? 0) + 1} — выбери мага`
-              : "⚔️ Магазин магов"}
+              ? u.cards.slotPick((pendingSlotIndex ?? 0) + 1)
+              : u.cards.shopTitle}
           </div>
           <div style={{ fontSize: 11, color: "#606080", marginTop: 2 }}>
             {selectMode
-              ? "Выбери купленного мага или купи нового"
-              : `${MAGES.length} магов · покупай для сражений с боссом`}
+              ? u.cards.slotHint
+              : u.cards.shopHint(MAGES.length)}
           </div>
         </div>
         <div style={{ fontSize: 11, color: "#fbbf24", fontWeight: 800 }}>
@@ -263,7 +272,7 @@ export default function HeroShopScreen() {
           fontSize: 12, color: "#10b981", fontWeight: 700,
           textAlign: "center", flexShrink: 0,
         }}>
-          Нажми «Выбрать» под купленным магом — он встанет в слот
+          {u.cards.tip}
         </div>
       )}
 
@@ -312,7 +321,7 @@ export default function HeroShopScreen() {
           }}>
             <div style={{ fontSize: 40 }}>🧙</div>
             <div style={{ fontSize: 14, color: "#606080", fontWeight: 700 }}>
-              {filter === "owned" ? "Нет купленных магов" : "Нет магов"}
+              {filter === "owned" ? u.cards.emptyOwned : u.cards.empty}
             </div>
             {filter === "owned" && (
               <button
@@ -323,7 +332,7 @@ export default function HeroShopScreen() {
                   color: "#fff", fontSize: 13, fontWeight: 800, cursor: "pointer",
                 }}
               >
-                Перейти в магазин →
+                {u.cards.goShop}
               </button>
             )}
           </div>

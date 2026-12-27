@@ -1,0 +1,27 @@
+name: apply-i18n-complete
+on:
+  push:
+    paths:
+      - "scripts/apply_i18n_complete.py"
+  workflow_dispatch:
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/apply_i18n_complete.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add artifacts/mini-app/src/lib/i18n.ts \
+                  artifacts/mini-app/src/lib/i18nGames.ts \
+                  artifacts/mini-app/src/pages/market.tsx \
+                  artifacts/mini-app/src/components/collection/CollectionScreen.tsx \
+                  artifacts/mini-app/src/components/hero-shop/HeroShopScreen.tsx \
+                  artifacts/mini-app/src/components/ArenaGame.tsx
+          git diff --cached --quiet && echo no-changes && exit 0
+          git commit -m "i18n: market/collection/games/cards fully localized"
+          git push

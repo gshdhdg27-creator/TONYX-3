@@ -1,6 +1,7 @@
 import type { Lang } from "./i18n";
 
 export const EN_MAP: Record<string, string> = {
+  'макс': 'max',
   ' (вы)': ' (you)',
   '(вы)': '(you)',
   'Ошибка': 'Error',

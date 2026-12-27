@@ -2,6 +2,7 @@
  * GameCard — PvP-first: Arena dual fighters, Spin wheel+hero
  */
 import type { ReactNode } from "react";
+import { useLang } from "@/lib/LanguageContext";
 import { CSS } from "./GameCardStyles";
 
 export type GameCardProps = {
@@ -90,6 +91,7 @@ export function GameCard({
   enterDelay = 0,
   disabled,
 }: GameCardProps) {
+  const { lang } = useLang();
   return (
     <button
       type="button"
@@ -121,7 +123,7 @@ export function GameCard({
       </div>
       <div className="gc-glass">
         <div className="gc-name">{name}</div>
-        {maxBet != null ? <div className="gc-max">макс {maxBet}</div> : null}
+        {maxBet != null ? <div className="gc-max">{lang === "en" ? "max" : "макс"} {maxBet}</div> : null}
       </div>
     </button>
   );

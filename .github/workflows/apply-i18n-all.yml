@@ -2,8 +2,8 @@ name: apply-i18n-all
 on:
   push:
     paths:
-      - "scripts/gen_tr_part1.txt"
-      - "scripts/gen_tr_part2.txt"
+      - "scripts/gen_tr.py"
+      - "scripts/apply_lang_wrap_v2.py"
       - "scripts/run_gen_full.sh"
   workflow_dispatch:
 jobs:

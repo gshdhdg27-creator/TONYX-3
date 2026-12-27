@@ -120,7 +120,13 @@ router.get("/game-state", async (_req: Request, res: Response) => {
       canClaim: boolean;
       requiredSec: number;
     } = null;
-    const ab = activeBattles
+    // Sync DPS if boost expired while fight still active
+    await reconcileActiveBattleDps(telegramId);
+    const activeBattles2 = await db
+      .select()
+      .from(miniBattlesTable)
+      .where(and(eq(miniBattlesTable.telegramId, telegramId), eq(miniBattlesTable.status, "active")));
+    const ab = activeBattles2
       .slice()
       .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())[0];
     if (ab) {
@@ -218,17 +224,25 @@ router.post("/claim", async (req: Request, res: Response) => {
     if (!battle) { res.status(404).json({ error: "Battle not found" }); return; }
     if (battle.status === "claimed") { res.status(400).json({ error: "Already claimed", rewards: battle.rewards }); return; }
     if (battle.status === "expired") { res.status(400).json({ error: "Battle expired" }); return; }
+    // If boost expired mid-fight, roll DPS back before kill-time check
+    await reconcileActiveBattleDps(telegramId);
+    const battleFresh = await db.select().from(miniBattlesTable).where(and(eq(miniBattlesTable.id, battleId), eq(miniBattlesTable.telegramId, telegramId))).then((r) => r[0] ?? null);
+    if (!battleFresh || battleFresh.status !== "active") {
+      res.status(400).json({ error: "Battle not active" });
+      return;
+    }
+    const battle2 = battleFresh;
     const now = Date.now();
-    const elapsedMs = now - battle.startedAt.getTime();
+    const elapsedMs = now - battle2.startedAt.getTime();
     if (elapsedMs > BATTLE_MAX_AGE_MS) {
       await db.update(miniBattlesTable).set({ status: "expired", expiredAt: new Date() }).where(eq(miniBattlesTable.id, battleId));
       res.status(400).json({ error: "Battle expired (too old)" });
       return;
     }
-    const bossLevel = battle.bossLevel as BossLevel;
+    const bossLevel = battle2.bossLevel as BossLevel;
     const boss = BOSSES[bossLevel];
-    const totalDps = Number(battle.totalDpsSnapshot);
-    const requiredSec = boss.maxHp / totalDps;
+    const totalDps = Number(battle2.totalDpsSnapshot);
+    const requiredSec = totalDps > 0 ? boss.maxHp / totalDps : Infinity;
     const minSec = requiredSec * (1 - KILL_TIME_TOLERANCE);
     if (elapsedMs / 1000 < minSec) {
       res.status(400).json({
@@ -289,8 +303,13 @@ const BOOST_DURATION_MS = 24 * 60 * 60 * 1000;
 /**
  * If user has an active boss fight, apply new DPS without resetting HP:
  * keep damage already dealt, retarget startedAt so remaining HP drains at new rate.
+ * When DPS drops (boost expired), account for boosted period until expireTime if provided.
  */
-async function applyDpsToActiveBattle(telegramId: string, newDps: number) {
+async function applyDpsToActiveBattle(
+  telegramId: string,
+  newDps: number,
+  opts?: { boostEndedAt?: number | null },
+) {
   if (newDps <= 0) return null;
   const rows = await db
     .select()
@@ -302,9 +321,24 @@ async function applyDpsToActiveBattle(telegramId: string, newDps: number) {
   const boss = BOSSES[bl];
   if (!boss) return null;
   const now = Date.now();
+  const startedMs = ab.startedAt.getTime();
   const oldDps = Number(ab.totalDpsSnapshot);
-  const elapsedSec = Math.max(0, (now - ab.startedAt.getTime()) / 1000);
-  const damageDone = Math.min(boss.maxHp, Math.max(0, oldDps * elapsedSec));
+  let damageDone: number;
+  const endAt = opts?.boostEndedAt ?? null;
+  if (
+    endAt != null &&
+    oldDps > newDps &&
+    endAt > startedMs &&
+    endAt < now
+  ) {
+    // Boosted DPS until expiry, then base DPS
+    const boostSec = Math.max(0, (endAt - startedMs) / 1000);
+    const baseSec = Math.max(0, (now - endAt) / 1000);
+    damageDone = Math.min(boss.maxHp, Math.max(0, oldDps * boostSec + newDps * baseSec));
+  } else {
+    const elapsedSec = Math.max(0, (now - startedMs) / 1000);
+    damageDone = Math.min(boss.maxHp, Math.max(0, oldDps * elapsedSec));
+  }
   const remaining = Math.max(0, boss.maxHp - damageDone);
   const newElapsedSec = damageDone / newDps;
   const newStartedAt = new Date(now - newElapsedSec * 1000);
@@ -323,6 +357,40 @@ async function applyDpsToActiveBattle(telegramId: string, newDps: number) {
     bossHpPercent,
     requiredSec,
   };
+}
+
+/** When boost expires mid-fight, snap DPS back to live (base) rate without HP jump. */
+async function reconcileActiveBattleDps(telegramId: string) {
+  const liveDps = await calcServerDps(telegramId);
+  const rows = await db
+    .select()
+    .from(miniBattlesTable)
+    .where(and(eq(miniBattlesTable.telegramId, telegramId), eq(miniBattlesTable.status, "active")));
+  const ab = rows.slice().sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())[0];
+  if (!ab) return null;
+  const oldDps = Number(ab.totalDpsSnapshot);
+  if (!(liveDps > 0) || Math.abs(oldDps - liveDps) < 1e-6) {
+    return null; // already in sync
+  }
+  const boostRow = await db
+    .select()
+    .from(miniUserBattleBoostsTable)
+    .where(eq(miniUserBattleBoostsTable.telegramId, telegramId))
+    .then((r) => r[0] ?? null);
+  const now = Date.now();
+  const startedMs = ab.startedAt.getTime();
+  // Latest boost end that falls inside this battle (for piecewise damage)
+  const ends: number[] = [];
+  if (boostRow?.boostExpiresAt) {
+    const t = boostRow.boostExpiresAt.getTime();
+    if (t > startedMs && t <= now) ends.push(t);
+  }
+  if (boostRow?.tonBoostExpiresAt) {
+    const t = boostRow.tonBoostExpiresAt.getTime();
+    if (t > startedMs && t <= now) ends.push(t);
+  }
+  const boostEndedAt = ends.length ? Math.max(...ends) : null;
+  return applyDpsToActiveBattle(telegramId, liveDps, { boostEndedAt });
 }
 
 router.post("/boost/buy", async (req: Request, res: Response) => {
@@ -515,7 +583,18 @@ router.get("/progress", async (_req: Request, res: Response) => {
       .select()
       .from(miniBattlesTable)
       .where(and(eq(miniBattlesTable.telegramId, telegramId), eq(miniBattlesTable.status, "active")));
-    const ab = rows.slice().sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())[0];
+    let ab = rows.slice().sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())[0];
+    if (!ab) {
+      res.json({ active: false, serverNow });
+      return;
+    }
+    // Boost may have expired — sync DPS snapshot back to live rate
+    await reconcileActiveBattleDps(telegramId);
+    const rows2 = await db
+      .select()
+      .from(miniBattlesTable)
+      .where(and(eq(miniBattlesTable.telegramId, telegramId), eq(miniBattlesTable.status, "active")));
+    ab = rows2.slice().sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())[0];
     if (!ab) {
       res.json({ active: false, serverNow });
       return;

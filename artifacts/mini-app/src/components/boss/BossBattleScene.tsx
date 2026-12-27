@@ -34,7 +34,7 @@ const BOSS_IMAGES: Record<number, string> = {
   5: bossDoggPrime,
 };
 
-const PARTICLE_COUNT = 140;
+const PARTICLE_COUNT = 80;
 const HEX = (c: string) => new THREE.Color(c);
 
 const ColorGradeShader = {
@@ -42,7 +42,7 @@ const ColorGradeShader = {
     tDiffuse: { value: null as THREE.Texture | null },
     uContrast: { value: 1.14 },
     uSaturation: { value: 1.22 },
-    uVignette: { value: 0.44 },
+    uVignette: { value: 0.18 },
     uTint: { value: new THREE.Color(0.06, 0.02, 0.11) },
     uBoost: { value: 0.0 },
   },
@@ -107,7 +107,7 @@ function createVolumetricShaft(color: string, length: number, radius: number): T
   const mat = new THREE.MeshBasicMaterial({
     color: HEX(color),
     transparent: true,
-    opacity: 0.12,
+    opacity: 0.05,
     depthWrite: false,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
@@ -123,110 +123,110 @@ function createVolumetricShaft(color: string, length: number, radius: number): T
 function createMage3D(tex: THREE.Texture, type: string, accent: string): THREE.Group {
   const g = new THREE.Group();
   const col = HEX(accent);
-  const dark = col.clone().multiplyScalar(0.22);
-  const mid = col.clone().multiplyScalar(0.5);
+  const dark = col.clone().multiplyScalar(0.2);
 
-  // Legs
-  const legMat = pbr({ color: dark, metalness: 0.25, roughness: 0.6 });
-  const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.28, 4, 8), legMat);
-  const legR = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.28, 4, 8), legMat);
-  legL.position.set(-0.1, 0.28, 0);
-  legR.position.set(0.1, 0.28, 0);
-  legL.name = "legL";
-  legR.name = "legR";
-  g.add(legL, legR);
-
-  // Torso (robe)
-  const torso = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.2, 0.42, 6, 12),
-    pbr({ color: dark, metalness: 0.2, roughness: 0.65, emissive: accent, emissiveIntensity: 0.15 }),
-  );
-  torso.position.y = 0.72;
-  torso.castShadow = true;
-  torso.name = "torso";
-  g.add(torso);
-
-  // Chest glow core
-  const core = new THREE.Mesh(
-    new THREE.SphereGeometry(0.06, 10, 10),
-    pbr({ color: 0xffffff, metalness: 0.2, roughness: 0.25, emissive: accent, emissiveIntensity: 1.8 }),
-  );
-  core.position.set(0, 0.78, 0.18);
-  core.name = "core";
-  g.add(core);
-
-  // Shoulders
-  const shMat = pbr({ color: mid, metalness: 0.55, roughness: 0.35, emissive: accent, emissiveIntensity: 0.25 });
-  const shL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), shMat);
-  const shR = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), shMat);
-  shL.position.set(-0.26, 0.95, 0);
-  shR.position.set(0.26, 0.95, 0);
-  g.add(shL, shR);
-
-  // Arms (animated)
-  const armMat = pbr({ color: dark, metalness: 0.25, roughness: 0.55 });
-  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.32, 4, 8), armMat);
-  const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.32, 4, 8), armMat);
-  armL.position.set(-0.32, 0.72, 0.05);
-  armR.position.set(0.32, 0.72, 0.05);
-  armL.name = "armL";
-  armR.name = "armR";
-  g.add(armL, armR);
-
-  // Head plate with PHOTO — recognizable face/art
-  const head = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.55, 0.55),
+  // Full character art as main 3D plane (looks like the card)
+  const art = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.15, 1.55),
     pbr({
       map: tex,
-      metalness: 0.1,
-      roughness: 0.5,
+      metalness: 0.05,
+      roughness: 0.65,
       emissive: accent,
-      emissiveIntensity: 0.3,
+      emissiveIntensity: 0.04,
       transparent: true,
+      side: THREE.DoubleSide,
     }),
   );
-  head.position.set(0, 1.28, 0.12);
-  head.name = "headPhoto";
-  head.castShadow = true;
-  g.add(head);
+  art.position.set(0, 0.85, 0.05);
+  art.name = "headPhoto";
+  art.castShadow = true;
+  g.add(art);
 
-  // Head back plate for thickness
-  const headBack = new THREE.Mesh(
-    new THREE.BoxGeometry(0.52, 0.52, 0.08),
-    pbr({ color: 0x12081c, metalness: 0.5, roughness: 0.4, emissive: accent, emissiveIntensity: 0.15 }),
+  // Slight depth plate behind art
+  const back = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.2, 1.6),
+    pbr({ color: 0x0c0614, metalness: 0.4, roughness: 0.5, emissive: accent, emissiveIntensity: 0.06 }),
   );
-  headBack.position.set(0, 1.28, 0.06);
-  g.add(headBack);
+  back.position.set(0, 0.85, 0.0);
+  g.add(back);
 
-  // Hood rim
-  const hood = new THREE.Mesh(
-    new THREE.TorusGeometry(0.28, 0.035, 8, 20),
-    pbr({ color: mid, metalness: 0.4, roughness: 0.4, emissive: accent, emissiveIntensity: 0.35 }),
-  );
-  hood.position.set(0, 1.28, 0.1);
-  hood.rotation.x = Math.PI / 2.2;
-  g.add(hood);
+  // Simple legs under the art for ground contact
+  const legMat = pbr({ color: dark, metalness: 0.3, roughness: 0.55 });
+  const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.22, 4, 6), legMat);
+  const legR = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.22, 4, 6), legMat);
+  legL.position.set(-0.12, 0.15, 0);
+  legR.position.set(0.12, 0.15, 0);
+  g.add(legL, legR);
 
-  // Staff in right hand
-  const staff = new THREE.Group();
-  staff.name = "staff";
-  const pole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.022, 0.028, 1.05, 8),
-    pbr({ color: 0x3b2a18, metalness: 0.65, roughness: 0.35 }),
+  // Type-specific weapon / focus
+  const weapon = new THREE.Group();
+  weapon.name = "staff";
+  if (type === "fire") {
+    // flaming sword
+    const blade = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 0.55, 0.02),
+      pbr({ color: 0xff6a00, metalness: 0.3, roughness: 0.3, emissive: 0xff4500, emissiveIntensity: 1.4 }),
+    );
+    blade.position.y = 0.35;
+    weapon.add(blade);
+    const hilt = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.08, 0.03),
+      pbr({ color: 0x222, metalness: 0.7, roughness: 0.4 }),
+    );
+    hilt.position.y = 0.05;
+    weapon.add(hilt);
+  } else if (type === "lightning") {
+    // lightning staff
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.02, 0.025, 0.9, 6),
+      pbr({ color: 0x334, metalness: 0.6, roughness: 0.35 }),
+    );
+    pole.position.y = 0.4;
+    weapon.add(pole);
+    const orb = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.1, 0),
+      pbr({ color: 0xffffaa, metalness: 0.2, roughness: 0.2, emissive: accent, emissiveIntensity: 2.0 }),
+    );
+    orb.position.y = 0.9;
+    orb.name = "gem";
+    weapon.add(orb);
+  } else if (type === "ice") {
+    // ice crystal focus
+    const crystal = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.12, 0),
+      pbr({ color: 0x99eeff, metalness: 0.1, roughness: 0.15, emissive: 0x66ccff, emissiveIntensity: 1.6 }),
+    );
+    crystal.position.y = 0.5;
+    crystal.name = "gem";
+    weapon.add(crystal);
+  } else {
+    // wind / generic orb staff
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.022, 0.85, 6),
+      pbr({ color: 0x3a2a1a, metalness: 0.5, roughness: 0.4 }),
+    );
+    pole.position.y = 0.35;
+    weapon.add(pole);
+    const orb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08, 10, 10),
+      pbr({ color: accent, metalness: 0.2, roughness: 0.25, emissive: accent, emissiveIntensity: 1.5 }),
+    );
+    orb.position.y = 0.85;
+    orb.name = "gem";
+    weapon.add(orb);
+  }
+  weapon.position.set(0.45, 0.4, 0.1);
+  g.add(weapon);
+
+  // Chest core
+  const core = new THREE.Mesh(
+    new THREE.SphereGeometry(0.05, 8, 8),
+    pbr({ color: 0xffffff, metalness: 0.1, roughness: 0.3, emissive: accent, emissiveIntensity: 1.2 }),
   );
-  pole.position.y = 0.5;
-  staff.add(pole);
-  const gem = new THREE.Mesh(
-    type === "fire" || type === "lightning"
-      ? new THREE.OctahedronGeometry(0.1, 0)
-      : new THREE.IcosahedronGeometry(0.09, 0),
-    pbr({ color: accent, metalness: 0.25, roughness: 0.2, emissive: accent, emissiveIntensity: 2.6 }),
-  );
-  gem.position.y = 1.08;
-  gem.name = "gem";
-  staff.add(gem);
-  staff.position.set(0.38, 0.35, 0.08);
-  g.add(staff);
+  core.position.set(0, 0.75, 0.12);
+  core.name = "core";
+  g.add(core);
 
   g.userData.accent = accent;
   g.userData.type = type;
@@ -278,7 +278,7 @@ function createBoss3D(tex: THREE.Texture, level: number, accent: string, dead: b
 
   // PHOTO plate on chest/face — looks like boss art
   const photo = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.7, 1.7),
+    new THREE.PlaneGeometry(2.1, 2.1),
     pbr({
       map: tex,
       metalness: 0.12,
@@ -289,14 +289,14 @@ function createBoss3D(tex: THREE.Texture, level: number, accent: string, dead: b
       opacity: dead ? 0.5 : 1,
     }),
   );
-  photo.position.set(0, 1.45, 0.72);
+  photo.position.set(0, 1.65, 0.85);
   photo.name = "bossPhoto";
   photo.castShadow = true;
   g.add(photo);
 
   // Frame around photo
   const frame = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.82, 1.82),
+    new THREE.PlaneGeometry(2.22, 2.22),
     pbr({
       color: 0x0c0614,
       metalness: 0.7,
@@ -305,7 +305,7 @@ function createBoss3D(tex: THREE.Texture, level: number, accent: string, dead: b
       emissiveIntensity: dead ? 0.06 : 0.25,
     }),
   );
-  frame.position.set(0, 1.45, 0.68);
+  frame.position.set(0, 1.65, 0.8);
   g.add(frame);
 
   // Head bulk behind photo top
@@ -439,7 +439,7 @@ export default function BossBattleScene() {
     const fill = new THREE.DirectionalLight(0x7c3aed, 0.5);
     fill.position.set(-5, 3, -2);
     scene.add(fill);
-    const bossLight = new THREE.PointLight(HEX(boss.color), 2.0, 14);
+    const bossLight = new THREE.PointLight(HEX(boss.color), 1.1, 12);
     bossLight.position.set(0, 2.6, 1.2);
     scene.add(bossLight);
 
@@ -599,7 +599,7 @@ export default function BossBattleScene() {
     // 4 + 5) Bloom + color grading
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 1.0, 0.5, 0.18);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.45, 0.35, 0.35);
     composer.addPass(bloom);
     const grade = new ShaderPass(ColorGradeShader);
     composer.addPass(grade);
@@ -668,14 +668,14 @@ export default function BossBattleScene() {
         bossPhoto.material.opacity = dead ? 0.45 : 1;
       }
 
-      bossLight.intensity = dead ? 0.3 : active ? 2.5 + Math.sin(t * 4) * 0.5 : 1.6;
+      bossLight.intensity = dead ? 0.2 : active ? 1.3 + Math.sin(t * 4) * 0.25 : 0.9;
       // volumetric pulse
       for (const shaft of [volMain, volSide, volSide2]) {
         const m = shaft.material as THREE.MeshBasicMaterial;
-        m.opacity = (active ? 0.16 : 0.09) + Math.sin(t * 2.5 + shaft.position.x) * 0.03;
+        m.opacity = (active ? 0.06 : 0.03) + Math.sin(t * 2.5 + shaft.position.x) * 0.01;
       }
       grade.uniforms.uBoost.value = THREE.MathUtils.lerp(grade.uniforms.uBoost.value, active ? 0.42 : 0, 0.05);
-      bloom.strength = active ? 1.2 : 0.78;
+      bloom.strength = active ? 0.55 : 0.32;
 
       // —— Mage combat animation ——
       for (const m of mageRigs) {
@@ -717,7 +717,7 @@ export default function BossBattleScene() {
 
         const mageVol = root.getObjectByName("mageVol") as THREE.Mesh | undefined;
         if (mageVol?.material instanceof THREE.MeshBasicMaterial) {
-          mageVol.material.opacity = active ? 0.14 + Math.sin(t * 4) * 0.04 : 0.05;
+          mageVol.material.opacity = active ? 0.06 + Math.sin(t * 4) * 0.02 : 0.02;
         }
 
         if (active && !dead && now >= m.nextShot) {
@@ -759,7 +759,7 @@ export default function BossBattleScene() {
 
       if (active) {
         grade.uniforms.uContrast.value = 1.12 + (1 - hp / 100) * 0.18;
-        grade.uniforms.uVignette.value = 0.4 + (1 - hp / 100) * 0.28;
+        grade.uniforms.uVignette.value = 0.15 + (1 - hp / 100) * 0.1;
       }
 
       ring.rotation.z = t * 0.12;

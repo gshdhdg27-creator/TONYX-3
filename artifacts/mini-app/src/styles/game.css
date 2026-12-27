@@ -621,3 +621,52 @@
   color: #e9d5ff;
   text-shadow: 0 0 10px rgba(168,85,247,0.8);
 }
+
+
+/* ─── VIDEO BOSS ARENA ───────────────────────────────── */
+.boss-arena-video {
+  display: flex;
+  flex-direction: column;
+  min-height: 280px;
+  height: 46vh;
+  max-height: 420px;
+  background: #08040f;
+  overflow: hidden;
+}
+.boss-video-wrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  width: 100%;
+  background: #000;
+}
+.boss-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.boss-arena-video .boss-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+}
+.boss-death-banner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  font-size: 22px;
+  font-weight: 900;
+  color: #fde68a;
+  text-shadow: 0 0 24px rgba(251,191,36,0.9), 0 2px 8px #000;
+  pointer-events: none;
+  animation: boss-victory-pop 0.6s ease-out;
+}
+@keyframes boss-victory-pop {
+  0% { transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
+  70% { transform: translate(-50%, -50%) scale(1.08); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}

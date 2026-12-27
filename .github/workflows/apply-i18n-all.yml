@@ -1,0 +1,24 @@
+name: apply-i18n-all
+on:
+  push:
+    paths:
+      - "scripts/gen_tr.py"
+      - "scripts/apply_lang_wrap_v2.py"
+      - "scripts/run_i18n_all.sh"
+  workflow_dispatch:
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/run_i18n_all.sh
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add artifacts/mini-app/src
+          git diff --cached --quiet && echo no-changes && exit 0
+          git commit -m "i18n: full EN map + wrap all user screens"
+          git push

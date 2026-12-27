@@ -1,0 +1,23 @@
+name: write-i18n-extra
+on:
+  push:
+    paths:
+      - "scripts/write_i18n_extra_a.txt"
+      - "scripts/write_i18n_extra_b.txt"
+      - "scripts/run_write_i18n_extra.py"
+  workflow_dispatch:
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/run_write_i18n_extra.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add artifacts/mini-app/src/lib/i18nExtra.ts
+          git diff --cached --quiet && exit 0
+          git commit -m "i18n: add i18nExtra.ts"
+          git push

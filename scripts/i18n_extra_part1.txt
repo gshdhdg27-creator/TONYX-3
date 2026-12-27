@@ -1,0 +1,65 @@
+import type { Lang } from "./i18n";
+
+/** Boss display names by language */
+export const BOSS_NAMES: Record<Lang, Record<number, string>> = {
+  ru: {
+    1: "Теневой Щенок",
+    2: "Яростный Пёс",
+    3: "Инферно Пёс",
+    4: "Штормовой Пёс",
+    5: "Босс Пёс Прайм",
+  },
+  en: {
+    1: "Shadow Pup",
+    2: "Rage Dog",
+    3: "Inferno Dog",
+    4: "Storm Dog",
+    5: "Boss Dog Prime",
+  },
+};
+
+export function bossName(lang: Lang, level: number, fallback?: string): string {
+  return BOSS_NAMES[lang][level] ?? fallback ?? `Boss ${level}`;
+}
+
+/** Mage display names */
+export const MAGE_NAMES: Record<Lang, Record<string, string>> = {
+  ru: {
+    "wind-whisperer": "Шёпот Ветра",
+    "storm-weaver": "Ткач Бури",
+    "frost-weaver": "Ткач Мороза",
+    "pyreclastic-arcanist": "Пирокластический Арканист",
+    "aether-scholar": "Эфирный Учёный",
+    "elara-void-weaver": "Элара, Ткачиха Пустоты",
+    "aethel-thunderlord": "Этель, Повелитель Грома",
+    "korvin-thunderclap": "Корвин, Громовой Удар",
+    "kaeleda-void-dancer": "Каэледа, Танцовщица Пустоты",
+    "kalen-inferno-blaze": "Кален, Инферно",
+    "silas-starsinger": "Сайлас, Звёздный Певец",
+    "lyra-cosmic-weaver": "Лира, Космическая Ткачиха",
+    "aethel-abyss-weaver": "Этель, Ткач Бездны",
+    "solaris-chronos-shaper": "Солярис, Ваятель Хроноса",
+    "lyra-emerald-chronomancer": "Лира, Изумрудный Хрономант",
+  },
+  en: {
+    "wind-whisperer": "Wind Whisperer",
+    "storm-weaver": "Storm Weaver",
+    "frost-weaver": "Frost Weaver",
+    "pyreclastic-arcanist": "Pyreclastic Arcanist",
+    "aether-scholar": "Aether Scholar",
+    "elara-void-weaver": "Elara, Void Weaver",
+    "aethel-thunderlord": "Aethel, Thunderlord",
+    "korvin-thunderclap": "Korvin, Thunderclap",
+    "kaeleda-void-dancer": "Kaeleda, Void Dancer",
+    "kalen-inferno-blaze": "Kalen, Inferno Blaze",
+    "silas-starsinger": "Silas, Starsinger",
+    "lyra-cosmic-weaver": "Lyra, Cosmic Weaver",
+    "aethel-abyss-weaver": "Aethel, Abyss Weaver",
+    "solaris-chronos-shaper": "Solaris, Chronos Shaper",
+    "lyra-emerald-chronomancer": "Lyra, Emerald Chronomancer",
+  },
+};
+
+export function mageName(lang: Lang, id: string, fallback?: string): string {
+  return MAGE_NAMES[lang][id] ?? fallback ?? id;
+}

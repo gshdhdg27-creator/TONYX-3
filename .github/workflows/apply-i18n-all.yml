@@ -2,8 +2,9 @@ name: apply-i18n-all
 on:
   push:
     paths:
-      - "scripts/chunks/**"
-      - "scripts/run_full_i18n.py"
+      - "scripts/gen_tr_part1.txt"
+      - "scripts/gen_tr_part2.txt"
+      - "scripts/run_gen_full.sh"
   workflow_dispatch:
 jobs:
   patch:
@@ -12,7 +13,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/run_full_i18n.py
+      - run: bash scripts/run_gen_full.sh
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"

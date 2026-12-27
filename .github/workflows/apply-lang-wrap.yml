@@ -2,7 +2,9 @@ name: apply-lang-wrap
 on:
   push:
     paths:
-      - "scripts/apply_lang_wrap.py"
+      - "scripts/lang_wrap_a.txt"
+      - "scripts/lang_wrap_b.txt"
+      - "scripts/run_lang_wrap.sh"
   workflow_dispatch:
 jobs:
   patch:
@@ -11,7 +13,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/apply_lang_wrap.py
+      - run: bash scripts/run_lang_wrap.sh
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"

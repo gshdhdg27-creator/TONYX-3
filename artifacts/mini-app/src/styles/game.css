@@ -589,9 +589,9 @@
 .boss-arena-webgl {
   display: flex;
   flex-direction: column;
-  min-height: 260px;
-  height: 42vh;
-  max-height: 380px;
+  min-height: 300px;
+  height: 48vh;
+  max-height: 420px;
   background: radial-gradient(ellipse at 50% 30%, #1a0a2e 0%, #07040f 70%);
 }
 .boss-webgl-mount {

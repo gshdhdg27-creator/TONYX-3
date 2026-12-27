@@ -7,9 +7,9 @@ import {
   type InventoryCollection,
 } from "@/lib/inventoryApi";
 import { haptic, hapticNotify } from "@/lib/telegram";
-import {
 import { useLang } from "@/lib/LanguageContext";
 import { giftTitle, ui } from "@/lib/i18nExtra";
+import {
   getInventoryCache,
   setInventoryCache,
   refreshInventoryInBackground,

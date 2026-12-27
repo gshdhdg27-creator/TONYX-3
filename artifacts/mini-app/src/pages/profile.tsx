@@ -108,9 +108,8 @@ type ActivePanel = null | "topup" | "withdraw" | "inventory" | "referrals";
 type TopupStep = "idle" | "verifying" | "credited" | "timeout";
 
 export default function ProfilePage() {
-  const { lang } = useLang();
-  const { telegramId, username, firstName, photoUrl } = useTelegram();
   const { t, lang, setLang } = useLang();
+  const { telegramId, username, firstName, photoUrl } = useTelegram();
   const qc = useQueryClient();
   const [activePanel, setActivePanel] = useState<ActivePanel>(null);
   const [showLangPicker, setShowLangPicker] = useState(false);

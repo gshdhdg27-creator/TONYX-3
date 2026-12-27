@@ -1,0 +1,22 @@
+name: fix-games-lang-dup
+on:
+  push:
+    paths:
+      - "scripts/fix_games_lang_dup.py"
+  workflow_dispatch:
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/fix_games_lang_dup.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add artifacts/mini-app/src/pages/games/index.tsx
+          git diff --cached --quiet && echo no-changes && exit 0
+          git commit -m "fix: games/index duplicate lang declaration"
+          git push

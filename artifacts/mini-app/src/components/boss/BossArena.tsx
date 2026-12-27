@@ -1,5 +1,7 @@
 import { useGameStore } from "../../store/gameStore";
 import { BOSSES } from "../../constants/bosses";
+import { useLang } from "../../lib/LanguageContext";
+import { bossName } from "../../lib/i18nExtra";
 
 import shadowDogg    from "@assets/v4d96_1782562379031.jpg";
 import rageDogg      from "@assets/E0PG6_1782562379030.jpg";
@@ -16,6 +18,7 @@ const BOSS_IMAGES: Record<number, string> = {
 };
 
 export default function BossArena() {
+  const { lang } = useLang();
   const bossLevel     = useGameStore((s) => s.selectedBossLevel);
   const bossAnimState = useGameStore((s) => s.bossAnimState);
   const bossRespawnAt = useGameStore((s) => s.bossRespawnAt);
@@ -35,12 +38,12 @@ export default function BossArena() {
         }}
       />
       <div className="boss-name" style={bossIsDead ? { color: "#f87171", opacity: 0.7 } : {}}>
-        {boss.name}{bossIsDead ? " 💀" : ""}
+        {bossName(lang, bossLevel, boss.name)}{bossIsDead ? " 💀" : ""}
       </div>
       <img
         className="boss-img"
         src={BOSS_IMAGES[bossLevel]}
-        alt={boss.name}
+        alt={bossName(lang, bossLevel, boss.name)}
         data-state={bossIsDead ? "idle" : bossAnimState}
         style={{
           filter: bossIsDead

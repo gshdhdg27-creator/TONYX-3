@@ -384,6 +384,8 @@ type MageRig = {
   nextShot: number;
   attackT: number;
   light: THREE.PointLight;
+  targetPos: THREE.Vector3;
+  walking: boolean;
 };
 
 export default function BossBattleScene() {
@@ -410,12 +412,12 @@ export default function BossBattleScene() {
     const h = Math.max(el.clientHeight || 280, 240);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x1a1028);
-    scene.fog = new THREE.FogExp2(0x1a1028, 0.018);
+    scene.background = new THREE.Color(0x2a1a40);
+    scene.fog = new THREE.FogExp2(0x2a1a40, 0.012);
 
-    const camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 50);
-    camera.position.set(0, 2.4, 5.4);
-    camera.lookAt(0, 1.0, 0);
+    const camera = new THREE.PerspectiveCamera(50, w / h, 0.1, 40);
+    camera.position.set(0, 2.2, 5.0);
+    camera.lookAt(0, 0.9, 0.5);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -426,38 +428,38 @@ export default function BossBattleScene() {
     renderer.setSize(w, h);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.45;
+    renderer.toneMappingExposure = 1.85;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     el.appendChild(renderer.domElement);
 
-    // Bright, clear lighting
-    scene.add(new THREE.AmbientLight(0xc8d4ff, 0.85));
-    const key = new THREE.DirectionalLight(0xfff8e8, 2.4);
-    key.position.set(2, 12, 5);
+    // Very bright lighting so everything is visible
+    scene.add(new THREE.AmbientLight(0xffffff, 1.15));
+    const key = new THREE.DirectionalLight(0xfff5e6, 3.2);
+    key.position.set(1, 14, 6);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0xa78bfa, 0.9);
-    fill.position.set(-5, 6, 2);
+    const fill = new THREE.DirectionalLight(0xc4b5fd, 1.4);
+    fill.position.set(-6, 7, 3);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xff8c42, 0.8);
-    rim.position.set(0, 3, -5);
+    const rim = new THREE.DirectionalLight(0xffa040, 1.1);
+    rim.position.set(0, 4, -4);
     scene.add(rim);
 
-    const bossLight = new THREE.PointLight(HEX(boss.color), 3.5, 12);
-    bossLight.position.set(0, 2.4, 0.8);
+    const bossLight = new THREE.PointLight(HEX(boss.color), 4.5, 14);
+    bossLight.position.set(0, 2.6, 1.0);
     scene.add(bossLight);
 
     // Solid floor (no heavy reflector)
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(5.5, 48),
       new THREE.MeshStandardMaterial({
-        color: 0x2a1a3a,
-        metalness: 0.45,
-        roughness: 0.4,
-        emissive: 0x2a1540,
-        emissiveIntensity: 0.25,
+        color: 0x3a2550,
+        metalness: 0.35,
+        roughness: 0.45,
+        emissive: 0x3a2060,
+        emissiveIntensity: 0.4,
       }),
     );
     floor.rotation.x = -Math.PI / 2;
@@ -529,34 +531,33 @@ export default function BossBattleScene() {
       const mtex = loader.load(cfg.image || "/mages/frost-weaver.jpg");
       mtex.colorSpace = THREE.SRGBColorSpace;
 
-      const angle = (i / Math.max(n - 1, 1)) * Math.PI * 0.55 - Math.PI * 0.275;
-      const radius = 3.1;
-      const x = Math.sin(angle) * radius;
-      const z = Math.cos(angle) * radius * 0.55 + 1.8;
+      const angle = (i / Math.max(n - 1, 1)) * Math.PI * 0.6 - Math.PI * 0.3;
+      const radius = 2.8;
+      const targetX = Math.sin(angle) * radius;
+      const targetZ = Math.cos(angle) * radius * 0.6 + 1.6;
 
       const root = new THREE.Group();
-      root.position.set(x, 0, z);
+      // Start further back for walk-in
+      root.position.set(targetX * 1.8, 0, targetZ + 2.5);
       root.lookAt(0, 1.0, 0);
       scene.add(root);
 
-      // Always try GLB for now (we have one good model)
+      // Always try GLB
       gltfLoader.load(
         "/models/fire_mage.glb",
         (gltf) => {
           const model = gltf.scene;
-          // Normalize size
           const box = new THREE.Box3().setFromObject(model);
           const size = new THREE.Vector3();
           box.getSize(size);
           const maxDim = Math.max(size.x, size.y, size.z);
-          const target = 1.7;
-          model.scale.setScalar(target / maxDim);
-          // Center on ground
+          const targetH = 1.65;
+          model.scale.setScalar(targetH / maxDim);
           box.setFromObject(model);
           const center = new THREE.Vector3();
           box.getCenter(center);
           model.position.sub(center);
-          model.position.y += size.y * (target / maxDim) * 0.5;
+          model.position.y += (size.y * (targetH / maxDim)) * 0.5;
           model.traverse((c) => {
             if ((c as THREE.Mesh).isMesh) {
               const mesh = c as THREE.Mesh;
@@ -568,33 +569,34 @@ export default function BossBattleScene() {
         },
         undefined,
         () => {
-          // Fallback photo plane standing upright
           const plane = new THREE.Mesh(
-            new THREE.PlaneGeometry(0.9, 1.5),
+            new THREE.PlaneGeometry(0.85, 1.45),
             new THREE.MeshStandardMaterial({
               map: mtex,
               transparent: true,
               side: THREE.DoubleSide,
-              roughness: 0.5,
+              roughness: 0.4,
               emissive: HEX(accent),
-              emissiveIntensity: 0.1,
+              emissiveIntensity: 0.15,
             }),
           );
-          plane.position.y = 0.75;
+          plane.position.y = 0.72;
           root.add(plane);
         },
       );
 
-      const light = new THREE.PointLight(HEX(accent), 2.8, 8);
-      light.position.set(x, 1.4, z - 0.3);
+      const light = new THREE.PointLight(HEX(accent), 3.2, 9);
+      light.position.set(targetX, 1.5, targetZ - 0.2);
       scene.add(light);
 
       mageRigs.push({
         root,
         color: HEX(accent),
-        nextShot: performance.now() + 300 + i * 180,
+        nextShot: performance.now() + 800 + i * 220,
         attackT: 0,
         light,
+        targetPos: new THREE.Vector3(targetX, 0, targetZ),
+        walking: true,
       });
     }
 
@@ -664,7 +666,7 @@ export default function BossBattleScene() {
     // 4 + 5) Bloom + color grading
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.18, 0.5, 0.6);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.12, 0.55, 0.7);
     composer.addPass(bloom);
     const grade = new ShaderPass(ColorGradeShader);
     composer.addPass(grade);
@@ -718,22 +720,42 @@ export default function BossBattleScene() {
       // —— Mage combat animation ——
       for (const m of mageRigs) {
         const root = m.root;
-        root.position.y = Math.sin(t * 2.8 + root.position.x * 0.5) * 0.04;
 
-        if (m.attackT > 0) {
-          m.attackT = Math.max(0, m.attackT - dt);
-          const k = Math.sin((1 - m.attackT / 0.3) * Math.PI);
-          root.position.z += -k * 0.15;
+        // Walk in when battle starts
+        if (active && m.walking) {
+          const dist = root.position.distanceTo(m.targetPos);
+          if (dist > 0.15) {
+            const dir = m.targetPos.clone().sub(root.position).normalize();
+            root.position.addScaledVector(dir, 1.6 * dt);
+            root.lookAt(0, 1.0, 0);
+            root.position.y = Math.abs(Math.sin(t * 8)) * 0.06;
+          } else {
+            m.walking = false;
+            root.position.copy(m.targetPos);
+            root.lookAt(0, 1.0, 0);
+          }
+        } else if (!active) {
+          root.position.y = Math.sin(t * 1.5 + root.position.x) * 0.03;
         }
 
-        m.light.intensity = active ? 1.6 + Math.sin(t * 4.5) * 0.3 : 0.5;
+        if (!m.walking && active && !dead) {
+          root.position.y = Math.sin(t * 2.6 + root.position.x * 0.4) * 0.035;
 
-        if (active && !dead && now >= m.nextShot) {
-          m.attackT = 0.3;
-          const from = root.position.clone().add(new THREE.Vector3(0, 1.1, -0.1));
-          spawnOrb(from, hitTarget, m.color);
-          m.nextShot = now + Math.max(180, 900 / Math.max(1, store.battle.totalDps / 20));
+          if (m.attackT > 0) {
+            m.attackT = Math.max(0, m.attackT - dt);
+            const k = Math.sin((1 - m.attackT / 0.28) * Math.PI);
+            root.position.z -= k * 0.12;
+          }
+
+          if (now >= m.nextShot) {
+            m.attackT = 0.28;
+            const from = root.position.clone().add(new THREE.Vector3(0, 1.05, -0.05));
+            spawnOrb(from, hitTarget, m.color);
+            m.nextShot = now + Math.max(200, 850 / Math.max(1, store.battle.totalDps / 22));
+          }
         }
+
+        m.light.intensity = active ? 2.8 + Math.sin(t * 4) * 0.4 : 0.7;
       }
 
       // Particles

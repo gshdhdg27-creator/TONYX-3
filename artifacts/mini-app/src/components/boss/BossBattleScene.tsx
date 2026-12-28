@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
@@ -497,10 +498,12 @@ export default function BossBattleScene() {
     bossRoot.position.set(0, 0, -0.35);
     scene.add(bossRoot);
 
-    // Mages 3D + photos
+    // Mages 3D + photos + optional real GLB
     const mageRigs: MageRig[] = [];
     const slotIds = equippedSlots.filter(Boolean) as string[];
     const n = Math.min(slotIds.length, 5);
+    const gltfLoader = new GLTFLoader();
+
     for (let i = 0; i < n; i++) {
       const mid = slotIds[i];
       const cfg = MAGES.find((m) => m.id === mid);
@@ -509,16 +512,52 @@ export default function BossBattleScene() {
       const mtex = loader.load(cfg.image || "/mages/frost-weaver.jpg");
       mtex.colorSpace = THREE.SRGBColorSpace;
       mtex.anisotropy = maxAniso;
-      const root = createMage3D(mtex, cfg.type || "wind", accent);
+
       const tpos = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
+      const root = new THREE.Group();
       root.position.set(tpos * 2.2, 0, 2.65);
       root.lookAt(0, 1.3, -0.3);
       root.rotation.y += Math.PI;
       scene.add(root);
+
+      // Try real GLB for fire-type (the model we have)
+      const isFire = (cfg.type || "").toLowerCase().includes("fire") || (cfg.type || "").toLowerCase().includes("inferno") || i === 0;
+      if (isFire) {
+        gltfLoader.load(
+          "/models/fire_mage.glb",
+          (gltf) => {
+            const model = gltf.scene;
+            model.scale.setScalar(0.85);
+            model.position.set(0, 0, 0);
+            model.traverse((c) => {
+              if ((c as THREE.Mesh).isMesh) {
+                const mesh = c as THREE.Mesh;
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                if (mesh.material) {
+                  const mat = mesh.material as THREE.MeshStandardMaterial;
+                  if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
+                  mat.needsUpdate = true;
+                }
+              }
+            });
+            root.add(model);
+          },
+          undefined,
+          () => {
+            // fallback to photo plane
+            const fallback = createMage3D(mtex, cfg.type || "wind", accent);
+            root.add(fallback);
+          },
+        );
+      } else {
+        const fallback = createMage3D(mtex, cfg.type || "wind", accent);
+        root.add(fallback);
+      }
+
       const light = new THREE.PointLight(HEX(accent), 1.0, 4.5);
       light.position.set(tpos * 2.2, 1.3, 2.5);
       scene.add(light);
-      // small volumetric shaft from staff
       const shaft = createVolumetricShaft(accent, 1.6, 0.25);
       shaft.position.set(0.38, 2.0, 0.1);
       shaft.rotation.x = Math.PI;

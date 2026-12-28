@@ -410,12 +410,12 @@ export default function BossBattleScene() {
     const h = Math.max(el.clientHeight || 280, 240);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0a0612);
-    scene.fog = new THREE.FogExp2(0x0a0612, 0.025);
+    scene.background = new THREE.Color(0x1a1028);
+    scene.fog = new THREE.FogExp2(0x1a1028, 0.018);
 
-    const camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 60);
-    camera.position.set(0, 2.8, 6.2);
-    camera.lookAt(0, 1.1, 0);
+    const camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 50);
+    camera.position.set(0, 2.4, 5.4);
+    camera.lookAt(0, 1.0, 0);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -426,38 +426,38 @@ export default function BossBattleScene() {
     renderer.setSize(w, h);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.45;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     el.appendChild(renderer.domElement);
 
-    // Clean lighting
-    scene.add(new THREE.AmbientLight(0x8899cc, 0.45));
-    const key = new THREE.DirectionalLight(0xfff4e0, 1.6);
-    key.position.set(3, 10, 4);
+    // Bright, clear lighting
+    scene.add(new THREE.AmbientLight(0xc8d4ff, 0.85));
+    const key = new THREE.DirectionalLight(0xfff8e8, 2.4);
+    key.position.set(2, 12, 5);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0x6a5acd, 0.4);
-    fill.position.set(-4, 4, -2);
+    const fill = new THREE.DirectionalLight(0xa78bfa, 0.9);
+    fill.position.set(-5, 6, 2);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xff6b35, 0.5);
-    rim.position.set(0, 2, -6);
+    const rim = new THREE.DirectionalLight(0xff8c42, 0.8);
+    rim.position.set(0, 3, -5);
     scene.add(rim);
 
-    const bossLight = new THREE.PointLight(HEX(boss.color), 2.2, 10);
-    bossLight.position.set(0, 2.2, 0.5);
+    const bossLight = new THREE.PointLight(HEX(boss.color), 3.5, 12);
+    bossLight.position.set(0, 2.4, 0.8);
     scene.add(bossLight);
 
     // Solid floor (no heavy reflector)
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(5.5, 48),
       new THREE.MeshStandardMaterial({
-        color: 0x120a1c,
-        metalness: 0.6,
-        roughness: 0.35,
-        emissive: 0x1a0a2e,
-        emissiveIntensity: 0.15,
+        color: 0x2a1a3a,
+        metalness: 0.45,
+        roughness: 0.4,
+        emissive: 0x2a1540,
+        emissiveIntensity: 0.25,
       }),
     );
     floor.rotation.x = -Math.PI / 2;
@@ -585,7 +585,7 @@ export default function BossBattleScene() {
         },
       );
 
-      const light = new THREE.PointLight(HEX(accent), 1.4, 5);
+      const light = new THREE.PointLight(HEX(accent), 2.8, 8);
       light.position.set(x, 1.4, z - 0.3);
       scene.add(light);
 
@@ -664,7 +664,7 @@ export default function BossBattleScene() {
     // 4 + 5) Bloom + color grading
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.32, 0.4, 0.5);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.18, 0.5, 0.6);
     composer.addPass(bloom);
     const grade = new ShaderPass(ColorGradeShader);
     composer.addPass(grade);

@@ -1,21 +1,22 @@
-Models mapping (temporary):
-hero_1.glb  -> wind-whisperer
-hero_2.glb  -> storm-weaver
-hero_3.glb  -> frost-weaver
-hero_4.glb  -> pyreclastic-arcanist
-hero_5.glb  -> aether-scholar
-hero_6.glb  -> elara-void-weaver
-hero_7.glb  -> aethel-thunderlord
-hero_8.glb  -> korvin-thunderclap
-hero_9.glb  -> kaeleda-void-dancer
-hero_10.glb -> kalen-inferno-blaze
-hero_11.glb -> silas-starsinger
-hero_12.glb -> lyra-cosmic-weaver
-hero_13.glb -> aethel-abyss-weaver
-hero_14.glb -> solaris-chronos-shaper
-hero_15.glb -> lyra-emerald-chronomancer
-hero_16.glb -> boss level 1
-hero_17.glb -> boss level 2
-hero_18.glb -> boss level 3
-hero_19.glb -> boss level 4
-hero_20.glb -> boss level 5
+Models remapped in numeric upload order:
+hero_1.glb  = imageto3d (1)  -> wind-whisperer
+hero_2.glb  = imageto3d (2)  -> storm-weaver
+hero_3.glb  = imageto3d (3)  -> frost-weaver
+hero_4.glb  = imageto3d (4)  -> pyreclastic-arcanist
+hero_5.glb  = imageto3d (5)  -> aether-scholar
+hero_6.glb  = imageto3d (6)  -> elara-void-weaver
+hero_7.glb  = imageto3d (7)  -> aethel-thunderlord
+hero_8.glb  = imageto3d (8)  -> korvin-thunderclap
+hero_9.glb  = imageto3d (9)  -> kaeleda-void-dancer
+hero_10.glb = imageto3d (10) -> kalen-inferno-blaze
+hero_11.glb = imageto3d (11) -> silas-starsinger
+hero_12.glb = imageto3d (12) -> lyra-cosmic-weaver
+hero_13.glb = imageto3d (13) -> aethel-abyss-weaver
+hero_14.glb = imageto3d (14) -> solaris-chronos-shaper
+hero_15.glb = imageto3d (15) -> lyra-emerald-chronomancer
+hero_16.glb = imageto3d (16) -> boss 1
+hero_17.glb = imageto3d (17) -> boss 2
+hero_18.glb = imageto3d (21) -> boss 3
+hero_19.glb = imageto3d (22) -> boss 4
+hero_20.glb = imageto3d (23) -> boss 5
+hero_21.glb = imageto3d.glb   -> extra

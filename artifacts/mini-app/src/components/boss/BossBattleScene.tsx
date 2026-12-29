@@ -20,6 +20,16 @@ import { MAGES } from "../../constants/mages";
 import { useLang } from "../../lib/LanguageContext";
 import { bossName } from "../../lib/i18nExtra";
 
+const modelCache = new Map<string, THREE.Group>();
+const gltfLoaderGlobal = new GLTFLoader();
+function preloadModel(url: string) {
+  if (modelCache.has(url)) return;
+  gltfLoaderGlobal.load(url, (gltf) => {
+    modelCache.set(url, gltf.scene);
+  });
+}
+
+
 import shadowDogg from "@assets/v4d96_1782562379031.jpg";
 import rageDogg from "@assets/E0PG6_1782562379030.jpg";
 import infernoDogg from "@assets/N9BAm_1782562379029.jpg";
@@ -407,6 +417,19 @@ export default function BossBattleScene() {
     const el = mountRef.current;
     if (!el) return;
 
+    // Preload all models so switching bosses is instant
+    const allUrls = [
+      ...Object.values({
+        1: "/models/hero_16.glb", 2: "/models/hero_17.glb", 3: "/models/hero_18.glb",
+        4: "/models/hero_19.glb", 5: "/models/hero_20.glb",
+      }),
+      "/models/hero_1.glb","/models/hero_2.glb","/models/hero_3.glb","/models/hero_4.glb",
+      "/models/hero_5.glb","/models/hero_6.glb","/models/hero_7.glb","/models/hero_8.glb",
+      "/models/hero_9.glb","/models/hero_10.glb","/models/hero_11.glb","/models/hero_12.glb",
+      "/models/hero_13.glb","/models/hero_14.glb","/models/hero_15.glb",
+    ];
+    allUrls.forEach(preloadModel);
+
     const w = el.clientWidth || 320;
     const h = Math.max(el.clientHeight || 280, 240);
 
@@ -427,18 +450,18 @@ export default function BossBattleScene() {
     renderer.setSize(w, h);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.35;
+    renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     el.appendChild(renderer.domElement);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 1.85));
-    const key = new THREE.DirectionalLight(0xfff8f0, 3.8);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+    const key = new THREE.DirectionalLight(0xfff8f0, 1.8);
     key.position.set(4, 16, 8);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0xe8f0ff, 1.6);
+    const fill = new THREE.DirectionalLight(0xe8f0ff, 0.7);
     fill.position.set(-8, 10, 4);
     scene.add(fill);
     const rim = new THREE.DirectionalLight(0xffe0c0, 0.9);
@@ -540,35 +563,38 @@ export default function BossBattleScene() {
 
     // Boss model — stands at the far side, facing the gate
     const bossModelPath = BOSS_MODELS[bossLevel] || "/models/hero_16.glb";
-    gltfLoader.load(
-      bossModelPath,
-      (gltf) => {
-        const model = gltf.scene;
-        const box = new THREE.Box3().setFromObject(model);
-        const size = new THREE.Vector3();
-        box.getSize(size);
-        const maxDim = Math.max(size.x, size.y, size.z);
-        const targetH = 2.6;
-        model.scale.setScalar(targetH / maxDim);
-        box.setFromObject(model);
-        const center = new THREE.Vector3();
-        box.getCenter(center);
-        model.position.sub(center);
-        model.position.y += (size.y * (targetH / maxDim)) * 0.5;
-        model.position.set(0, model.position.y, -3.2);
-        model.rotation.y = 0; // face the heroes (who come from +Z)
-        model.traverse((c) => {
-          if ((c as THREE.Mesh).isMesh) {
-            const mesh = c as THREE.Mesh;
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
-          }
-        });
-        scene.add(model);
-      },
-      undefined,
-      () => {},
-    );
+    const placeBoss = (src: THREE.Object3D) => {
+      const model = src.clone(true);
+      const box = new THREE.Box3().setFromObject(model);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const maxDim = Math.max(size.x, size.y, size.z);
+      const targetH = 2.6;
+      model.scale.setScalar(targetH / maxDim);
+      box.setFromObject(model);
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+      model.position.sub(center);
+      model.position.y += (size.y * (targetH / maxDim)) * 0.5;
+      model.position.set(0, model.position.y, -3.2);
+      model.rotation.y = Math.PI;
+      model.traverse((c) => {
+        if ((c as THREE.Mesh).isMesh) {
+          const mesh = c as THREE.Mesh;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+        }
+      });
+      scene.add(model);
+    };
+    if (modelCache.has(bossModelPath)) {
+      placeBoss(modelCache.get(bossModelPath)!);
+    } else {
+      gltfLoader.load(bossModelPath, (gltf) => {
+        modelCache.set(bossModelPath, gltf.scene);
+        placeBoss(gltf.scene);
+      });
+    }
 
     // Mages — start outside the gate, walk in when battle starts
     const mageRigs: MageRig[] = [];
@@ -594,33 +620,36 @@ export default function BossBattleScene() {
       scene.add(root);
 
       const modelPath = MAGE_MODELS[mid] || "/models/hero_1.glb";
-      gltfLoader.load(
-        modelPath,
-        (gltf) => {
-          const model = gltf.scene;
-          const box = new THREE.Box3().setFromObject(model);
-          const size = new THREE.Vector3();
-          box.getSize(size);
-          const maxDim = Math.max(size.x, size.y, size.z);
-          const targetH = 1.55;
-          model.scale.setScalar(targetH / maxDim);
-          box.setFromObject(model);
-          const center = new THREE.Vector3();
-          box.getCenter(center);
-          model.position.sub(center);
-          model.position.y += (size.y * (targetH / maxDim)) * 0.5;
-          model.traverse((c) => {
-            if ((c as THREE.Mesh).isMesh) {
-              const mesh = c as THREE.Mesh;
-              mesh.castShadow = true;
-              mesh.receiveShadow = true;
-            }
-          });
-          root.add(model);
-        },
-        undefined,
-        () => {},
-      );
+      const placeMage = (src: THREE.Object3D) => {
+        const model = src.clone(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z);
+        const targetH = 1.55;
+        model.scale.setScalar(targetH / maxDim);
+        box.setFromObject(model);
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        model.position.sub(center);
+        model.position.y += (size.y * (targetH / maxDim)) * 0.5;
+        model.traverse((c) => {
+          if ((c as THREE.Mesh).isMesh) {
+            const mesh = c as THREE.Mesh;
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+          }
+        });
+        root.add(model);
+      };
+      if (modelCache.has(modelPath)) {
+        placeMage(modelCache.get(modelPath)!);
+      } else {
+        gltfLoader.load(modelPath, (gltf) => {
+          modelCache.set(modelPath, gltf.scene);
+          placeMage(gltf.scene);
+        });
+      }
 
       const light = new THREE.PointLight(HEX(accent), 2.4, 8);
       light.position.set(startX, 1.4, startZ);

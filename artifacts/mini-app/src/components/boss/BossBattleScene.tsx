@@ -636,7 +636,7 @@ export default function BossBattleScene() {
       const size = new THREE.Vector3();
       box.getSize(size);
       const maxDim = Math.max(size.x, size.y, size.z);
-      const targetH = 2.6;
+      const targetH = 3.2;
       model.scale.setScalar(targetH / maxDim);
       box.setFromObject(model);
       const center = new THREE.Vector3();
@@ -693,7 +693,7 @@ export default function BossBattleScene() {
         const size = new THREE.Vector3();
         box.getSize(size);
         const maxDim = Math.max(size.x, size.y, size.z);
-        const targetH = 1.55;
+        const targetH = 1.8;
         model.scale.setScalar(targetH / maxDim);
         box.setFromObject(model);
         const center = new THREE.Vector3();
@@ -861,21 +861,21 @@ export default function BossBattleScene() {
         camera.lookAt(0, 1.2, 2);
       } else if (cinematicPhase === 1) {
         // Follow entry
-        camera.position.lerp(new THREE.Vector3(0, 2.2, 6.5 - phaseTime * 0.4), 0.09);
+        camera.position.lerp(new THREE.Vector3(0, 2.6, 8.0), 0.06);
         camera.lookAt(0, 1.4, -1);
-        if (phaseTime > 2.2) { cinematicPhase = 2; phaseTime = 0; whiteFlash = 1; }
+        if (phaseTime > 1.8) { cinematicPhase = 3; phaseTime = 0; }
       } else if (cinematicPhase === 2) {
         // White flash
         whiteFlash = Math.max(0, whiteFlash - dt * 0.8);
         if (phaseTime > 1.1) { cinematicPhase = 3; phaseTime = 0; }
       } else {
         // Side view: heroes left, boss right
-        camera.position.lerp(new THREE.Vector3(-4.5, 2.4, 1.2), 0.07);
+        camera.position.lerp(new THREE.Vector3(-3.5, 2.2, 2.0), 0.05);
         camera.lookAt(0.5, 1.3, -1);
       }
 
       // Apply white flash via grade
-      grade.uniforms.uBoost.value = whiteFlash * 1.4;
+      grade.uniforms.uBoost.value = 0;
       grade.uniforms.uTint.value.set(whiteFlash * 0.8, whiteFlash * 0.8, whiteFlash * 0.9);
 
       // —— Mage combat animation (sequential entry) ——

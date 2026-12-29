@@ -436,38 +436,43 @@ export default function BossBattleScene() {
 
     const scene = new THREE.Scene();
     // Procedural stone texture (PBR-style albedo + roughness variation)
-    function makeStoneTexture(size = 256) {
+    function makeStoneTexture(size = 512) {
       const c = document.createElement("canvas");
       c.width = c.height = size;
       const ctx = c.getContext("2d")!;
-      // Base sandstone
-      ctx.fillStyle = "#c4b08a";
+      // Base
+      ctx.fillStyle = "#b8a078";
       ctx.fillRect(0, 0, size, size);
-      // Block variation
-      for (let i = 0; i < 80; i++) {
-        const x = Math.random() * size;
-        const y = Math.random() * size;
-        const w = 20 + Math.random() * 40;
-        const h = 12 + Math.random() * 28;
-        const g = 160 + Math.random() * 40;
-        ctx.fillStyle = `rgb(${g},${g-15},${g-30})`;
-        ctx.globalAlpha = 0.35;
-        ctx.fillRect(x, y, w, h);
+      // Multi-scale noise blocks
+      for (let layer = 0; layer < 3; layer++) {
+        const count = 40 + layer * 30;
+        const alpha = 0.18 - layer * 0.04;
+        for (let i = 0; i < count; i++) {
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          const w = 15 + Math.random() * (50 - layer * 10);
+          const h = 10 + Math.random() * (35 - layer * 8);
+          const n = 140 + Math.random() * 50 - layer * 10;
+          ctx.fillStyle = `rgba(${n},${n-12},${n-28},${alpha})`;
+          ctx.fillRect(x, y, w, h);
+        }
       }
-      ctx.globalAlpha = 1;
-      // Mortar lines
-      ctx.strokeStyle = "rgba(90,70,50,0.4)";
-      ctx.lineWidth = 1.5;
-      for (let y = 0; y < size; y += 28) {
+      // Mortar grid with offset
+      ctx.strokeStyle = "rgba(70,55,40,0.55)";
+      ctx.lineWidth = 2;
+      const rowH = 32;
+      for (let y = 0; y < size; y += rowH) {
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
-      }
-      for (let x = 0; x < size; x += 36) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, size); ctx.stroke();
+        const offset = (y / rowH) % 2 === 0 ? 0 : 18;
+        for (let x = offset; x < size; x += 42) {
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + rowH); ctx.stroke();
+        }
       }
       const tex = new THREE.CanvasTexture(c);
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(4, 3);
+      tex.repeat.set(3, 2.5);
       tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
       return tex;
     }
     const stoneMap = makeStoneTexture();

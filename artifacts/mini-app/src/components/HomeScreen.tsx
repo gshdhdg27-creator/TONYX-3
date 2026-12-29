@@ -110,11 +110,11 @@ export default function HomeScreen() {
   return (
     <>
       <div className="game-root">
-        <BossArena key={battleBossLevel || 1} />
+        <BossArena />
 
         <div style={{ padding: "4px 16px 2px" }}>
           <HpBar
-            hp={bossIsDead ? 0 : battleIsHere ? bossHpPercent : 100}
+            hp={bossIsDead ? 0 : battleIsHere ? ((window as any).__cinematicDone ? bossHpPercent : 100) : 100}
             maxHp={boss.maxHp}
             bossName={bossName(lang, bossLevel, boss.name)}
           />

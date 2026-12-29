@@ -677,7 +677,7 @@ export default function BossBattleScene() {
       // Spread across the gate entrance
       const spread = (i - (n - 1) / 2) * 1.15;
       const startX = spread;
-      const startZ = 9.2; // outside
+      const startZ = 6.5; // near gate
       const targetX = spread * 0.7;
       const targetZ = 0.6; // inside, facing boss
 
@@ -857,8 +857,8 @@ export default function BossBattleScene() {
       // Camera sequence
       if (cinematicPhase === 0) {
         // Outside, behind heroes
-        camera.position.lerp(new THREE.Vector3(0, 2.8, 10.5), 0.08);
-        camera.lookAt(0, 1.2, 2);
+        camera.position.lerp(new THREE.Vector3(0, 3.5, 9.0), 0.1);
+        camera.lookAt(0, 1.5, 0);
       } else if (cinematicPhase === 1) {
         // Follow entry
         camera.position.lerp(new THREE.Vector3(0, 2.6, 8.0), 0.06);
@@ -875,8 +875,8 @@ export default function BossBattleScene() {
       }
 
       // Apply white flash via grade
-      grade.uniforms.uBoost.value = 0;
-      grade.uniforms.uTint.value.set(whiteFlash * 0.8, whiteFlash * 0.8, whiteFlash * 0.9);
+      grade.uniforms.uBoost.value = 0; // no flash
+      grade.uniforms.uTint.value.set(0, 0, 0);
 
       // —— Mage combat animation (sequential entry) ——
       mageRigs.forEach((m, idx) => {

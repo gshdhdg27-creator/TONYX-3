@@ -14,7 +14,6 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
-import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { useGameStore } from "../../store/gameStore";
 import { BOSSES } from "../../constants/bosses";
 import { MAGES } from "../../constants/mages";
@@ -444,24 +443,6 @@ export default function BossBattleScene() {
     scene.add(fill);
     const rim = new THREE.DirectionalLight(0xffe0c0, 0.9);
     rim.position.set(0, 6, -6);
-    scene.add(rim);
-    renderer.toneMappingExposure = 1.85;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    el.appendChild(renderer.domElement);
-
-    // Very bright lighting so everything is visible
-    scene.add(new THREE.AmbientLight(0xffffff, 1.15));
-    const key = new THREE.DirectionalLight(0xfff5e6, 3.2);
-    key.position.set(1, 14, 6);
-    key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
-    scene.add(key);
-    const fill = new THREE.DirectionalLight(0xc4b5fd, 1.4);
-    fill.position.set(-6, 7, 3);
-    scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xffa040, 1.1);
-    rim.position.set(0, 4, -4);
     scene.add(rim);
 
     const bossLight = new THREE.PointLight(HEX(boss.color), 4.5, 14);

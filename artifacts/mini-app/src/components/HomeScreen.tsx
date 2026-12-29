@@ -110,7 +110,7 @@ export default function HomeScreen() {
     <>
       <div className="game-root">
         <BossLevelSelect />
-        <BossArena />
+        <BossArena key={bossLevel} />
 
         <div style={{ padding: "4px 16px 2px" }}>
           <HpBar

@@ -834,7 +834,6 @@ export default function BossBattleScene() {
       window.removeEventListener("resize", onResize);
       composer.dispose();
       renderer.dispose();
-      floorGeo.dispose();
       orbGeo.dispose();
       if (renderer.domElement.parentElement === el) el.removeChild(renderer.domElement);
     };

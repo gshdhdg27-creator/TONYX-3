@@ -231,6 +231,15 @@ export default function HomeScreen() {
               >
                 🚀 Boost
               </button>
+              {battleActive && (
+                <button
+                  className="btn"
+                  style={{ flex: 0.8, background: "#7f1d1d", color: "#fecaca", fontSize: 12 }}
+                  onClick={() => useGameStore.getState().resetBattle()}
+                >
+                  Сброс
+                </button>
+              )}
             </div>
           </div>
         )}

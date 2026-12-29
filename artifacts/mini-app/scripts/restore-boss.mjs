@@ -23,11 +23,13 @@ try {
   if (!content.includes("export default function BossBattleScene")) {
     throw new Error("restored content missing export");
   }
-  // Boss at z=-3.2, heroes at +Z. GLB models face local -Z → Math.PI looks at heroes.
-  content = content.replace(/model\.rotation\.y\s*=\s*0\s*;/g, "model.rotation.y = Math.PI;");
-  content = content.replace(/model\.rotation\.y\s*=\s*Math\.PI\s*;/g, "model.rotation.y = Math.PI;");
+  // Force boss yaw to +90° (user: not that way, rotate 90 degrees)
+  content = content.replace(
+    /model\.rotation\.y\s*=\s*[^;]+;/g,
+    "model.rotation.y = Math.PI / 2;"
+  );
   writeFileSync(out, content);
-  console.log("restore-boss: wrote", content.length, "bytes ->", out, "(boss faces +Z / heroes)");
+  console.log("restore-boss: wrote", content.length, "bytes ->", out, "(boss yaw Math.PI/2)");
 } catch (e) {
   console.error("restore-boss FAILED", e);
   process.exit(1);

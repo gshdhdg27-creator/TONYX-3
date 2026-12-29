@@ -380,8 +380,10 @@ export const useGameStore = create<GameStore>()(
           requiredSec: 0,
           view: "home",
         });
-        // Re-sync to confirm server state
+        // Hard re-sync
         try { await get().syncFromServer(); } catch {}
+        // Force page reload to kill any stale state
+        setTimeout(() => { window.location.reload(); }, 300);
       },
 
       setBossAnimState: (state) => set({ bossAnimState: state }),

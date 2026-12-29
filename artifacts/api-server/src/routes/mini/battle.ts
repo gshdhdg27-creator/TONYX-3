@@ -639,8 +639,7 @@ router.post("/battle/reset", async (req, res) => {
   try {
     const telegramId = getTelegramId(req);
     if (!telegramId) { res.status(401).json({ error: "Unauthorized" }); return; }
-    await db.update(miniBattlesTable)
-      .set({ status: "expired", expiredAt: new Date() })
+    await db.delete(miniBattlesTable)
       .where(and(eq(miniBattlesTable.telegramId, telegramId), eq(miniBattlesTable.status, "active")));
     res.json({ ok: true });
   } catch (err) {

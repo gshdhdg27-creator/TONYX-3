@@ -451,74 +451,76 @@ export default function BossBattleScene() {
     bossLight.position.set(0, 2.6, 1.0);
     scene.add(bossLight);
 
-    // Solid floor (no heavy reflector)
+    // ── Coliseum floor ──
     const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(5.5, 48),
+      new THREE.CircleGeometry(7.2, 64),
       new THREE.MeshStandardMaterial({
-        color: 0x3a2550,
-        metalness: 0.35,
-        roughness: 0.45,
-        emissive: 0x3a2060,
-        emissiveIntensity: 0.4,
+        color: 0x4a3a2a,
+        metalness: 0.15,
+        roughness: 0.75,
+        emissive: 0x2a1a10,
+        emissiveIntensity: 0.15,
       }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
 
+    // Arena ring
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(2.4, 2.65, 48),
+      new THREE.RingGeometry(4.8, 5.1, 64),
       new THREE.MeshStandardMaterial({
-        color: 0x3a2060,
-        metalness: 0.85,
-        roughness: 0.2,
-        emissive: HEX(boss.color),
-        emissiveIntensity: 0.45,
+        color: 0xc9a227,
+        metalness: 0.6,
+        roughness: 0.35,
+        emissive: 0x8a6a20,
+        emissiveIntensity: 0.3,
       }),
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.015;
+    ring.position.y = 0.02;
     scene.add(ring);
 
-    const pedestal = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.1, 1.3, 0.18, 32),
+    // Outer wall (coliseum)
+    const wall = new THREE.Mesh(
+      new THREE.CylinderGeometry(7.4, 7.4, 2.2, 48, 1, true),
       new THREE.MeshStandardMaterial({
-        color: 0x1a1028,
-        metalness: 0.7,
-        roughness: 0.3,
-        emissive: HEX(boss.color),
-        emissiveIntensity: 0.35,
+        color: 0x3a2a1a,
+        metalness: 0.2,
+        roughness: 0.8,
+        side: THREE.DoubleSide,
       }),
     );
-    pedestal.position.y = 0.09;
-    pedestal.receiveShadow = true;
-    scene.add(pedestal);
+    wall.position.y = 1.1;
+    scene.add(wall);
+
+    // Gate (two doors that open)
+    const gateMat = new THREE.MeshStandardMaterial({
+      color: 0x6a5a40,
+      metalness: 0.5,
+      roughness: 0.4,
+      emissive: 0x3a2a10,
+      emissiveIntensity: 0.2,
+    });
+    const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.0, 0.12), gateMat);
+    leftDoor.position.set(-0.75, 1.0, 6.8);
+    scene.add(leftDoor);
+    const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.0, 0.12), gateMat);
+    rightDoor.position.set(0.75, 1.0, 6.8);
+    scene.add(rightDoor);
 
     const loader = new THREE.TextureLoader();
     const gltfLoader = new GLTFLoader();
     const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
-    // Boss: photo on a better vertical plane + glow
-    const bossTex = loader.load(BOSS_IMAGES[bossLevel]);
-    bossTex.colorSpace = THREE.SRGBColorSpace;
-    bossTex.anisotropy = maxAniso;
-    const bossPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.4, 2.4),
-      new THREE.MeshStandardMaterial({
-        map: bossTex,
-        transparent: true,
-        roughness: 0.6,
-        metalness: 0.1,
-        emissive: HEX(boss.color),
-        emissiveIntensity: 0.25,
-        side: THREE.DoubleSide,
-      }),
-    );
-    bossPlane.position.set(0, 1.35, -0.2);
-    bossPlane.name = "bossPhoto";
-    scene.add(bossPlane);
+    const BOSS_MODELS: Record<number, string> = {
+      1: "/models/hero_16.glb",
+      2: "/models/hero_17.glb",
+      3: "/models/hero_18.glb",
+      4: "/models/hero_19.glb",
+      5: "/models/hero_20.glb",
+    };
 
-    // Model map: mage id -> glb path
     const MAGE_MODELS: Record<string, string> = {
       "wind-whisperer": "/models/hero_1.glb",
       "storm-weaver": "/models/hero_2.glb",
@@ -536,15 +538,8 @@ export default function BossBattleScene() {
       "solaris-chronos-shaper": "/models/hero_14.glb",
       "lyra-emerald-chronomancer": "/models/hero_15.glb",
     };
-    const BOSS_MODELS: Record<number, string> = {
-      1: "/models/hero_16.glb",
-      2: "/models/hero_17.glb",
-      3: "/models/hero_18.glb",
-      4: "/models/hero_19.glb",
-      5: "/models/hero_20.glb",
-    };
 
-    // Boss model
+    // Boss model — stands at the far side, facing the gate
     const bossModelPath = BOSS_MODELS[bossLevel] || "/models/hero_16.glb";
     gltfLoader.load(
       bossModelPath,
@@ -554,14 +549,15 @@ export default function BossBattleScene() {
         const size = new THREE.Vector3();
         box.getSize(size);
         const maxDim = Math.max(size.x, size.y, size.z);
-        const targetH = 2.4;
+        const targetH = 2.6;
         model.scale.setScalar(targetH / maxDim);
         box.setFromObject(model);
         const center = new THREE.Vector3();
         box.getCenter(center);
         model.position.sub(center);
         model.position.y += (size.y * (targetH / maxDim)) * 0.5;
-        model.position.z = -0.3;
+        model.position.set(0, model.position.y, -3.2);
+        model.rotation.y = Math.PI; // face the gate
         model.traverse((c) => {
           if ((c as THREE.Mesh).isMesh) {
             const mesh = c as THREE.Mesh;
@@ -570,16 +566,12 @@ export default function BossBattleScene() {
           }
         });
         scene.add(model);
-        // hide the old photo plane
-        bossPlane.visible = false;
       },
       undefined,
-      () => {
-        // keep photo plane if model fails
-      },
+      () => {},
     );
 
-    // Mages — real GLB per hero
+    // Mages — start outside the gate, walk in when battle starts
     const mageRigs: MageRig[] = [];
     const slotIds = equippedSlots.filter(Boolean) as string[];
     const n = Math.min(slotIds.length, 5);
@@ -589,17 +581,17 @@ export default function BossBattleScene() {
       const cfg = MAGES.find((m) => m.id === mid);
       if (!cfg) continue;
       const accent = cfg.attackColor || "#ff6b35";
-      const mtex = loader.load(cfg.image || "/mages/frost-weaver.jpg");
-      mtex.colorSpace = THREE.SRGBColorSpace;
 
-      const angle = (i / Math.max(n - 1, 1)) * Math.PI * 0.6 - Math.PI * 0.3;
-      const radius = 2.8;
-      const targetX = Math.sin(angle) * radius;
-      const targetZ = Math.cos(angle) * radius * 0.6 + 1.6;
+      // Spread across the gate entrance
+      const spread = (i - (n - 1) / 2) * 1.15;
+      const startX = spread;
+      const startZ = 9.2; // outside
+      const targetX = spread * 0.7;
+      const targetZ = 1.8; // inside, facing boss
 
       const root = new THREE.Group();
-      root.position.set(targetX * 1.8, 0, targetZ + 2.5);
-      root.lookAt(0, 1.0, 0);
+      root.position.set(startX, 0, startZ);
+      root.lookAt(0, 1.0, -3);
       scene.add(root);
 
       const modelPath = MAGE_MODELS[mid] || "/models/hero_1.glb";
@@ -611,7 +603,7 @@ export default function BossBattleScene() {
           const size = new THREE.Vector3();
           box.getSize(size);
           const maxDim = Math.max(size.x, size.y, size.z);
-          const targetH = 1.65;
+          const targetH = 1.55;
           model.scale.setScalar(targetH / maxDim);
           box.setFromObject(model);
           const center = new THREE.Vector3();
@@ -628,35 +620,21 @@ export default function BossBattleScene() {
           root.add(model);
         },
         undefined,
-        () => {
-          const plane = new THREE.Mesh(
-            new THREE.PlaneGeometry(0.85, 1.45),
-            new THREE.MeshStandardMaterial({
-              map: mtex,
-              transparent: true,
-              side: THREE.DoubleSide,
-              roughness: 0.4,
-              emissive: HEX(accent),
-              emissiveIntensity: 0.15,
-            }),
-          );
-          plane.position.y = 0.72;
-          root.add(plane);
-        },
+        () => {},
       );
 
-      const light = new THREE.PointLight(HEX(accent), 3.2, 9);
-      light.position.set(targetX, 1.5, targetZ - 0.2);
+      const light = new THREE.PointLight(HEX(accent), 2.4, 8);
+      light.position.set(startX, 1.4, startZ);
       scene.add(light);
 
       mageRigs.push({
         root,
         color: HEX(accent),
-        nextShot: performance.now() + 800 + i * 220,
+        nextShot: performance.now() + 1200 + i * 280,
         attackT: 0,
         light,
         targetPos: new THREE.Vector3(targetX, 0, targetZ),
-        walking: true,
+        walking: false,
       });
     }
 
@@ -759,19 +737,10 @@ export default function BossBattleScene() {
       const anim = store.bossAnimState;
 
       // —— Boss fight animation ——
-      const bob = Math.sin(t * (active ? 2.8 : 1.2)) * (active ? 0.04 : 0.02);
-      let shake = 0;
-      if (active && !dead) {
-        if (anim === "stomp" || anim === "rage" || anim === "roar" || anim === "fire_breath") {
-          shake = Math.sin(t * 18) * 0.06;
-        }
-      }
-      bossPlane.position.x = shake;
-      bossPlane.position.y = 1.35 + bob;
-      if (bossPlane.material instanceof THREE.MeshStandardMaterial) {
-        bossPlane.material.emissiveIntensity = dead ? 0.05 : active ? 0.35 + Math.sin(t * 4) * 0.12 : 0.22;
-        bossPlane.material.opacity = dead ? 0.5 : 1;
-      }
+      // Open gates when battle starts
+      const gateTarget = active ? 2.4 : 0.75;
+      leftDoor.position.x = THREE.MathUtils.lerp(leftDoor.position.x, -gateTarget, 0.05);
+      rightDoor.position.x = THREE.MathUtils.lerp(rightDoor.position.x, gateTarget, 0.05);
 
       bossLight.intensity = dead ? 0.3 : active ? 2.4 + Math.sin(t * 3.5) * 0.4 : 1.6;
       grade.uniforms.uBoost.value = THREE.MathUtils.lerp(grade.uniforms.uBoost.value, active ? 0.25 : 0, 0.05);
@@ -782,17 +751,20 @@ export default function BossBattleScene() {
         const root = m.root;
 
         // Walk in when battle starts
+        if (active && !m.walking && root.position.distanceTo(m.targetPos) > 0.3) {
+          m.walking = true;
+        }
         if (active && m.walking) {
           const dist = root.position.distanceTo(m.targetPos);
           if (dist > 0.15) {
             const dir = m.targetPos.clone().sub(root.position).normalize();
             root.position.addScaledVector(dir, 1.6 * dt);
-            root.lookAt(0, 1.0, 0);
+            root.lookAt(0, 1.0, -3);
             root.position.y = Math.abs(Math.sin(t * 8)) * 0.06;
           } else {
             m.walking = false;
             root.position.copy(m.targetPos);
-            root.lookAt(0, 1.0, 0);
+            root.lookAt(0, 1.0, -3);
           }
         } else if (!active) {
           root.position.y = Math.sin(t * 1.5 + root.position.x) * 0.03;

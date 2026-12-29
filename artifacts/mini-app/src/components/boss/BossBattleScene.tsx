@@ -777,6 +777,16 @@ export default function BossBattleScene() {
     let phaseTime = 0;
     let whiteFlash = 0;
 
+    // If battle is already running when we mount, skip the intro
+    const initialActive = useGameStore.getState().battle.active &&
+                          useGameStore.getState().battleBossLevel === bossLevel;
+    if (initialActive) {
+      cinematicPhase = 3;
+      phaseTime = 10;
+      camera.position.set(-4.5, 2.4, 1.2);
+      camera.lookAt(0.5, 1.3, -1);
+    }
+
     const animate = (now: number) => {
       raf = requestAnimationFrame(animate);
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -793,18 +803,18 @@ export default function BossBattleScene() {
       phaseTime += dt;
 
       // Gate open
-      const gateTarget = (cinematicPhase >= 1) ? 3.2 : 0.55;
+      const gateTarget = (cinematicPhase >= 1 || initialActive) ? 3.2 : 0.55;
       leftDoor.position.x = THREE.MathUtils.lerp(leftDoor.position.x, -gateTarget, 0.04);
       rightDoor.position.x = THREE.MathUtils.lerp(rightDoor.position.x, gateTarget, 0.04);
 
       // Camera sequence
       if (cinematicPhase === 0) {
         // Outside, behind heroes
-        camera.position.lerp(new THREE.Vector3(0, 2.8, 10.5), 0.03);
+        camera.position.lerp(new THREE.Vector3(0, 2.8, 10.5), 0.08);
         camera.lookAt(0, 1.2, 2);
       } else if (cinematicPhase === 1) {
         // Follow entry
-        camera.position.lerp(new THREE.Vector3(0, 2.2, 6.5 - phaseTime * 0.4), 0.04);
+        camera.position.lerp(new THREE.Vector3(0, 2.2, 6.5 - phaseTime * 0.4), 0.09);
         camera.lookAt(0, 1.4, -1);
         if (phaseTime > 2.2) { cinematicPhase = 2; phaseTime = 0; whiteFlash = 1; }
       } else if (cinematicPhase === 2) {
@@ -813,7 +823,7 @@ export default function BossBattleScene() {
         if (phaseTime > 1.1) { cinematicPhase = 3; phaseTime = 0; }
       } else {
         // Side view: heroes left, boss right
-        camera.position.lerp(new THREE.Vector3(-4.5, 2.4, 1.2), 0.025);
+        camera.position.lerp(new THREE.Vector3(-4.5, 2.4, 1.2), 0.07);
         camera.lookAt(0.5, 1.3, -1);
       }
 

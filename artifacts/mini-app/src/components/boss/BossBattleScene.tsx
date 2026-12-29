@@ -590,16 +590,16 @@ export default function BossBattleScene() {
     // Gate frame + doors
     const frameMat = new THREE.MeshPhysicalMaterial({ color: 0x8a7048, roughness: 0.6 });
     const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.6, 0.3), frameMat);
-    frameL.position.set(-1.9, 1.5, 11.0);
+    frameL.position.set(-1.9, 1.5, 12.5);
     scene.add(frameL);
     const frameR = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.6, 0.3), frameMat);
-    frameR.position.set(1.9, 1.5, 11.0);
+    frameR.position.set(1.9, 1.5, 12.5);
     scene.add(frameR);
     const frameTop = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 0.3), frameMat);
-    frameTop.position.set(0, 4.2, 11.0);
+    frameTop.position.set(0, 4.2, 12.5);
     scene.add(frameTop);
     const interior = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 4.5), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }));
-    interior.position.set(0, 2.2, 10.6);
+    interior.position.set(0, 2.2, 12.0);
     scene.add(interior);
 
     // Big wooden door that swings open to the side
@@ -611,7 +611,7 @@ export default function BossBattleScene() {
     });
     // Door pivot group (hinge on the left)
     const doorPivot = new THREE.Group();
-    doorPivot.position.set(-2.2, 0, 11.2);
+    doorPivot.position.set(-2.2, 0, 12.8);
     scene.add(doorPivot);
     const bigDoor = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.8, 0.35), doorMat);
     bigDoor.position.set(2.1, 1.9, 0);

@@ -495,6 +495,7 @@ export default function BossBattleScene() {
     scene.add(pedestal);
 
     const loader = new THREE.TextureLoader();
+    const gltfLoader = new GLTFLoader();
     const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
     // Boss: photo on a better vertical plane + glow
@@ -517,11 +518,71 @@ export default function BossBattleScene() {
     bossPlane.name = "bossPhoto";
     scene.add(bossPlane);
 
-    // Mages — real GLB when available
+    // Model map: mage id -> glb path
+    const MAGE_MODELS: Record<string, string> = {
+      "wind-whisperer": "/models/hero_1.glb",
+      "storm-weaver": "/models/hero_2.glb",
+      "frost-weaver": "/models/hero_3.glb",
+      "pyreclastic-arcanist": "/models/hero_4.glb",
+      "aether-scholar": "/models/hero_5.glb",
+      "elara-void-weaver": "/models/hero_6.glb",
+      "aethel-thunderlord": "/models/hero_7.glb",
+      "korvin-thunderclap": "/models/hero_8.glb",
+      "kaeleda-void-dancer": "/models/hero_9.glb",
+      "kalen-inferno-blaze": "/models/hero_10.glb",
+      "silas-starsinger": "/models/hero_11.glb",
+      "lyra-cosmic-weaver": "/models/hero_12.glb",
+      "aethel-abyss-weaver": "/models/hero_13.glb",
+      "solaris-chronos-shaper": "/models/hero_14.glb",
+      "lyra-emerald-chronomancer": "/models/hero_15.glb",
+    };
+    const BOSS_MODELS: Record<number, string> = {
+      1: "/models/hero_16.glb",
+      2: "/models/hero_17.glb",
+      3: "/models/hero_18.glb",
+      4: "/models/hero_19.glb",
+      5: "/models/hero_20.glb",
+    };
+
+    // Boss model
+    const bossModelPath = BOSS_MODELS[bossLevel] || "/models/hero_16.glb";
+    gltfLoader.load(
+      bossModelPath,
+      (gltf) => {
+        const model = gltf.scene;
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z);
+        const targetH = 2.4;
+        model.scale.setScalar(targetH / maxDim);
+        box.setFromObject(model);
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        model.position.sub(center);
+        model.position.y += (size.y * (targetH / maxDim)) * 0.5;
+        model.position.z = -0.3;
+        model.traverse((c) => {
+          if ((c as THREE.Mesh).isMesh) {
+            const mesh = c as THREE.Mesh;
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+          }
+        });
+        scene.add(model);
+        // hide the old photo plane
+        bossPlane.visible = false;
+      },
+      undefined,
+      () => {
+        // keep photo plane if model fails
+      },
+    );
+
+    // Mages — real GLB per hero
     const mageRigs: MageRig[] = [];
     const slotIds = equippedSlots.filter(Boolean) as string[];
     const n = Math.min(slotIds.length, 5);
-    const gltfLoader = new GLTFLoader();
 
     for (let i = 0; i < n; i++) {
       const mid = slotIds[i];
@@ -537,14 +598,13 @@ export default function BossBattleScene() {
       const targetZ = Math.cos(angle) * radius * 0.6 + 1.6;
 
       const root = new THREE.Group();
-      // Start further back for walk-in
       root.position.set(targetX * 1.8, 0, targetZ + 2.5);
       root.lookAt(0, 1.0, 0);
       scene.add(root);
 
-      // Always try GLB
+      const modelPath = MAGE_MODELS[mid] || "/models/hero_1.glb";
       gltfLoader.load(
-        "/models/fire_mage.glb",
+        modelPath,
         (gltf) => {
           const model = gltf.scene;
           const box = new THREE.Box3().setFromObject(model);

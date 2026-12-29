@@ -67,7 +67,8 @@ export default function HomeScreen() {
 
   const [, setTick] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 100);
+    // Only update once per second — 100ms was causing constant re-renders and lag
+    const id = setInterval(() => setTick((t) => t + 1), 1000);
     return () => clearInterval(id);
   }, []);
 

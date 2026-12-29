@@ -31,7 +31,7 @@ const initialState: GameState = {
   view: "loading",
   balances: { ton: 0, tonyx: 0 },
   selectedBossLevel: 1,
-  battleBossLevel: null,
+  battleBossLevel: null, selectedBossLevel: 1,
   bossRespawnAt: {},
   reviveAdProgress: {},
   battle: {
@@ -291,7 +291,7 @@ export const useGameStore = create<GameStore>()(
           set({
             battle: { ...battle, active: false, bossHpPercent: 0 },
             view: "chest",
-            battleBossLevel: null,
+            battleBossLevel: null, selectedBossLevel: 1,
           });
           return;
         }
@@ -323,7 +323,7 @@ export const useGameStore = create<GameStore>()(
             battleStartedAtServer: null,
             claiming: false,
             view: "chest",
-            battleBossLevel: null,
+            battleBossLevel: null, selectedBossLevel: 1,
           });
         } catch (e) {
           const msg = e instanceof Error ? e.message : "Claim failed";
@@ -370,7 +370,7 @@ export const useGameStore = create<GameStore>()(
         set({
           battle: { ...initialState.battle, totalDps: dps, active: false, battleStartedAt: null },
           activeBattleId: null,
-          battleBossLevel: null,
+          battleBossLevel: null, selectedBossLevel: 1,
           battleStartedAtServer: null,
           bossMaxHp: 0,
           requiredSec: 0,

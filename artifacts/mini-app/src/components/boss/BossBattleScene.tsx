@@ -439,8 +439,8 @@ export default function BossBattleScene() {
     scene.fog = new THREE.FogExp2(0xe8dcc8, 0.008);
 
     const camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 50);
-    camera.position.set(0, 2.8, 11.0);
-    camera.lookAt(0, 1.5, 6);
+    camera.position.set(0, 2.4, 10.2);
+    camera.lookAt(0, 1.4, 7.2);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: false,
@@ -544,9 +544,12 @@ export default function BossBattleScene() {
     const frameTop = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 0.3), frameMat);
     frameTop.position.set(0, 2.55, 7.3);
     scene.add(frameTop);
+    const interior = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.6), new THREE.MeshBasicMaterial({ color: 0x0a0806 }));
+    interior.position.set(0, 1.3, 7.1);
+    scene.add(interior);
 
     const gateMat = new THREE.MeshStandardMaterial({
-      color: 0x3a2010,
+      color: 0x1a1008,
       metalness: 0.25,
       roughness: 0.55,
       emissive: 0x2a1a08,

@@ -857,7 +857,7 @@ export default function BossBattleScene() {
       // Camera sequence
       if (cinematicPhase === 0) {
         // Outside, behind heroes
-        camera.position.lerp(new THREE.Vector3(0, 2.8, 14.5), 0.12);
+        camera.position.lerp(new THREE.Vector3(0, 3.0, 15.5), 0.1);
         camera.lookAt(0, 1.4, 6.5);
       } else if (cinematicPhase === 1) {
         // Follow entry

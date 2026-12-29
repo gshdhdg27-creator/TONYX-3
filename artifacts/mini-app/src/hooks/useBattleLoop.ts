@@ -2,8 +2,8 @@ import { useEffect, useRef } from "react";
 import { useGameStore } from "../store/gameStore";
 import { battleApi } from "../lib/battleApi";
 
-const TICK_MS = 100;
-const SERVER_SYNC_MS = 5000;
+const TICK_MS = 50;
+const SERVER_SYNC_MS = 2000;
 
 /**
  * Battle HP is driven by server-anchored time (performance.now + offset).

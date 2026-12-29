@@ -481,8 +481,8 @@ export default function BossBattleScene() {
     scene.fog = new THREE.FogExp2(0xe8dcc8, 0.008);
 
     const camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 50);
-    camera.position.set(0, 2.4, 13.5);
-    camera.lookAt(0, 1.5, 7.2);
+    camera.position.set(0, 2.8, 15.0);
+    camera.lookAt(0, 1.6, 6.5);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: false,
@@ -874,26 +874,28 @@ export default function BossBattleScene() {
 
       // Camera sequence
       if (cinematicPhase === 0) {
-        // Outside, behind heroes
-        camera.position.lerp(new THREE.Vector3(0, 2.4, 13.5), 0.1);
-        camera.lookAt(0, 1.5, 7.2);
+        // Outside, behind heroes, looking at gate
+        camera.position.lerp(new THREE.Vector3(0, 2.8, 15.0), 0.08);
+        camera.lookAt(0, 1.6, 6.5);
       } else if (cinematicPhase === 1) {
-        // Follow entry
-        camera.position.lerp(new THREE.Vector3(0, 2.6, 8.0), 0.06);
-        camera.lookAt(0, 1.4, -1);
-        if (phaseTime > 1.8) { cinematicPhase = 3; phaseTime = 0; }
+        // Follow heroes entering
+        camera.position.lerp(new THREE.Vector3(0, 2.4, 10.0), 0.04);
+        camera.lookAt(0, 1.3, 2);
+        if (phaseTime > 2.2) { cinematicPhase = 2; phaseTime = 0; whiteFlash = 1; }
       } else if (cinematicPhase === 2) {
-        // White flash
-        whiteFlash = Math.max(0, whiteFlash - dt * 0.8);
-        if (phaseTime > 1.1) { cinematicPhase = 3; phaseTime = 0; }
+        // White flash transition
+        whiteFlash = Math.max(0, whiteFlash - dt * 1.2);
+        camera.position.lerp(new THREE.Vector3(-4.0, 2.5, 1.5), 0.1);
+        camera.lookAt(0.5, 1.2, -1);
+        if (phaseTime > 0.8) { cinematicPhase = 3; phaseTime = 0; }
       } else {
         // Side view: heroes left, boss right
-        camera.position.lerp(new THREE.Vector3(-3.5, 2.2, 2.0), 0.05);
-        camera.lookAt(0.5, 1.3, -1);
+        camera.position.lerp(new THREE.Vector3(-4.2, 2.3, 1.8), 0.04);
+        camera.lookAt(0.8, 1.2, -0.5);
       }
 
       // Apply white flash via grade
-      grade.uniforms.uBoost.value = 0; // no flash
+      grade.uniforms.uBoost.value = whiteFlash * 2.5;
       grade.uniforms.uTint.value.set(0, 0, 0);
 
       // —— Mage combat animation (sequential entry) ——

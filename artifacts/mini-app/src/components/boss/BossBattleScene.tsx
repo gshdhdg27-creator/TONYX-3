@@ -476,8 +476,8 @@ export default function BossBattleScene() {
     scene.fog = new THREE.FogExp2(0xe8dcc8, 0.008);
 
     const camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 50);
-    camera.position.set(0, 3.0, 15.5);
-    camera.lookAt(0, 1.4, 6.5);
+    camera.position.set(0, 2.4, 13.5);
+    camera.lookAt(0, 1.5, 7.2);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: false,
@@ -585,17 +585,17 @@ export default function BossBattleScene() {
     scene.add(interior);
 
     const gateMat = new THREE.MeshStandardMaterial({
-      color: 0x2a1508,
+      color: 0x4a2810,
       metalness: 0.25,
       roughness: 0.55,
       emissive: 0x2a1a08,
       emissiveIntensity: 0.1,
     });
-    const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.8, 0.35), gateMat);
-    leftDoor.position.set(-0.9, 1.2, 7.35);
+    const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.2, 0.4), gateMat);
+    leftDoor.position.set(-1.1, 1.4, 7.6);
     scene.add(leftDoor);
-    const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.8, 0.35), gateMat);
-    rightDoor.position.set(0.9, 1.2, 7.35);
+    const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.2, 0.4), gateMat);
+    rightDoor.position.set(1.1, 1.4, 7.6);
     scene.add(rightDoor);
 
     const loader = new THREE.TextureLoader();
@@ -857,8 +857,8 @@ export default function BossBattleScene() {
       // Camera sequence
       if (cinematicPhase === 0) {
         // Outside, behind heroes
-        camera.position.lerp(new THREE.Vector3(0, 3.0, 15.5), 0.1);
-        camera.lookAt(0, 1.4, 6.5);
+        camera.position.lerp(new THREE.Vector3(0, 2.4, 13.5), 0.1);
+        camera.lookAt(0, 1.5, 7.2);
       } else if (cinematicPhase === 1) {
         // Follow entry
         camera.position.lerp(new THREE.Vector3(0, 2.6, 8.0), 0.06);

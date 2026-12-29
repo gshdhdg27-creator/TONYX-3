@@ -595,6 +595,7 @@
   background: radial-gradient(ellipse at 50% 30%, #1a0a2e 0%, #07040f 70%);
 }
 .boss-webgl-mount {
+  min-height: 280px;
   flex: 1;
   min-height: 0;
   position: relative;

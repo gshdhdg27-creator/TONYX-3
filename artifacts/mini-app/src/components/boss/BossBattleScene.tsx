@@ -913,7 +913,7 @@ export default function BossBattleScene() {
       }
 
       ring.rotation.z = t * 0.12;
-      composer.render();
+      renderer.render(scene, camera); // fallback, skip composer for now
     };
     raf = requestAnimationFrame(animate);
 

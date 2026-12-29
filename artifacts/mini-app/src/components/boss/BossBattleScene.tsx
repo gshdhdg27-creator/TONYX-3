@@ -541,7 +541,7 @@ export default function BossBattleScene() {
 
     // Outer wall (light stone coliseum)
     const wall = new THREE.Mesh(
-      new THREE.CylinderGeometry(7.8, 7.8, 2.8, 48, 1, true),
+      new THREE.CylinderGeometry(7.8, 7.8, 3.6, 48, 1, true),
       new THREE.MeshStandardMaterial({
         map: stoneMap, color: 0xffffff,
         metalness: 0.0,
@@ -549,7 +549,7 @@ export default function BossBattleScene() {
         side: THREE.DoubleSide,
       }),
     );
-    wall.position.y = 1.4;
+    wall.position.y = 1.8;
     wall.receiveShadow = true;
     scene.add(wall);
 
@@ -578,10 +578,10 @@ export default function BossBattleScene() {
     frameR.position.set(1.9, 1.3, 7.3);
     scene.add(frameR);
     const frameTop = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 0.3), frameMat);
-    frameTop.position.set(0, 2.55, 7.3);
+    frameTop.position.set(0, 3.1, 7.3);
     scene.add(frameTop);
-    const interior = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.6), new THREE.MeshBasicMaterial({ color: 0x0a0806 }));
-    interior.position.set(0, 1.3, 7.1);
+    const interior = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.4), new THREE.MeshBasicMaterial({ color: 0x0a0806 }));
+    interior.position.set(0, 1.6, 7.05);
     scene.add(interior);
 
     const gateMat = new THREE.MeshStandardMaterial({
@@ -591,10 +591,10 @@ export default function BossBattleScene() {
       emissive: 0x2a1a08,
       emissiveIntensity: 0.1,
     });
-    const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.2, 0.4), gateMat);
+    const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.6, 0.5), gateMat);
     leftDoor.position.set(-1.1, 1.4, 7.6);
     scene.add(leftDoor);
-    const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.2, 0.4), gateMat);
+    const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.6, 0.5), gateMat);
     rightDoor.position.set(1.1, 1.4, 7.6);
     scene.add(rightDoor);
 

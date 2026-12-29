@@ -718,6 +718,14 @@ export default function BossBattleScene() {
       const root = new THREE.Group();
       root.position.set(startX, 0, startZ);
       root.lookAt(0, 1.0, -3);
+      // Visible placeholder so heroes are seen even before model loads
+      const ph = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.25, 0.8, 4, 8),
+        new THREE.MeshBasicMaterial({ color: 0x60a5fa })
+      );
+      ph.position.y = 0.9;
+      ph.name = "placeholder";
+      root.add(ph);
       scene.add(root);
 
       const modelPath = MAGE_MODELS[mid] || "/models/hero_1.glb";
@@ -859,8 +867,8 @@ export default function BossBattleScene() {
 
     // Always start from outside. Intro plays when battle becomes active.
     const initialActive = false;
-    camera.position.set(0, 3.2, 18.5);
-    camera.lookAt(0, 1.8, 11.5);
+    camera.position.set(0, 4.0, 22.0);
+    camera.lookAt(0, 1.5, 12.0);
 
     const animate = (now: number) => {
       raf = requestAnimationFrame(animate);
@@ -917,7 +925,7 @@ export default function BossBattleScene() {
       (window as any).__cinePhase = cinematicPhase;
 
       // Gate open (smooth)
-      const doorOpen = (cinematicPhase >= 1 || initialActive) ? Math.PI * 0.85 : 0;
+      const doorOpen = (cinematicPhase >= 1) ? Math.PI * 0.95 : 0;
       leftPivot.rotation.y = THREE.MathUtils.lerp(leftPivot.rotation.y, -doorOpen, 0.12);
       rightPivot.rotation.y = THREE.MathUtils.lerp(rightPivot.rotation.y, doorOpen, 0.12);
       const mat = interior.material as THREE.MeshBasicMaterial;
@@ -1052,8 +1060,8 @@ export default function BossBattleScene() {
 
   return (
     <div className="boss-arena boss-arena-webgl" style={{ position: "relative" }}>
-      <div style={{ position: "absolute", top: 8, right: 8, zIndex: 10, background: "rgba(0,0,0,0.6)", color: "#fff", fontSize: 11, padding: "4px 8px", borderRadius: 6 }}>
-        Phase {cinePhase} {cinePhase===0?"ожидание":cinePhase===1?"вход":cinePhase===2?"босс":cinePhase===3?"камера":"бой"}
+      <div style={{ position: "absolute", top: 40, left: "50%", transform: "translateX(-50%)", zIndex: 100, background: "#dc2626", color: "#fff", fontSize: 16, fontWeight: 900, padding: "8px 16px", borderRadius: 10, pointerEvents: "none" }}>
+        {cinePhase===0?"ОЖИДАНИЕ":cinePhase===1?"ДВЕРИ + ВХОД":cinePhase===2?"БОСС":cinePhase===3?"КАМЕРА":"БОЙ"}
       </div>
       <div className="boss-name" style={bossIsDead ? { color: "#f87171", opacity: 0.7 } : undefined}>
         {bossName(lang, bossLevel, boss.name)}

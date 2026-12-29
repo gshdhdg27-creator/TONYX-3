@@ -668,6 +668,7 @@ export default function BossBattleScene() {
       model.position.y += (size.y * (targetH / maxDim)) * 0.5;
       model.position.set(0, model.position.y, -3.2);
       model.rotation.y = Math.PI;
+      model.name = "bossModel";
       model.traverse((c) => {
         if ((c as THREE.Mesh).isMesh) {
           const mesh = c as THREE.Mesh;
@@ -677,6 +678,7 @@ export default function BossBattleScene() {
       });
       scene.add(model);
     };
+    (window as any).__currentBossModel = bossLevel;
     if (modelCache.has(bossModelPath)) {
       placeBoss(modelCache.get(bossModelPath)!);
     } else {
@@ -867,18 +869,56 @@ export default function BossBattleScene() {
       const t = now / 1000;
 
       const store = useGameStore.getState();
-      const active = store.battle.active && store.battleBossLevel === bossLevel;
+      const currentBoss = (store.battle.active && store.battleBossLevel) ? store.battleBossLevel : bossLevel;
+      const active = store.battle.active && store.battleBossLevel === currentBoss;
+      
+      // Swap boss model if the active boss changed (without remounting the scene)
+      if ((window as any).__currentBossModel !== currentBoss) {
+        (window as any).__currentBossModel = currentBoss;
+        // Remove old boss
+        const oldBoss = scene.getObjectByName("bossModel");
+        if (oldBoss) scene.remove(oldBoss);
+        const path = BOSS_MODELS[currentBoss] || "/models/hero_16.glb";
+        const place = (src: THREE.Object3D) => {
+          const model = src.clone(true);
+          model.name = "bossModel";
+          const box = new THREE.Box3().setFromObject(model);
+          const size = new THREE.Vector3();
+          box.getSize(size);
+          const maxDim = Math.max(size.x, size.y, size.z);
+          const targetH = 3.2;
+          model.scale.setScalar(targetH / maxDim);
+          box.setFromObject(model);
+          const center = new THREE.Vector3();
+          box.getCenter(center);
+          model.position.sub(center);
+          model.position.y += (size.y * (targetH / maxDim)) * 0.5;
+          model.position.set(0, model.position.y, -3.2);
+          model.rotation.y = Math.PI;
+          scene.add(model);
+        };
+        if (modelCache.has(path)) place(modelCache.get(path)!);
+        else gltfLoader.load(path, (g) => { modelCache.set(path, g.scene); place(g.scene); });
+      }
       const dead = !!(store.bossRespawnAt[bossLevel] && Date.now() < store.bossRespawnAt[bossLevel]!);
 
       // Cinematic phases
-      if (active && cinematicPhase === 0) { cinematicPhase = 1; phaseTime = 0; }
+      if (active && cinematicPhase === 0) {
+        cinematicPhase = 1;
+        phaseTime = 0;
+        // Reset heroes to outside so they walk in
+        mageRigs.forEach((m) => {
+          m.root.position.z = 14.5;
+          m.walking = false;
+        });
+      }
       if (!active) { cinematicPhase = 0; phaseTime = 0; (window as any).__cinematicDone = false; }
       phaseTime += dt;
 
       // Gate open (smooth)
-      const doorOpen = (cinematicPhase >= 1 || initialActive) ? Math.PI * 0.7 : 0;
-      leftPivot.rotation.y = THREE.MathUtils.lerp(leftPivot.rotation.y, -doorOpen, 0.06);
-      rightPivot.rotation.y = THREE.MathUtils.lerp(rightPivot.rotation.y, doorOpen, 0.06);
+      const doorOpen = (cinematicPhase >= 1 || initialActive) ? Math.PI * 0.85 : 0;
+      leftPivot.rotation.y = THREE.MathUtils.lerp(leftPivot.rotation.y, -doorOpen, 0.12);
+      rightPivot.rotation.y = THREE.MathUtils.lerp(rightPivot.rotation.y, doorOpen, 0.12);
       const mat = interior.material as THREE.MeshBasicMaterial;
       mat.opacity = THREE.MathUtils.lerp(mat.opacity, (cinematicPhase >= 1 || initialActive) ? 1 : 0.3, 0.06);
 
@@ -920,7 +960,7 @@ export default function BossBattleScene() {
         const entryDelay = idx * 0.45;
 
         // Sequential walk in during phase 1
-        if (cinematicPhase >= 1 && phaseTime > entryDelay && !m.walking && root.position.distanceTo(m.targetPos) > 0.25) {
+        if (cinematicPhase >= 1 && phaseTime > entryDelay * 0.3 && !m.walking && root.position.distanceTo(m.targetPos) > 0.25) {
           m.walking = true;
         }
         if (m.walking) {
@@ -1007,7 +1047,7 @@ export default function BossBattleScene() {
       if (renderer.domElement.parentElement === el) el.removeChild(renderer.domElement);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bossLevel, equippedSlots.join("|")]);
+  }, [equippedSlots.join("|")]); // do not remount on bossLevel change
 
   return (
     <div className="boss-arena boss-arena-webgl">

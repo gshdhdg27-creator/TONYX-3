@@ -365,25 +365,27 @@ export const useGameStore = create<GameStore>()(
       },
 
       resetBattle: async () => {
-        const { ownedMages, equippedSlots, boost } = get();
-        const dps = calcTotalDps(ownedMages, equippedSlots, boost);
-        // Clear server-side battle
+        // Hard reset: clear server, local state, and force full reload
         try {
           await fetch("/api/mini/battle/reset", { method: "POST", credentials: "include" });
         } catch {}
+        // Clear any battle-related localStorage
+        try {
+          const keys = Object.keys(localStorage);
+          keys.forEach(k => { if (k.includes("battle") || k.includes("boss")) localStorage.removeItem(k); });
+        } catch {}
         set({
-          battle: { ...initialState.battle, totalDps: dps, active: false, battleStartedAt: null },
+          battle: { ...initialState.battle, active: false, battleStartedAt: null, bossHpPercent: 100, lastRewards: null },
           activeBattleId: null,
-          battleBossLevel: null, selectedBossLevel: 1,
+          battleBossLevel: null,
+          selectedBossLevel: 1,
           battleStartedAtServer: null,
           bossMaxHp: 0,
           requiredSec: 0,
           view: "home",
         });
-        // Hard re-sync
-        try { await get().syncFromServer(); } catch {}
-        // Force page reload to kill any stale state
-        setTimeout(() => { window.location.reload(); }, 300);
+        // Force hard reload after a short delay
+        setTimeout(() => { window.location.href = window.location.href.split("?")[0]; }, 200);
       },
 
       setBossAnimState: (state) => set({ bossAnimState: state }),

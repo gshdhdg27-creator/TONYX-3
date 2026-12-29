@@ -5,7 +5,6 @@ import { getMageDps } from "../constants/mages";
 import { BOSSES, BOSS_REVIVE_COST } from "../constants/bosses";
 import { BOOST_CONFIG } from "../lib/liveGameConfig";
 import { showRewardedAd } from "../lib/adsgram";
-import BossLevelSelect from "./boss/BossLevelSelect";
 import BossArena from "./boss/BossArena";
 import HpBar from "./ui/HpBar";
 import MageSlot from "./ui/MageSlot";
@@ -28,8 +27,10 @@ function formatTimeLeft(sec: number): string {
 export default function HomeScreen() {
   const { lang } = useLang();
   const u = ui(lang);
-  const bossLevel        = useGameStore((s) => s.selectedBossLevel);
-  const battleBossLevel  = useGameStore((s) => s.battleBossLevel);
+  const selectedLevel = useGameStore((s) => s.selectedBossLevel);
+  const battleBossLevel = useGameStore((s) => s.battleBossLevel);
+  const battleActive = useGameStore((s) => s.battle.active);
+  const bossLevel = (battleActive && battleBossLevel) ? battleBossLevel : selectedLevel;
   const bossRespawnAt    = useGameStore((s) => s.bossRespawnAt);
   const reviveAdProgress = useGameStore((s) => s.reviveAdProgress);
   const ownedMages       = useGameStore((s) => s.ownedMages);
@@ -37,7 +38,6 @@ export default function HomeScreen() {
   const boost            = useGameStore((s) => s.boost);
   const balances         = useGameStore((s) => s.balances);
   const startBattle      = useGameStore((s) => s.startBattle);
-  const battleActive     = useGameStore((s) => s.battle.active);
   const bossHpPercent    = useGameStore((s) => s.battle.bossHpPercent);
   const battleTotalDps   = useGameStore((s) => s.battle.totalDps);
   const setView          = useGameStore((s) => s.setView);
@@ -109,8 +109,7 @@ export default function HomeScreen() {
   return (
     <>
       <div className="game-root">
-        <BossLevelSelect />
-        <BossArena key={bossLevel} />
+        <BossArena key={battleBossLevel || 1} />
 
         <div style={{ padding: "4px 16px 2px" }}>
           <HpBar

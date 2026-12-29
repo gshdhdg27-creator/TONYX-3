@@ -400,9 +400,10 @@ type MageRig = {
 export default function BossBattleScene() {
   const mountRef = useRef<HTMLDivElement>(null);
   const { lang } = useLang();
-  const bossLevel = useGameStore((s) => s.selectedBossLevel);
+  const selectedLevel = useGameStore((s) => s.selectedBossLevel);
   const battleActive = useGameStore((s) => s.battle.active);
   const battleBossLevel = useGameStore((s) => s.battleBossLevel);
+  const bossLevel = (battleActive && battleBossLevel) ? battleBossLevel : selectedLevel;
   const bossRespawnAt = useGameStore((s) => s.bossRespawnAt);
   const equippedSlots = useGameStore((s) => s.equippedSlots);
   const bossHpPercent = useGameStore((s) => s.battle.bossHpPercent);

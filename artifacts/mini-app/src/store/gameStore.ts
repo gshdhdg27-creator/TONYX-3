@@ -221,18 +221,19 @@ export const useGameStore = create<GameStore>()(
       },
 
       startBattle: async () => {
-        const { selectedBossLevel, equippedSlots } = get();
+        const { equippedSlots } = get();
         if (!equippedSlots.some(Boolean)) return;
+        const randomBoss = (Math.floor(Math.random() * 5) + 1) as 1|2|3|4|5;
         try {
-          set({ lastError: null });
-          const res = await battleApi.start(selectedBossLevel);
+          set({ lastError: null, selectedBossLevel: randomBoss });
+          const res = await battleApi.start(randomBoss);
           const serverNow = res.serverNow ?? Date.now();
           const offset = applyServerClock(serverNow);
           const startedAtServer = new Date(res.startedAt).getTime();
-          const maxHp = res.bossMaxHp || BOSSES[selectedBossLevel].maxHp;
+          const maxHp = res.bossMaxHp || BOSSES[randomBoss].maxHp;
           const requiredSec = res.requiredSec ?? (res.totalDps > 0 ? maxHp / res.totalDps : 0);
           set({
-            battleBossLevel: selectedBossLevel,
+            battleBossLevel: randomBoss,
             activeBattleId: res.battleId,
             serverTimeOffsetMs: offset,
             battleStartedAtServer: startedAtServer,

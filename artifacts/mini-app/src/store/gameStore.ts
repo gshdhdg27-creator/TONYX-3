@@ -695,8 +695,21 @@ export const useGameStore = create<GameStore>()(
           set({ boost: currentBoost });
         }
         const dps = calcTotalDps(ownedMages, equippedSlots, { ...currentBoost, dpsMultiplier });
-        set({ view: "home", battle: { ...get().battle, totalDps: dps } });
-        void get().syncFromServer();
+        // Wait for models to load before showing home
+        const waitForModels = () => {
+          if ((window as any).__modelsReady) {
+            set({ view: "home", battle: { ...get().battle, totalDps: dps } });
+            void get().syncFromServer();
+          } else {
+            setTimeout(waitForModels, 200);
+          }
+        };
+        // Start preloading models
+        import("../components/boss/BossBattleScene").then(m => {
+          // Trigger preload by accessing the module
+          setTimeout(waitForModels, 100);
+        });
+        waitForModels();
       },
 
       clickSlot: (index) => {

@@ -22,12 +22,19 @@ import { bossName } from "../../lib/i18nExtra";
 
 const modelCache = new Map<string, THREE.Group>();
 const gltfLoaderGlobal = new GLTFLoader();
+let modelsLoaded = 0;
+let modelsTotal = 0;
 function preloadModel(url: string) {
-  if (modelCache.has(url)) return;
+  if (modelCache.has(url)) { modelsLoaded++; return; }
+  modelsTotal++;
   gltfLoaderGlobal.load(url, (gltf) => {
     modelCache.set(url, gltf.scene);
+    modelsLoaded++;
+    window.dispatchEvent(new CustomEvent("model-progress", { detail: { loaded: modelsLoaded, total: modelsTotal } }));
+    if (modelsLoaded >= modelsTotal) (window as any).__modelsReady = true;
   });
 }
+export function areModelsReady() { return modelsLoaded >= modelsTotal && modelsTotal > 0; }
 
 
 import shadowDogg from "@assets/v4d96_1782562379031.jpg";

@@ -718,14 +718,6 @@ export default function BossBattleScene() {
       const root = new THREE.Group();
       root.position.set(startX, 0, startZ);
       root.lookAt(0, 1.0, -3);
-      // Visible placeholder so heroes are seen even before model loads
-      const ph = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.25, 0.8, 4, 8),
-        new THREE.MeshBasicMaterial({ color: 0x60a5fa })
-      );
-      ph.position.y = 0.9;
-      ph.name = "placeholder";
-      root.add(ph);
       scene.add(root);
 
       const modelPath = MAGE_MODELS[mid] || "/models/hero_1.glb";
@@ -925,38 +917,37 @@ export default function BossBattleScene() {
       (window as any).__cinePhase = cinematicPhase;
 
       // Gate open (smooth)
-      const doorOpen = (cinematicPhase >= 1) ? Math.PI * 0.95 : 0;
-      leftPivot.rotation.y = THREE.MathUtils.lerp(leftPivot.rotation.y, -doorOpen, 0.12);
-      rightPivot.rotation.y = THREE.MathUtils.lerp(rightPivot.rotation.y, doorOpen, 0.12);
+      const doorOpen = (cinematicPhase >= 1) ? Math.PI * 0.85 : 0;
+      leftPivot.rotation.y = THREE.MathUtils.lerp(leftPivot.rotation.y, -doorOpen, 0.035);
+      rightPivot.rotation.y = THREE.MathUtils.lerp(rightPivot.rotation.y, doorOpen, 0.035);
       const mat = interior.material as THREE.MeshBasicMaterial;
       mat.opacity = THREE.MathUtils.lerp(mat.opacity, (cinematicPhase >= 1 || initialActive) ? 1 : 0.3, 0.06);
 
       // Camera sequence
       if (cinematicPhase === 0) {
-        // Outside, behind heroes, looking at closed gate
-        camera.position.lerp(new THREE.Vector3(0, 3.2, 18.5), 0.08);
-        camera.lookAt(0, 1.8, 11.5);
+        // Outside, further back so doors and heroes are visible
+        camera.position.lerp(new THREE.Vector3(0, 4.2, 22.0), 0.06);
+        camera.lookAt(0, 1.6, 12.0);
       } else if (cinematicPhase === 1) {
-        // Gates open, follow heroes as they walk in
-        const followZ = THREE.MathUtils.lerp(16.5, 6.0, Math.min(1, phaseTime / 2.8));
-        camera.position.lerp(new THREE.Vector3(0, 2.6, followZ), 0.15);
-        camera.lookAt(0, 1.4, followZ - 6);
-        // Wait until heroes have had time to enter
-        if (phaseTime > 4.5) { cinematicPhase = 2; phaseTime = 0; }
+        // Gates open slowly, camera stays back watching heroes enter one by one
+        const followZ = THREE.MathUtils.lerp(20.0, 10.0, Math.min(1, phaseTime / 5.0));
+        camera.position.lerp(new THREE.Vector3(0, 3.4, followZ), 0.06);
+        camera.lookAt(0, 1.5, followZ - 8);
+        if (phaseTime > 7.5) { cinematicPhase = 2; phaseTime = 0; }
       } else if (cinematicPhase === 2) {
-        // Reveal the boss: camera looks at the boss
-        camera.position.lerp(new THREE.Vector3(0, 2.8, 4.5), 0.07);
-        camera.lookAt(0, 1.6, -3.2);
-        if (phaseTime > 1.6) { cinematicPhase = 3; phaseTime = 0; }
+        // Reveal the boss, camera further back
+        camera.position.lerp(new THREE.Vector3(0, 3.6, 8.0), 0.05);
+        camera.lookAt(0, 1.5, -3.0);
+        if (phaseTime > 2.2) { cinematicPhase = 3; phaseTime = 0; }
       } else if (cinematicPhase === 3) {
-        // Move to side view of the heroes
-        camera.position.lerp(new THREE.Vector3(-4.5, 2.4, 1.5), 0.06);
-        camera.lookAt(0.6, 1.2, -1.0);
-        if (phaseTime > 1.2) { cinematicPhase = 4; phaseTime = 0; (window as any).__cinematicDone = true; }
+        // Move to side view, further out
+        camera.position.lerp(new THREE.Vector3(-7.5, 3.2, 2.5), 0.04);
+        camera.lookAt(0.4, 1.2, -1.2);
+        if (phaseTime > 1.8) { cinematicPhase = 4; phaseTime = 0; (window as any).__cinematicDone = true; }
       } else {
-        // Fight view: side, heroes left, boss right
-        camera.position.lerp(new THREE.Vector3(-4.2, 2.3, 1.8), 0.04);
-        camera.lookAt(0.8, 1.2, -0.5);
+        // Fight view: side, further so both heroes and boss are visible
+        camera.position.lerp(new THREE.Vector3(-7.0, 3.0, 2.8), 0.03);
+        camera.lookAt(0.5, 1.1, -0.8);
       }
 
       // No flash — keep the screen clear
@@ -966,17 +957,17 @@ export default function BossBattleScene() {
       // —— Mage combat animation (sequential entry) ——
       mageRigs.forEach((m, idx) => {
         const root = m.root;
-        const entryDelay = idx * 0.45;
+        const entryDelay = idx * 1.3;
 
-        // Sequential walk in during phase 1
-        if (cinematicPhase >= 1 && phaseTime > entryDelay * 0.3 && !m.walking && root.position.distanceTo(m.targetPos) > 0.25) {
+        // Sequential walk in during phase 1, one by one
+        if (cinematicPhase >= 1 && phaseTime > entryDelay && !m.walking && root.position.distanceTo(m.targetPos) > 0.25) {
           m.walking = true;
         }
         if (m.walking) {
           const dist = root.position.distanceTo(m.targetPos);
           if (dist > 0.12) {
             const dir = m.targetPos.clone().sub(root.position).normalize();
-            root.position.addScaledVector(dir, 3.5 * dt);
+            root.position.addScaledVector(dir, 2.2 * dt);
             root.lookAt(0, 1.0, -3);
             root.position.y = Math.abs(Math.sin(t * 9 + idx)) * 0.05;
           } else {

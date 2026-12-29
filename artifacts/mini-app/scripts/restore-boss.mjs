@@ -23,13 +23,13 @@ try {
   if (!content.includes("export default function BossBattleScene")) {
     throw new Error("restored content missing export");
   }
-  // Force boss yaw to +90° (user: not that way, rotate 90 degrees)
+  // Force boss yaw to 180° so he faces the heroes
   content = content.replace(
     /model\.rotation\.y\s*=\s*[^;]+;/g,
-    "model.rotation.y = Math.PI / 2;"
+    "model.rotation.y = Math.PI;"
   );
   writeFileSync(out, content);
-  console.log("restore-boss: wrote", content.length, "bytes ->", out, "(boss yaw Math.PI/2)");
+  console.log("restore-boss: wrote", content.length, "bytes ->", out, "(boss yaw Math.PI / 180°)");
 } catch (e) {
   console.error("restore-boss FAILED", e);
   process.exit(1);

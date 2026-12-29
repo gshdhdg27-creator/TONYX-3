@@ -1,35 +1,47 @@
 import path from 'path';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig } from 'vite';
-
-import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
+import { defineConfig, type PluginOption } from 'vite';
 
 const rawPort = process.env.PORT;
 const port = rawPort && !Number.isNaN(Number(rawPort)) ? Number(rawPort) : 5173;
 
 const basePath = process.env.BASE_PATH ?? '/';
 
-export default defineConfig({
+async function replitPlugins(): Promise<PluginOption[]> {
+  // Only load Replit plugins when actually running on Replit
+  if (process.env.REPL_ID === undefined) return [];
+  const plugins: PluginOption[] = [];
+  try {
+    const runtimeErrorOverlay = (await import('@replit/vite-plugin-runtime-error-modal')).default;
+    plugins.push(runtimeErrorOverlay());
+  } catch {
+    /* optional */
+  }
+  if (process.env.NODE_ENV !== 'production') {
+    try {
+      const { cartographer } = await import('@replit/vite-plugin-cartographer');
+      plugins.push(
+        cartographer({
+          root: path.resolve(import.meta.dirname, '..'),
+        }),
+      );
+    } catch {
+      /* optional */
+    }
+    try {
+      const { devBanner } = await import('@replit/vite-plugin-dev-banner');
+      plugins.push(devBanner());
+    } catch {
+      /* optional */
+    }
+  }
+  return plugins;
+}
+
+export default defineConfig(async () => ({
   base: basePath,
-  plugins: [
-    react(),
-    tailwindcss(),
-    runtimeErrorOverlay(),
-    ...(process.env.NODE_ENV !== 'production' &&
-    process.env.REPL_ID !== undefined
-      ? [
-          await import('@replit/vite-plugin-cartographer').then((m) =>
-            m.cartographer({
-              root: path.resolve(import.meta.dirname, '..'),
-            }),
-          ),
-          await import('@replit/vite-plugin-dev-banner').then((m) =>
-            m.devBanner(),
-          ),
-        ]
-      : []),
-  ],
+  plugins: [react(), tailwindcss(), ...(await replitPlugins())],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),
@@ -61,4 +73,4 @@ export default defineConfig({
     host: '0.0.0.0',
     allowedHosts: true,
   },
-});
+}));

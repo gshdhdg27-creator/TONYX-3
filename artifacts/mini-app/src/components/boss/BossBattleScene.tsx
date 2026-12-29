@@ -140,7 +140,7 @@ function createMage3D(tex: THREE.Texture, type: string, accent: string): THREE.G
     new THREE.PlaneGeometry(1.15, 1.55),
     pbr({
       map: tex,
-      metalness: 0.05,
+      metalness: 0.0,
       roughness: 0.65,
       emissive: accent,
       emissiveIntensity: 0.04,
@@ -435,6 +435,43 @@ export default function BossBattleScene() {
     const h = Math.max(el.clientHeight || 280, 240);
 
     const scene = new THREE.Scene();
+    // Procedural stone texture (PBR-style albedo + roughness variation)
+    function makeStoneTexture(size = 256) {
+      const c = document.createElement("canvas");
+      c.width = c.height = size;
+      const ctx = c.getContext("2d")!;
+      // Base sandstone
+      ctx.fillStyle = "#c4b08a";
+      ctx.fillRect(0, 0, size, size);
+      // Block variation
+      for (let i = 0; i < 80; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const w = 20 + Math.random() * 40;
+        const h = 12 + Math.random() * 28;
+        const g = 160 + Math.random() * 40;
+        ctx.fillStyle = `rgb(${g},${g-15},${g-30})`;
+        ctx.globalAlpha = 0.35;
+        ctx.fillRect(x, y, w, h);
+      }
+      ctx.globalAlpha = 1;
+      // Mortar lines
+      ctx.strokeStyle = "rgba(90,70,50,0.4)";
+      ctx.lineWidth = 1.5;
+      for (let y = 0; y < size; y += 28) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
+      }
+      for (let x = 0; x < size; x += 36) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, size); ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 3);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+    const stoneMap = makeStoneTexture();
+
     scene.background = new THREE.Color(0xf0e6d0);
     scene.fog = new THREE.FogExp2(0xe8dcc8, 0.008);
 
@@ -477,11 +514,10 @@ export default function BossBattleScene() {
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(7.5, 64),
       new THREE.MeshStandardMaterial({
-        color: 0xb8a080,
-        metalness: 0.05,
-        roughness: 0.7,
-        emissive: 0x8a7a60,
-        emissiveIntensity: 0.08,
+        map: stoneMap,
+        color: 0xffffff,
+        metalness: 0.0,
+        roughness: 0.82,
       }),
     );
     floor.rotation.x = -Math.PI / 2;
@@ -507,8 +543,8 @@ export default function BossBattleScene() {
     const wall = new THREE.Mesh(
       new THREE.CylinderGeometry(7.8, 7.8, 2.8, 48, 1, true),
       new THREE.MeshStandardMaterial({
-        color: 0xa89878,
-        metalness: 0.05,
+        map: stoneMap, color: 0xffffff,
+        metalness: 0.0,
         roughness: 0.8,
         side: THREE.DoubleSide,
       }),

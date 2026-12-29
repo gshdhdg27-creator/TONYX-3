@@ -365,15 +365,23 @@ export const useGameStore = create<GameStore>()(
       },
 
       resetBattle: async () => {
-        // Hard reset: clear server, local state, and force full reload
+        // Hard reset: delete on server, clear everything, force full reload
         try {
-          await fetch("/api/mini/battle/reset", { method: "POST", credentials: "include" });
-        } catch {}
-        // Clear any battle-related localStorage
+          const res = await fetch("/api/mini/battle/reset", { method: "POST", credentials: "include" });
+          console.log("[reset] server response", res.status);
+        } catch (e) { console.warn("[reset] fetch failed", e); }
+        // Clear ALL localStorage related to game/battle
         try {
           const keys = Object.keys(localStorage);
-          keys.forEach(k => { if (k.includes("battle") || k.includes("boss")) localStorage.removeItem(k); });
+          keys.forEach(k => {
+            if (k.toLowerCase().includes("battle") || k.toLowerCase().includes("boss") || k.toLowerCase().includes("game") || k.toLowerCase().includes("tonyx")) {
+              localStorage.removeItem(k);
+            }
+          });
         } catch {}
+        // Clear sessionStorage too
+        try { sessionStorage.clear(); } catch {}
+        // Reset local state immediately
         set({
           battle: { ...initialState.battle, active: false, battleStartedAt: null, bossHpPercent: 100, lastRewards: null },
           activeBattleId: null,
@@ -384,8 +392,10 @@ export const useGameStore = create<GameStore>()(
           requiredSec: 0,
           view: "home",
         });
-        // Force hard reload after a short delay
-        setTimeout(() => { window.location.href = window.location.href.split("?")[0]; }, 200);
+        // Force hard reload with cache bust
+        setTimeout(() => {
+          window.location.href = window.location.pathname + "?reset=" + Date.now();
+        }, 150);
       },
 
       setBossAnimState: (state) => set({ bossAnimState: state }),

@@ -612,7 +612,7 @@ export default function BossBattleScene() {
       const startX = spread;
       const startZ = 9.2; // outside
       const targetX = spread * 0.7;
-      const targetZ = 1.8; // inside, facing boss
+      const targetZ = 0.6; // inside, facing boss
 
       const root = new THREE.Group();
       root.position.set(startX, 0, startZ);
@@ -752,6 +752,10 @@ export default function BossBattleScene() {
     };
     window.addEventListener("resize", onResize);
 
+    let cinematicPhase = 0; // 0=outside, 1=entering, 2=flash, 3=side view
+    let phaseTime = 0;
+    let whiteFlash = 0;
+
     const animate = (now: number) => {
       raf = requestAnimationFrame(animate);
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -761,41 +765,64 @@ export default function BossBattleScene() {
       const store = useGameStore.getState();
       const active = store.battle.active && store.battleBossLevel === bossLevel;
       const dead = !!(store.bossRespawnAt[bossLevel] && Date.now() < store.bossRespawnAt[bossLevel]!);
-      const hp = store.battle.bossHpPercent;
-      const anim = store.bossAnimState;
 
-      // —— Boss fight animation ——
-      // Open gates when battle starts
-      const gateTarget = active ? 2.4 : 0.75;
-      leftDoor.position.x = THREE.MathUtils.lerp(leftDoor.position.x, -gateTarget, 0.05);
-      rightDoor.position.x = THREE.MathUtils.lerp(rightDoor.position.x, gateTarget, 0.05);
+      // Cinematic phases
+      if (active && cinematicPhase === 0) { cinematicPhase = 1; phaseTime = 0; }
+      if (!active) { cinematicPhase = 0; phaseTime = 0; whiteFlash = 0; }
+      phaseTime += dt;
 
-      bossLight.intensity = dead ? 0.3 : active ? 2.4 + Math.sin(t * 3.5) * 0.4 : 1.6;
-      grade.uniforms.uBoost.value = THREE.MathUtils.lerp(grade.uniforms.uBoost.value, active ? 0.25 : 0, 0.05);
-      bloom.strength = active ? 0.38 : 0.22;
+      // Gate open
+      const gateTarget = (cinematicPhase >= 1) ? 2.8 : 0.7;
+      leftDoor.position.x = THREE.MathUtils.lerp(leftDoor.position.x, -gateTarget, 0.04);
+      rightDoor.position.x = THREE.MathUtils.lerp(rightDoor.position.x, gateTarget, 0.04);
 
-      // —— Mage combat animation ——
-      for (const m of mageRigs) {
+      // Camera sequence
+      if (cinematicPhase === 0) {
+        // Outside, behind heroes
+        camera.position.lerp(new THREE.Vector3(0, 2.8, 10.5), 0.03);
+        camera.lookAt(0, 1.2, 2);
+      } else if (cinematicPhase === 1) {
+        // Follow entry
+        camera.position.lerp(new THREE.Vector3(0, 2.2, 6.5 - phaseTime * 0.4), 0.04);
+        camera.lookAt(0, 1.4, -1);
+        if (phaseTime > 2.2) { cinematicPhase = 2; phaseTime = 0; whiteFlash = 1; }
+      } else if (cinematicPhase === 2) {
+        // White flash
+        whiteFlash = Math.max(0, whiteFlash - dt * 0.8);
+        if (phaseTime > 1.1) { cinematicPhase = 3; phaseTime = 0; }
+      } else {
+        // Side view: heroes left, boss right
+        camera.position.lerp(new THREE.Vector3(-4.5, 2.4, 1.2), 0.025);
+        camera.lookAt(0.5, 1.3, -1);
+      }
+
+      // Apply white flash via grade
+      grade.uniforms.uBoost.value = whiteFlash * 1.4;
+      grade.uniforms.uTint.value.set(whiteFlash * 0.8, whiteFlash * 0.8, whiteFlash * 0.9);
+
+      // —— Mage combat animation (sequential entry) ——
+      mageRigs.forEach((m, idx) => {
         const root = m.root;
+        const entryDelay = idx * 0.45;
 
-        // Walk in when battle starts
-        if (active && !m.walking && root.position.distanceTo(m.targetPos) > 0.3) {
+        // Sequential walk in during phase 1
+        if (cinematicPhase >= 1 && phaseTime > entryDelay && !m.walking && root.position.distanceTo(m.targetPos) > 0.25) {
           m.walking = true;
         }
-        if (active && m.walking) {
+        if (m.walking) {
           const dist = root.position.distanceTo(m.targetPos);
-          if (dist > 0.15) {
+          if (dist > 0.12) {
             const dir = m.targetPos.clone().sub(root.position).normalize();
-            root.position.addScaledVector(dir, 1.6 * dt);
+            root.position.addScaledVector(dir, 1.8 * dt);
             root.lookAt(0, 1.0, -3);
-            root.position.y = Math.abs(Math.sin(t * 8)) * 0.06;
+            root.position.y = Math.abs(Math.sin(t * 9 + idx)) * 0.05;
           } else {
             m.walking = false;
             root.position.copy(m.targetPos);
             root.lookAt(0, 1.0, -3);
           }
-        } else if (!active) {
-          root.position.y = Math.sin(t * 1.5 + root.position.x) * 0.03;
+        } else if (cinematicPhase === 0) {
+          root.position.y = Math.sin(t * 1.4 + idx) * 0.025;
         }
 
         if (!m.walking && active && !dead) {
@@ -816,7 +843,7 @@ export default function BossBattleScene() {
         }
 
         m.light.intensity = active ? 2.8 + Math.sin(t * 4) * 0.4 : 0.7;
-      }
+      });
 
       // Particles
       for (let i = 0; i < PARTICLE_COUNT; i++) {

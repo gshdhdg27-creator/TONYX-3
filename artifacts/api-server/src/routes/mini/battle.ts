@@ -632,13 +632,15 @@ router.get("/progress", async (_req: Request, res: Response) => {
   }
 });
 
-export default router;
-
 // Reset active battle (client requested)
 router.post("/battle/reset", async (req, res) => {
   try {
     const telegramId = getTelegramId(req);
-    if (!telegramId) { res.status(401).json({ error: "Unauthorized" }); return; }
+    if (!telegramId) { res.status(401).json({ error: "Unauthorized" });
+
+export default router;
+
+ return; }
     await db.delete(miniBattlesTable)
       .where(and(eq(miniBattlesTable.telegramId, telegramId), eq(miniBattlesTable.status, "active")));
     res.json({ ok: true });

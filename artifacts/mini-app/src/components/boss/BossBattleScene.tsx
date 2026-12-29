@@ -439,8 +439,8 @@ export default function BossBattleScene() {
     scene.fog = new THREE.FogExp2(0xe8dcc8, 0.008);
 
     const camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 50);
-    camera.position.set(0, 3.2, 9.5);
-    camera.lookAt(0, 1.2, 4);
+    camera.position.set(0, 2.8, 11.0);
+    camera.lookAt(0, 1.5, 6);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: false,
@@ -477,9 +477,9 @@ export default function BossBattleScene() {
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(7.5, 64),
       new THREE.MeshStandardMaterial({
-        color: 0xc8b898,
+        color: 0xb8a080,
         metalness: 0.05,
-        roughness: 0.85,
+        roughness: 0.7,
         emissive: 0x8a7a60,
         emissiveIntensity: 0.08,
       }),
@@ -487,9 +487,6 @@ export default function BossBattleScene() {
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
-    const testCube = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), new THREE.MeshStandardMaterial({ color: 0xff4400 }));
-    testCube.position.set(0, 1, 0);
-    scene.add(testCube);
 
     // Arena ring
     const ring = new THREE.Mesh(
@@ -510,7 +507,7 @@ export default function BossBattleScene() {
     const wall = new THREE.Mesh(
       new THREE.CylinderGeometry(7.8, 7.8, 2.8, 48, 1, true),
       new THREE.MeshStandardMaterial({
-        color: 0xd8c8a8,
+        color: 0xc8b898,
         metalness: 0.05,
         roughness: 0.8,
         side: THREE.DoubleSide,
@@ -543,16 +540,16 @@ export default function BossBattleScene() {
     scene.add(frameTop);
 
     const gateMat = new THREE.MeshStandardMaterial({
-      color: 0x7a5028,
+      color: 0x5a3010,
       metalness: 0.25,
       roughness: 0.55,
       emissive: 0x2a1a08,
       emissiveIntensity: 0.1,
     });
-    const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.6, 0.25), gateMat);
+    const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.8, 0.35), gateMat);
     leftDoor.position.set(-0.9, 1.2, 7.35);
     scene.add(leftDoor);
-    const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.6, 0.25), gateMat);
+    const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.8, 0.35), gateMat);
     rightDoor.position.set(0.9, 1.2, 7.35);
     scene.add(rightDoor);
 

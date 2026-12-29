@@ -368,8 +368,12 @@ export const useGameStore = create<GameStore>()(
         const { ownedMages, equippedSlots, boost } = get();
         const dps = calcTotalDps(ownedMages, equippedSlots, boost);
         set({
-          battle: { ...initialState.battle, totalDps: dps, battleStartedAt: null },
+          battle: { ...initialState.battle, totalDps: dps, active: false, battleStartedAt: null },
           activeBattleId: null,
+          battleBossLevel: null,
+          battleStartedAtServer: null,
+          bossMaxHp: 0,
+          requiredSec: 0,
           view: "home",
         });
       },

@@ -178,8 +178,6 @@ router.get("/game-state", async (_req: Request, res: Response) => {
     res.status(500).json({ error: "Internal server error" });
   }
 });
-  }
-});
 
 router.post("/start", async (req: Request, res: Response) => {
   try {
@@ -213,8 +211,6 @@ router.post("/start", async (req: Request, res: Response) => {
   } catch (err) {
     console.error("[battle/start]", err);
     res.status(500).json({ error: "Internal server error" });
-  }
-});
   }
 });
 
@@ -293,8 +289,6 @@ router.post("/claim", async (req: Request, res: Response) => {
   } catch (err) {
     console.error("[battle/claim]", err);
     res.status(500).json({ error: "Internal server error" });
-  }
-});
   }
 });
 
@@ -443,8 +437,6 @@ router.post("/boost/buy", async (req: Request, res: Response) => {
     res.status(500).json({ error: "Internal server error" });
   }
 });
-  }
-});
 
 
 router.post("/revive", async (req: Request, res: Response) => {
@@ -491,8 +483,6 @@ router.post("/revive", async (req: Request, res: Response) => {
     res.status(500).json({ error: "Internal server error" });
   }
 });
-  }
-});
 
 router.post("/mage/buy", async (req: Request, res: Response) => {
   try {
@@ -517,8 +507,6 @@ router.post("/mage/buy", async (req: Request, res: Response) => {
   } catch (err) {
     console.error("[battle/mage/buy]", err);
     res.status(500).json({ error: "Internal server error" });
-  }
-});
   }
 });
 
@@ -546,8 +534,6 @@ router.post("/mage/upgrade", async (req: Request, res: Response) => {
   } catch (err) {
     console.error("[battle/mage/upgrade]", err);
     res.status(500).json({ error: "Internal server error" });
-  }
-});
   }
 });
 
@@ -583,8 +569,6 @@ router.post("/loadout", async (req: Request, res: Response) => {
   } catch (err) {
     console.error("[battle/loadout]", err);
     res.status(500).json({ error: "Internal server error" });
-  }
-});
   }
 });
 
@@ -647,6 +631,7 @@ router.get("/progress", async (_req: Request, res: Response) => {
     res.status(500).json({ error: "Internal server error" });
   }
 });
+
 
 // Hard reset: completely delete all active battles for this user
 router.post("/reset", async (req, res) => {

@@ -3,11 +3,9 @@ import { gunzipSync } from "zlib";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 const dir = dirname(fileURLToPath(import.meta.url));
-const a = join(dir, "BossBattleScene.gz.b64.a");
-const b = join(dir, "BossBattleScene.gz.b64.b");
-const out = join(dir, "../src/components/boss/BossBattleScene.tsx");
-if (!existsSync(a) || !existsSync(b)) { console.log("restore-boss: skip"); process.exit(0); }
-const buf = Buffer.from(readFileSync(a, "utf8") + readFileSync(b, "utf8"), "base64");
-const content = gunzipSync(buf).toString("utf8");
-writeFileSync(out, content);
-console.log("restore-boss: wrote", content.length, "bytes");
+const names = ["BossBattleScene.gz.b64.0","BossBattleScene.gz.b64.1","BossBattleScene.gz.b64.2","BossBattleScene.gz.b64.3"];
+if (!names.every(n => existsSync(join(dir, n)))) { console.log("restore-boss: skip"); process.exit(0); }
+const b64 = names.map(n => readFileSync(join(dir, n), "utf8")).join("");
+const content = gunzipSync(Buffer.from(b64, "base64")).toString("utf8");
+writeFileSync(join(dir, "../src/components/boss/BossBattleScene.tsx"), content);
+console.log("restore-boss: wrote", content.length);

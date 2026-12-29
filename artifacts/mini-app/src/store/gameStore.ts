@@ -364,9 +364,13 @@ export const useGameStore = create<GameStore>()(
         set({ battle: { ...battle, bossHpPercent: newHp } });
       },
 
-      resetBattle: () => {
+      resetBattle: async () => {
         const { ownedMages, equippedSlots, boost } = get();
         const dps = calcTotalDps(ownedMages, equippedSlots, boost);
+        // Clear server-side battle
+        try {
+          await fetch("/api/mini/battle/reset", { method: "POST", credentials: "include" });
+        } catch {}
         set({
           battle: { ...initialState.battle, totalDps: dps, active: false, battleStartedAt: null },
           activeBattleId: null,

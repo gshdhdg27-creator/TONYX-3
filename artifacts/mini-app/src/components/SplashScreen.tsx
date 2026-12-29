@@ -102,8 +102,19 @@ const CSS = `
 
 export function SplashScreen({ onDone }: { onDone: () => void }) {
   useEffect(() => {
-    const t = setTimeout(onDone, 4600);
-    return () => clearTimeout(t);
+    let done = false;
+    const check = () => {
+      if (done) return;
+      if ((window as any).__modelsReady) {
+        done = true;
+        setTimeout(onDone, 500);
+      } else {
+        setTimeout(check, 300);
+      }
+    };
+    // Minimum splash time of 2s, then wait for models
+    setTimeout(check, 2000);
+    return () => { done = true; };
   }, [onDone]);
 
   return (
@@ -137,7 +148,7 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
         </div>
 
         <div className="sp-track">
-          <div className="sp-fill" />
+          <div className="sp-fill" style={{ width: (window as any).__modelsReady ? "100%" : "60%", transition: "width 0.5s" }} />
         </div>
       </div>
     </>

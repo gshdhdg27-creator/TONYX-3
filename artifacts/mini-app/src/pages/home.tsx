@@ -3,7 +3,6 @@ import { useGameStore } from "@/store/gameStore";
 import { useTelegram } from "@/lib/telegram";
 import { useGetUserProfile } from "@workspace/api-client-react";
 import HomeScreen from "@/components/HomeScreen";
-import LoadingScreen from "@/components/ui/LoadingScreen";
 import ChestScreen from "@/components/chest/ChestScreen";
 import CollectionScreen from "@/components/collection/CollectionScreen";
 import HeroShopScreen from "@/components/hero-shop/HeroShopScreen";
@@ -72,8 +71,7 @@ export default function HomePage() {
 
   return (
     <>
-      {view === "loading" && <LoadingScreen />}
-      {view === "home" && <HomeScreen />}
+      {(view === "home" || view === "loading") && <HomeScreen />}
       {view === "chest" && <ChestScreen />}
       {view === "collection" && <CollectionScreen />}
       {view === "hero-shop" && <HeroShopScreen />}

@@ -26,6 +26,27 @@ import { getDeviceId } from "@/lib/deviceId";
 import { LanguageProvider } from "@/lib/LanguageContext";
 import { useRegisterUser, getGetUserProfileQueryKey } from "@workspace/api-client-react";
 import { SplashScreen } from "@/components/SplashScreen";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+
+// Preload all models during splash
+const modelUrls = [
+  "/models/hero_1.glb","/models/hero_2.glb","/models/hero_3.glb","/models/hero_4.glb",
+  "/models/hero_5.glb","/models/hero_6.glb","/models/hero_7.glb","/models/hero_8.glb",
+  "/models/hero_9.glb","/models/hero_10.glb","/models/hero_11.glb","/models/hero_12.glb",
+  "/models/hero_13.glb","/models/hero_14.glb","/models/hero_15.glb",
+  "/models/hero_16.glb","/models/hero_17.glb","/models/hero_18.glb","/models/hero_19.glb","/models/hero_20.glb",
+];
+const loader = new GLTFLoader();
+let loaded = 0;
+modelUrls.forEach(url => {
+  loader.load(url, () => {
+    loaded++;
+    if (loaded >= modelUrls.length) (window as any).__modelsReady = true;
+  }, undefined, () => {
+    loaded++;
+    if (loaded >= modelUrls.length) (window as any).__modelsReady = true;
+  });
+});
 import { RocketScene } from "@/components/RocketScene";
 import { OnboardingTour } from "@/components/OnboardingTour";
 import { useGameStore } from "@/store/gameStore";

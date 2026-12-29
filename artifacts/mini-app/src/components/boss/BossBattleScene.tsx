@@ -476,7 +476,7 @@ export default function BossBattleScene() {
     scene.fog = new THREE.FogExp2(0xe8dcc8, 0.008);
 
     const camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 50);
-    camera.position.set(0, 2.8, 14.5);
+    camera.position.set(0, 3.0, 15.5);
     camera.lookAt(0, 1.4, 6.5);
 
     const renderer = new THREE.WebGLRenderer({

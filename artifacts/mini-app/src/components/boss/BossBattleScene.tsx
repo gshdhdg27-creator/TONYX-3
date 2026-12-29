@@ -857,19 +857,10 @@ export default function BossBattleScene() {
     let cinematicPhase = 0; // 0=outside, 1=gates+enter, 2=boss reveal, 3=side view, 4=fight
     let phaseTime = 0;
 
-    // Only skip intro if this is a remount of an already-running fight (not a fresh start)
-    const st0 = useGameStore.getState();
-    const battleJustStarted = st0.battle.active &&
-      st0.battleBossLevel === bossLevel &&
-      (Date.now() - (st0.battleStartedAtServer ?? Date.now())) < 4000;
-    const initialActive = st0.battle.active && st0.battleBossLevel === bossLevel && !battleJustStarted;
-    if (initialActive) {
-      cinematicPhase = 4;
-      phaseTime = 10;
-      (window as any).__cinematicDone = true;
-      camera.position.set(-4.2, 2.3, 1.8);
-      camera.lookAt(0.8, 1.2, -0.5);
-    }
+    // Always start from outside. Intro plays when battle becomes active.
+    const initialActive = false;
+    camera.position.set(0, 3.2, 18.5);
+    camera.lookAt(0, 1.8, 11.5);
 
     const animate = (now: number) => {
       raf = requestAnimationFrame(animate);
@@ -940,10 +931,10 @@ export default function BossBattleScene() {
       } else if (cinematicPhase === 1) {
         // Gates open, follow heroes as they walk in
         const followZ = THREE.MathUtils.lerp(16.5, 6.0, Math.min(1, phaseTime / 2.8));
-        camera.position.lerp(new THREE.Vector3(0, 2.6, followZ), 0.08);
+        camera.position.lerp(new THREE.Vector3(0, 2.6, followZ), 0.15);
         camera.lookAt(0, 1.4, followZ - 6);
         // Wait until heroes have had time to enter
-        if (phaseTime > 3.2) { cinematicPhase = 2; phaseTime = 0; }
+        if (phaseTime > 4.5) { cinematicPhase = 2; phaseTime = 0; }
       } else if (cinematicPhase === 2) {
         // Reveal the boss: camera looks at the boss
         camera.position.lerp(new THREE.Vector3(0, 2.8, 4.5), 0.07);
@@ -977,7 +968,7 @@ export default function BossBattleScene() {
           const dist = root.position.distanceTo(m.targetPos);
           if (dist > 0.12) {
             const dir = m.targetPos.clone().sub(root.position).normalize();
-            root.position.addScaledVector(dir, 1.8 * dt);
+            root.position.addScaledVector(dir, 3.5 * dt);
             root.lookAt(0, 1.0, -3);
             root.position.y = Math.abs(Math.sin(t * 9 + idx)) * 0.05;
           } else {
@@ -1060,9 +1051,9 @@ export default function BossBattleScene() {
   }, [equippedSlots.join("|")]); // do not remount on bossLevel change
 
   return (
-    <div className="boss-arena boss-arena-webgl">
+    <div className="boss-arena boss-arena-webgl" style={{ position: "relative" }}>
       <div style={{ position: "absolute", top: 8, right: 8, zIndex: 10, background: "rgba(0,0,0,0.6)", color: "#fff", fontSize: 11, padding: "4px 8px", borderRadius: 6 }}>
-        Phase: {cinePhase}
+        Phase {cinePhase} {cinePhase===0?"ожидание":cinePhase===1?"вход":cinePhase===2?"босс":cinePhase===3?"камера":"бой"}
       </div>
       <div className="boss-name" style={bossIsDead ? { color: "#f87171", opacity: 0.7 } : undefined}>
         {bossName(lang, bossLevel, boss.name)}

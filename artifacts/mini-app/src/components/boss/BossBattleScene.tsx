@@ -846,9 +846,12 @@ export default function BossBattleScene() {
     let cinematicPhase = 0; // 0=outside, 1=gates+enter, 2=boss reveal, 3=side view, 4=fight
     let phaseTime = 0;
 
-    // If battle is already running when we mount, skip to fight
-    const initialActive = useGameStore.getState().battle.active &&
-                          useGameStore.getState().battleBossLevel === bossLevel;
+    // Only skip intro if this is a remount of an already-running fight (not a fresh start)
+    const st0 = useGameStore.getState();
+    const battleJustStarted = st0.battle.active &&
+      st0.battleBossLevel === bossLevel &&
+      (Date.now() - (st0.battleStartedAtServer ?? Date.now())) < 4000;
+    const initialActive = st0.battle.active && st0.battleBossLevel === bossLevel && !battleJustStarted;
     if (initialActive) {
       cinematicPhase = 4;
       phaseTime = 10;
@@ -868,7 +871,7 @@ export default function BossBattleScene() {
       const dead = !!(store.bossRespawnAt[bossLevel] && Date.now() < store.bossRespawnAt[bossLevel]!);
 
       // Cinematic phases
-      if (active && cinematicPhase === 0 && modelCache.size > 0) { cinematicPhase = 1; phaseTime = 0; }
+      if (active && cinematicPhase === 0) { cinematicPhase = 1; phaseTime = 0; }
       if (!active) { cinematicPhase = 0; phaseTime = 0; (window as any).__cinematicDone = false; }
       phaseTime += dt;
 

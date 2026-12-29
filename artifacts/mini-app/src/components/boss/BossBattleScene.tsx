@@ -41,10 +41,10 @@ const HEX = (c: string) => new THREE.Color(c);
 const ColorGradeShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
-    uContrast: { value: 1.14 },
-    uSaturation: { value: 1.22 },
-    uVignette: { value: 0.18 },
-    uTint: { value: new THREE.Color(0.06, 0.02, 0.11) },
+    uContrast: { value: 1.08 },
+    uSaturation: { value: 1.1 },
+    uVignette: { value: 0.12 },
+    uTint: { value: new THREE.Color(0.04, 0.02, 0.0) },
     uBoost: { value: 0.0 },
   },
   vertexShader: /* glsl */ `
@@ -412,12 +412,12 @@ export default function BossBattleScene() {
     const h = Math.max(el.clientHeight || 280, 240);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x2a1a40);
-    scene.fog = new THREE.FogExp2(0x2a1a40, 0.012);
+    scene.background = new THREE.Color(0xe8dcc8);
+    scene.fog = new THREE.FogExp2(0xe8dcc8, 0.008);
 
-    const camera = new THREE.PerspectiveCamera(50, w / h, 0.1, 40);
-    camera.position.set(0, 2.2, 5.0);
-    camera.lookAt(0, 0.9, 0.5);
+    const camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 50);
+    camera.position.set(0, 3.4, 7.5);
+    camera.lookAt(0, 1.0, 0);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -428,6 +428,23 @@ export default function BossBattleScene() {
     renderer.setSize(w, h);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.35;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    el.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.85));
+    const key = new THREE.DirectionalLight(0xfff8f0, 3.8);
+    key.position.set(4, 16, 8);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0xe8f0ff, 1.6);
+    fill.position.set(-8, 10, 4);
+    scene.add(fill);
+    const rim = new THREE.DirectionalLight(0xffe0c0, 0.9);
+    rim.position.set(0, 6, -6);
+    scene.add(rim);
     renderer.toneMappingExposure = 1.85;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -451,15 +468,15 @@ export default function BossBattleScene() {
     bossLight.position.set(0, 2.6, 1.0);
     scene.add(bossLight);
 
-    // ── Coliseum floor ──
+    // ── Bright Coliseum floor ──
     const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(7.2, 64),
+      new THREE.CircleGeometry(7.5, 64),
       new THREE.MeshStandardMaterial({
-        color: 0x4a3a2a,
-        metalness: 0.15,
-        roughness: 0.75,
-        emissive: 0x2a1a10,
-        emissiveIntensity: 0.15,
+        color: 0xd4c4a8,
+        metalness: 0.05,
+        roughness: 0.85,
+        emissive: 0x8a7a60,
+        emissiveIntensity: 0.08,
       }),
     );
     floor.rotation.x = -Math.PI / 2;
@@ -468,45 +485,46 @@ export default function BossBattleScene() {
 
     // Arena ring
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(4.8, 5.1, 64),
+      new THREE.RingGeometry(5.2, 5.5, 64),
       new THREE.MeshStandardMaterial({
         color: 0xc9a227,
-        metalness: 0.6,
-        roughness: 0.35,
-        emissive: 0x8a6a20,
-        emissiveIntensity: 0.3,
+        metalness: 0.4,
+        roughness: 0.45,
+        emissive: 0x6a5010,
+        emissiveIntensity: 0.15,
       }),
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.02;
     scene.add(ring);
 
-    // Outer wall (coliseum)
+    // Outer wall (light stone coliseum)
     const wall = new THREE.Mesh(
-      new THREE.CylinderGeometry(7.4, 7.4, 2.2, 48, 1, true),
+      new THREE.CylinderGeometry(7.8, 7.8, 2.4, 48, 1, true),
       new THREE.MeshStandardMaterial({
-        color: 0x3a2a1a,
-        metalness: 0.2,
-        roughness: 0.8,
+        color: 0xe0d0b8,
+        metalness: 0.08,
+        roughness: 0.75,
         side: THREE.DoubleSide,
       }),
     );
-    wall.position.y = 1.1;
+    wall.position.y = 1.2;
+    wall.receiveShadow = true;
     scene.add(wall);
 
     // Gate (two doors that open)
     const gateMat = new THREE.MeshStandardMaterial({
-      color: 0x6a5a40,
-      metalness: 0.5,
-      roughness: 0.4,
-      emissive: 0x3a2a10,
-      emissiveIntensity: 0.2,
+      color: 0xa89070,
+      metalness: 0.3,
+      roughness: 0.5,
+      emissive: 0x4a3a20,
+      emissiveIntensity: 0.08,
     });
-    const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.0, 0.12), gateMat);
-    leftDoor.position.set(-0.75, 1.0, 6.8);
+    const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 0.14), gateMat);
+    leftDoor.position.set(-0.85, 1.1, 7.2);
     scene.add(leftDoor);
-    const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.0, 0.12), gateMat);
-    rightDoor.position.set(0.75, 1.0, 6.8);
+    const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 0.14), gateMat);
+    rightDoor.position.set(0.85, 1.1, 7.2);
     scene.add(rightDoor);
 
     const loader = new THREE.TextureLoader();
@@ -557,7 +575,7 @@ export default function BossBattleScene() {
         model.position.sub(center);
         model.position.y += (size.y * (targetH / maxDim)) * 0.5;
         model.position.set(0, model.position.y, -3.2);
-        model.rotation.y = Math.PI; // face the gate
+        model.rotation.y = 0; // face the heroes (who come from +Z)
         model.traverse((c) => {
           if ((c as THREE.Mesh).isMesh) {
             const mesh = c as THREE.Mesh;
@@ -704,7 +722,7 @@ export default function BossBattleScene() {
     // 4 + 5) Bloom + color grading
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.12, 0.55, 0.7);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.08, 0.4, 0.85);
     composer.addPass(bloom);
     const grade = new ShaderPass(ColorGradeShader);
     composer.addPass(grade);

@@ -107,13 +107,13 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
       if (done) return;
       if ((window as any).__modelsReady) {
         done = true;
-        setTimeout(onDone, 500);
+        setTimeout(onDone, 1500);
       } else {
         setTimeout(check, 300);
       }
     };
     // Minimum splash time of 2s, then wait for models
-    setTimeout(check, 2000);
+    setTimeout(check, 4000);
     return () => { done = true; };
   }, [onDone]);
 

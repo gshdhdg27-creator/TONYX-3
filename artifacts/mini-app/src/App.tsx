@@ -222,7 +222,7 @@ function App() {
   }, []);
 
   const handleSplashDone = useCallback(() => {
-    setStage(needsOnboarding.current ? "rocket" : "app");
+    setStage(localStorage.getItem(ONBOARD_KEY) ? "app" : "rocket");
   }, []);
 
   const handleRocketDone = useCallback(() => {

@@ -1030,7 +1030,7 @@ export default function BossBattleScene() {
         {bossName(lang, bossLevel, boss.name)}
         {bossIsDead ? " 💀" : fightingHere ? " ⚔️" : ""}
       </div>
-      <div ref={mountRef} className="boss-webgl-mount" style={{ height: 320, minHeight: 320, background: "#4a2a6a" }} />
+      <div ref={mountRef} className="boss-webgl-mount" style={{ height: 320, minHeight: 320, background: "#1a1a22" }} />
       {fightingHere && (
         <div className="boss-fight-hud">
           <span>{Math.round(bossHpPercent)}% HP</span>

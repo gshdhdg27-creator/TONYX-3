@@ -380,6 +380,8 @@ export const useGameStore = create<GameStore>()(
           requiredSec: 0,
           view: "home",
         });
+        // Re-sync to confirm server state
+        try { await get().syncFromServer(); } catch {}
       },
 
       setBossAnimState: (state) => set({ bossAnimState: state }),

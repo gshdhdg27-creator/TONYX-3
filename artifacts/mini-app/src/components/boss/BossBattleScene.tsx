@@ -487,6 +487,9 @@ export default function BossBattleScene() {
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
+    const testCube = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), new THREE.MeshStandardMaterial({ color: 0xff4400 }));
+    testCube.position.set(0, 1, 0);
+    scene.add(testCube);
 
     // Arena ring
     const ring = new THREE.Mesh(
@@ -934,7 +937,7 @@ export default function BossBattleScene() {
         {bossName(lang, bossLevel, boss.name)}
         {bossIsDead ? " 💀" : fightingHere ? " ⚔️" : ""}
       </div>
-      <div ref={mountRef} className="boss-webgl-mount" />
+      <div ref={mountRef} className="boss-webgl-mount" style={{ height: 320, minHeight: 320 }} />
       {fightingHere && (
         <div className="boss-fight-hud">
           <span>{Math.round(bossHpPercent)}% HP</span>

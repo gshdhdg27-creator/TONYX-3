@@ -280,7 +280,7 @@ export const useGameStore = create<GameStore>()(
           return;
         }
         // Avoid noisy setState if unchanged at 2 decimals
-        if (Math.abs(newBossHp - battle.bossHpPercent) < 0.05) return;
+        if (Math.abs(newBossHp - battle.bossHpPercent) < 0.001) return;
         set({ battle: { ...battle, bossHpPercent: newBossHp } });
       },
 

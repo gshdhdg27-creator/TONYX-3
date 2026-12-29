@@ -481,8 +481,8 @@ export default function BossBattleScene() {
     scene.fog = new THREE.FogExp2(0xe8dcc8, 0.008);
 
     const camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 50);
-    camera.position.set(0, 2.8, 15.0);
-    camera.lookAt(0, 1.6, 6.5);
+    camera.position.set(0, 3.2, 18.0);
+    camera.lookAt(0, 2.0, 10.0);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: false,
@@ -546,7 +546,7 @@ export default function BossBattleScene() {
 
     // Outer wall (light stone coliseum)
     const wall = new THREE.Mesh(
-      new THREE.CylinderGeometry(7.8, 7.8, 3.6, 48, 1, true),
+      new THREE.CylinderGeometry(12, 12, 5.5, 64, 1, true),
       new THREE.MeshPhysicalMaterial({
         map: stoneMap, color: 0xffffff,
         metalness: 0,
@@ -554,7 +554,7 @@ export default function BossBattleScene() {
         side: THREE.DoubleSide,
       }),
     );
-    wall.position.y = 1.8;
+    wall.position.y = 2.5;
     wall.receiveShadow = true;
     scene.add(wall);
 
@@ -563,12 +563,12 @@ export default function BossBattleScene() {
     for (let i = 0; i < 8; i++) {
       const a =  (i / 8) * Math.PI * 2;
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.35, 4.2, 8), pillarMat);
-      p.position.set(Math.sin(a) * 7.5, 1.6, Math.cos(a) * 7.5);
+      p.position.set(Math.sin(a) * 11.5, 1.6, Math.cos(a) * 11.5);
       p.castShadow = false;
       scene.add(p);
       if (i % 2 === 0) {
         const arch = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.08, 8, 12, Math.PI), pillarMat);
-        arch.position.set(Math.sin(a) * 7.5, 3.4, Math.cos(a) * 7.5);
+        arch.position.set(Math.sin(a) * 11.5, 3.4, Math.cos(a) * 11.5);
         arch.rotation.y = a;
         scene.add(arch);
       }
@@ -584,22 +584,22 @@ export default function BossBattleScene() {
     gateShape.lineTo(-1.8, 0);
     const gateGeo = new THREE.ExtrudeGeometry(gateShape, { depth: 0.4, bevelEnabled: false });
     const gateMesh = new THREE.Mesh(gateGeo, new THREE.MeshPhysicalMaterial({ color: 0x8a7050, roughness: 0.7 }));
-    gateMesh.position.set(0, 0, 7.15);
+    gateMesh.position.set(0, 0, 10.8);
     scene.add(gateMesh);
 
     // Gate frame + doors
     const frameMat = new THREE.MeshPhysicalMaterial({ color: 0x8a7048, roughness: 0.6 });
     const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.6, 0.3), frameMat);
-    frameL.position.set(-1.9, 1.3, 7.3);
+    frameL.position.set(-1.9, 1.5, 11.0);
     scene.add(frameL);
     const frameR = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.6, 0.3), frameMat);
-    frameR.position.set(1.9, 1.3, 7.3);
+    frameR.position.set(1.9, 1.5, 11.0);
     scene.add(frameR);
     const frameTop = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 0.3), frameMat);
-    frameTop.position.set(0, 3.1, 7.3);
+    frameTop.position.set(0, 4.2, 11.0);
     scene.add(frameTop);
-    const interior = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.4), new THREE.MeshBasicMaterial({ color: 0x0a0806 }));
-    interior.position.set(0, 1.6, 7.05);
+    const interior = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 4.5), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }));
+    interior.position.set(0, 2.2, 10.6);
     scene.add(interior);
 
     // Big wooden door that swings open to the side
@@ -611,7 +611,7 @@ export default function BossBattleScene() {
     });
     // Door pivot group (hinge on the left)
     const doorPivot = new THREE.Group();
-    doorPivot.position.set(-2.2, 0, 7.5);
+    doorPivot.position.set(-2.2, 0, 11.2);
     scene.add(doorPivot);
     const bigDoor = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.8, 0.35), doorMat);
     bigDoor.position.set(2.1, 1.9, 0);
@@ -708,7 +708,7 @@ export default function BossBattleScene() {
       // Spread across the gate entrance
       const spread = (i - (n - 1) / 2) * 1.15;
       const startX = spread;
-      const startZ = 8.5; // outside, not too close
+      const startZ = 12.5; // outside the bigger coliseum
       const targetX = spread * 0.7;
       const targetZ = 0.6; // inside, facing boss
 
@@ -883,12 +883,15 @@ export default function BossBattleScene() {
       // Gate open
       const doorOpen = (cinematicPhase >= 1 || initialActive) ? -Math.PI * 0.85 : 0;
       doorPivot.rotation.y = THREE.MathUtils.lerp(doorPivot.rotation.y, doorOpen, 0.03);
+      // Interior light - bright when door opens
+      const mat = interior.material as THREE.MeshBasicMaterial;
+      mat.opacity = THREE.MathUtils.lerp(mat.opacity, (cinematicPhase >= 1 || initialActive) ? 1 : 0.3, 0.05);
 
       // Camera sequence
       if (cinematicPhase === 0) {
         // Outside, behind heroes, looking at gate
-        camera.position.lerp(new THREE.Vector3(0, 2.8, 15.0), 0.08);
-        camera.lookAt(0, 1.6, 6.5);
+        camera.position.lerp(new THREE.Vector3(0, 3.2, 18.0), 0.08);
+        camera.lookAt(0, 2.0, 10.0);
       } else if (cinematicPhase === 1) {
         // Follow heroes entering
         camera.position.lerp(new THREE.Vector3(0, 2.4, 10.0), 0.04);

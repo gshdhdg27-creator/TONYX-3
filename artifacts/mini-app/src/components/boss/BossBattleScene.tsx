@@ -569,6 +569,19 @@ export default function BossBattleScene() {
       }
     }
 
+    
+    // Arched gate opening (ExtrudeGeometry)
+    const gateShape = new THREE.Shape();
+    gateShape.moveTo(-1.8, 0);
+    gateShape.lineTo(-1.8, 2.2);
+    gateShape.absarc(0, 2.2, 1.8, Math.PI, 0, false);
+    gateShape.lineTo(1.8, 0);
+    gateShape.lineTo(-1.8, 0);
+    const gateGeo = new THREE.ExtrudeGeometry(gateShape, { depth: 0.4, bevelEnabled: false });
+    const gateMesh = new THREE.Mesh(gateGeo, new THREE.MeshStandardMaterial({ color: 0x8a7050, roughness: 0.7 }));
+    gateMesh.position.set(0, 0, 7.15);
+    scene.add(gateMesh);
+
     // Gate frame + doors
     const frameMat = new THREE.MeshStandardMaterial({ color: 0x8a7048, roughness: 0.6 });
     const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.6, 0.3), frameMat);

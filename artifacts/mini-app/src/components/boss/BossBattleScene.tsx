@@ -476,8 +476,8 @@ export default function BossBattleScene() {
     scene.fog = new THREE.FogExp2(0xe8dcc8, 0.008);
 
     const camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 50);
-    camera.position.set(0, 2.2, 11.5);
-    camera.lookAt(0, 1.3, 7.0);
+    camera.position.set(0, 2.8, 14.5);
+    camera.lookAt(0, 1.4, 6.5);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: false,
@@ -677,7 +677,7 @@ export default function BossBattleScene() {
       // Spread across the gate entrance
       const spread = (i - (n - 1) / 2) * 1.15;
       const startX = spread;
-      const startZ = 9.8; // outside, in front of camera
+      const startZ = 8.5; // outside, not too close
       const targetX = spread * 0.7;
       const targetZ = 0.6; // inside, facing boss
 
@@ -857,8 +857,8 @@ export default function BossBattleScene() {
       // Camera sequence
       if (cinematicPhase === 0) {
         // Outside, behind heroes
-        camera.position.lerp(new THREE.Vector3(0, 2.2, 11.5), 0.12);
-        camera.lookAt(0, 1.3, 7.0);
+        camera.position.lerp(new THREE.Vector3(0, 2.8, 14.5), 0.12);
+        camera.lookAt(0, 1.4, 6.5);
       } else if (cinematicPhase === 1) {
         // Follow entry
         camera.position.lerp(new THREE.Vector3(0, 2.6, 8.0), 0.06);

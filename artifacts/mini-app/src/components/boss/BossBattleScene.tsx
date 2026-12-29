@@ -44,7 +44,7 @@ const BOSS_IMAGES: Record<number, string> = {
   5: bossDoggPrime,
 };
 
-const PARTICLE_COUNT = 80;
+const PARTICLE_COUNT = 40;
 const HEX = (c: string) => new THREE.Color(c);
 
 const ColorGradeShader = {
@@ -504,31 +504,52 @@ export default function BossBattleScene() {
 
     // Outer wall (light stone coliseum)
     const wall = new THREE.Mesh(
-      new THREE.CylinderGeometry(7.8, 7.8, 2.4, 48, 1, true),
+      new THREE.CylinderGeometry(7.8, 7.8, 2.8, 48, 1, true),
       new THREE.MeshStandardMaterial({
-        color: 0xe0d0b8,
-        metalness: 0.08,
-        roughness: 0.75,
+        color: 0xe8d8c0,
+        metalness: 0.05,
+        roughness: 0.8,
         side: THREE.DoubleSide,
       }),
     );
-    wall.position.y = 1.2;
+    wall.position.y = 1.4;
     wall.receiveShadow = true;
     scene.add(wall);
 
-    // Gate (two doors that open)
+    // Pillars
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0xd0c0a0, roughness: 0.7 });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 3.2, 8), pillarMat);
+      p.position.set(Math.sin(a) * 7.5, 1.6, Math.cos(a) * 7.5);
+      p.castShadow = true;
+      scene.add(p);
+    }
+
+    // Gate frame + doors
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x8a7048, roughness: 0.6 });
+    const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.6, 0.3), frameMat);
+    frameL.position.set(-1.9, 1.3, 7.3);
+    scene.add(frameL);
+    const frameR = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.6, 0.3), frameMat);
+    frameR.position.set(1.9, 1.3, 7.3);
+    scene.add(frameR);
+    const frameTop = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 0.3), frameMat);
+    frameTop.position.set(0, 2.55, 7.3);
+    scene.add(frameTop);
+
     const gateMat = new THREE.MeshStandardMaterial({
-      color: 0xa89070,
-      metalness: 0.3,
-      roughness: 0.5,
-      emissive: 0x4a3a20,
-      emissiveIntensity: 0.08,
+      color: 0x6a5030,
+      metalness: 0.25,
+      roughness: 0.55,
+      emissive: 0x2a1a08,
+      emissiveIntensity: 0.1,
     });
-    const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 0.14), gateMat);
-    leftDoor.position.set(-0.85, 1.1, 7.2);
+    const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.4, 0.18), gateMat);
+    leftDoor.position.set(-0.9, 1.2, 7.35);
     scene.add(leftDoor);
-    const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 0.14), gateMat);
-    rightDoor.position.set(0.85, 1.1, 7.2);
+    const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.4, 0.18), gateMat);
+    rightDoor.position.set(0.9, 1.2, 7.35);
     scene.add(rightDoor);
 
     const loader = new THREE.TextureLoader();
@@ -772,7 +793,7 @@ export default function BossBattleScene() {
       phaseTime += dt;
 
       // Gate open
-      const gateTarget = (cinematicPhase >= 1) ? 2.8 : 0.7;
+      const gateTarget = (cinematicPhase >= 1) ? 3.2 : 0.55;
       leftDoor.position.x = THREE.MathUtils.lerp(leftDoor.position.x, -gateTarget, 0.04);
       rightDoor.position.x = THREE.MathUtils.lerp(rightDoor.position.x, gateTarget, 0.04);
 

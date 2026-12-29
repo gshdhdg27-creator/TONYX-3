@@ -708,12 +708,12 @@ export default function BossBattleScene() {
       if (!cfg) continue;
       const accent = cfg.attackColor || "#ff6b35";
 
-      // Spread across the gate entrance
-      const spread = (i - (n - 1) / 2) * 1.15;
-      const startX = spread;
-      const startZ = 14.5; // outside the bigger coliseum
-      const targetX = spread * 0.7;
-      const targetZ = 0.6; // inside, facing boss
+      // Stand in a row facing the boss
+      const spread = (i - (n - 1) / 2) * 1.9;
+      const startX = 0;
+      const startZ = 15.5;
+      const targetX = spread;
+      const targetZ = 1.4;
 
       const root = new THREE.Group();
       root.position.set(startX, 0, startZ);
@@ -894,7 +894,7 @@ export default function BossBattleScene() {
           model.position.sub(center);
           model.position.y += (size.y * (targetH / maxDim)) * 0.5;
           model.position.set(0, model.position.y, -3.2);
-          model.rotation.y = Math.PI;
+          model.rotation.y = 0; // face the heroes (who come from +Z)
           scene.add(model);
         };
         if (modelCache.has(path)) place(modelCache.get(path)!);
@@ -907,8 +907,8 @@ export default function BossBattleScene() {
         cinematicPhase = 1;
         phaseTime = 0;
         // Reset heroes to outside so they walk in
-        mageRigs.forEach((m) => {
-          m.root.position.z = 14.5;
+        mageRigs.forEach((m, idx) => {
+          m.root.position.set(0, 0, 15.5);
           m.walking = false;
         });
       }
@@ -921,7 +921,7 @@ export default function BossBattleScene() {
       leftPivot.rotation.y = THREE.MathUtils.lerp(leftPivot.rotation.y, -doorOpen, 0.035);
       rightPivot.rotation.y = THREE.MathUtils.lerp(rightPivot.rotation.y, doorOpen, 0.035);
       const mat = interior.material as THREE.MeshBasicMaterial;
-      mat.opacity = THREE.MathUtils.lerp(mat.opacity, (cinematicPhase >= 1 || initialActive) ? 1 : 0.3, 0.06);
+      mat.opacity = 0; // hide the white plane, it blocks the view
 
       // Camera sequence
       if (cinematicPhase === 0) {
@@ -929,25 +929,24 @@ export default function BossBattleScene() {
         camera.position.lerp(new THREE.Vector3(0, 4.2, 22.0), 0.06);
         camera.lookAt(0, 1.6, 12.0);
       } else if (cinematicPhase === 1) {
-        // Gates open slowly, camera stays back watching heroes enter one by one
-        const followZ = THREE.MathUtils.lerp(20.0, 10.0, Math.min(1, phaseTime / 5.0));
-        camera.position.lerp(new THREE.Vector3(0, 3.4, followZ), 0.06);
-        camera.lookAt(0, 1.5, followZ - 8);
-        if (phaseTime > 7.5) { cinematicPhase = 2; phaseTime = 0; }
+        // Camera stays outside the gate, watching heroes walk in one by one
+        camera.position.lerp(new THREE.Vector3(0, 4.0, 19.5), 0.05);
+        camera.lookAt(0, 1.4, 8.0);
+        if (phaseTime > 8.5) { cinematicPhase = 2; phaseTime = 0; }
       } else if (cinematicPhase === 2) {
-        // Reveal the boss, camera further back
-        camera.position.lerp(new THREE.Vector3(0, 3.6, 8.0), 0.05);
-        camera.lookAt(0, 1.5, -3.0);
-        if (phaseTime > 2.2) { cinematicPhase = 3; phaseTime = 0; }
+        // Move in and show the row of heroes facing the boss
+        camera.position.lerp(new THREE.Vector3(0, 3.2, 7.5), 0.05);
+        camera.lookAt(0, 1.2, -1.0);
+        if (phaseTime > 2.5) { cinematicPhase = 3; phaseTime = 0; }
       } else if (cinematicPhase === 3) {
-        // Move to side view, further out
-        camera.position.lerp(new THREE.Vector3(-7.5, 3.2, 2.5), 0.04);
-        camera.lookAt(0.4, 1.2, -1.2);
-        if (phaseTime > 1.8) { cinematicPhase = 4; phaseTime = 0; (window as any).__cinematicDone = true; }
+        // Side view: heroes on one side, boss on the other
+        camera.position.lerp(new THREE.Vector3(-8.5, 3.4, 0.5), 0.04);
+        camera.lookAt(0, 1.2, -0.8);
+        if (phaseTime > 2.0) { cinematicPhase = 4; phaseTime = 0; (window as any).__cinematicDone = true; }
       } else {
-        // Fight view: side, further so both heroes and boss are visible
-        camera.position.lerp(new THREE.Vector3(-7.0, 3.0, 2.8), 0.03);
-        camera.lookAt(0.5, 1.1, -0.8);
+        // Fight: side view, both rows visible
+        camera.position.lerp(new THREE.Vector3(-8.0, 3.2, 0.8), 0.03);
+        camera.lookAt(0, 1.1, -0.6);
       }
 
       // No flash — keep the screen clear

@@ -392,10 +392,8 @@ export const useGameStore = create<GameStore>()(
           requiredSec: 0,
           view: "home",
         });
-        // Force hard reload with cache bust
-        setTimeout(() => {
-          window.location.href = window.location.pathname + "?reset=" + Date.now();
-        }, 150);
+        // No reload — just clear state and re-sync
+        try { await get().syncFromServer(); } catch {}
       },
 
       setBossAnimState: (state) => set({ bossAnimState: state }),

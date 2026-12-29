@@ -1038,6 +1038,7 @@ export default function BossBattleScene() {
       if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true;
 
       if (active) {
+        const hp = store.battle.bossHpPercent ?? 100;
         grade.uniforms.uContrast.value = 1.12 + (1 - hp / 100) * 0.18;
         grade.uniforms.uVignette.value = 0.15 + (1 - hp / 100) * 0.1;
       }

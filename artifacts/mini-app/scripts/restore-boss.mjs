@@ -23,18 +23,14 @@ try {
   if (!content.includes("export default function BossBattleScene")) {
     throw new Error("restored content missing export");
   }
-  // ALWAYS 180 degrees (Math.PI) — never 90 (Math.PI/2)
-  content = content.replace(/model\.rotation\.y\s*=\s*Math\.PI\s*\/\s*2\s*;/g, "model.rotation.y = Math.PI;");
-  content = content.replace(/model\.rotation\.y\s*=\s*0\s*;/g, "model.rotation.y = Math.PI;");
-  content = content.replace(/model\.rotation\.y\s*=\s*[^;]+;/g, "model.rotation.y = Math.PI;");
-  if (!content.includes("model.rotation.y = Math.PI;")) {
-    throw new Error("failed to set boss rotation to Math.PI");
-  }
-  if (content.includes("Math.PI / 2") || content.includes("Math.PI/2")) {
-    content = content.split("Math.PI / 2").join("Math.PI").split("Math.PI/2").join("Math.PI");
+  // Boss at z=-3.2, heroes at z=+1.6. Side cam shows boss facing camera with Math.PI.
+  // -Math.PI/2 turns muzzle toward heroes (+Z).
+  content = content.replace(/model\.rotation\.y\s*=\s*[^;]+;/g, "model.rotation.y = -Math.PI / 2;");
+  if (!content.includes("model.rotation.y = -Math.PI / 2;")) {
+    throw new Error("failed to set boss rotation to -Math.PI/2");
   }
   writeFileSync(out, content);
-  console.log("restore-boss: wrote", content.length, "bytes ->", out, "BOSS_YAW=180deg (Math.PI)");
+  console.log("restore-boss: wrote", content.length, "bytes ->", out, "BOSS_YAW=-90deg (-Math.PI/2)");
 } catch (e) {
   console.error("restore-boss FAILED", e);
   process.exit(1);

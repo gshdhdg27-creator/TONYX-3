@@ -97,7 +97,7 @@ function pbr(opts: {
   depthWrite?: boolean;
   side?: THREE.Side;
 }) {
-  return new THREE.MeshStandardMaterial({
+  return new THREE.MeshPhysicalMaterial({
     map: opts.map ?? null,
     color: opts.color ?? 0xffffff,
     metalness: opts.metalness ?? 0.3,
@@ -518,11 +518,11 @@ export default function BossBattleScene() {
     // ── Bright Coliseum floor ──
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(7.5, 64),
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         map: stoneMap,
         color: 0xffffff,
         metalness: 0.0,
-        roughness: 0.82,
+        roughness: 0.75, clearcoat: 0.15, clearcoatRoughness: 0.4,
       }),
     );
     floor.rotation.x = -Math.PI / 2;
@@ -532,7 +532,7 @@ export default function BossBattleScene() {
     // Arena ring
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(5.2, 5.5, 64),
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         color: 0xc9a227,
         metalness: 0.4,
         roughness: 0.45,
@@ -547,7 +547,7 @@ export default function BossBattleScene() {
     // Outer wall (light stone coliseum)
     const wall = new THREE.Mesh(
       new THREE.CylinderGeometry(7.8, 7.8, 3.6, 48, 1, true),
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         map: stoneMap, color: 0xffffff,
         metalness: 0.0,
         roughness: 0.8,
@@ -559,7 +559,7 @@ export default function BossBattleScene() {
     scene.add(wall);
 
     // Pillars
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0xb8a888, roughness: 0.65 });
+    const pillarMat = new THREE.MeshPhysicalMaterial({ color: 0xb8a888, roughness: 0.65 });
     for (let i = 0; i < 16; i++) {
       const a = (i / 12) * Math.PI * 2;
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.35, 4.2, 8), pillarMat);
@@ -583,12 +583,12 @@ export default function BossBattleScene() {
     gateShape.lineTo(1.8, 0);
     gateShape.lineTo(-1.8, 0);
     const gateGeo = new THREE.ExtrudeGeometry(gateShape, { depth: 0.4, bevelEnabled: false });
-    const gateMesh = new THREE.Mesh(gateGeo, new THREE.MeshStandardMaterial({ color: 0x8a7050, roughness: 0.7 }));
+    const gateMesh = new THREE.Mesh(gateGeo, new THREE.MeshPhysicalMaterial({ color: 0x8a7050, roughness: 0.7 }));
     gateMesh.position.set(0, 0, 7.15);
     scene.add(gateMesh);
 
     // Gate frame + doors
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0x8a7048, roughness: 0.6 });
+    const frameMat = new THREE.MeshPhysicalMaterial({ color: 0x8a7048, roughness: 0.6 });
     const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.6, 0.3), frameMat);
     frameL.position.set(-1.9, 1.3, 7.3);
     scene.add(frameL);
@@ -602,7 +602,7 @@ export default function BossBattleScene() {
     interior.position.set(0, 1.6, 7.05);
     scene.add(interior);
 
-    const gateMat = new THREE.MeshStandardMaterial({
+    const gateMat = new THREE.MeshPhysicalMaterial({
       color: 0x4a2810,
       metalness: 0.25,
       roughness: 0.55,

@@ -25,7 +25,7 @@ export default function HpBar({ hp, maxHp, bossName, showLabel = true }: HpBarPr
       setDisplayPct(to);
       return;
     }
-    const duration = 420; // ms — smooth drain / jump after boost
+    const duration = 280; // ms — smooth drain / jump after boost
     const t0 = performance.now();
     if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
 

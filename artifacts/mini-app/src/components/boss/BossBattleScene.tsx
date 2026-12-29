@@ -434,15 +434,15 @@ export default function BossBattleScene() {
     const h = Math.max(el.clientHeight || 280, 240);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xe8dcc8);
+    scene.background = new THREE.Color(0xf0e6d0);
     scene.fog = new THREE.FogExp2(0xe8dcc8, 0.008);
 
     const camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 50);
-    camera.position.set(0, 3.4, 7.5);
-    camera.lookAt(0, 1.0, 0);
+    camera.position.set(0, 3.2, 9.5);
+    camera.lookAt(0, 1.2, 4);
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: false,
       alpha: false,
       powerPreference: "high-performance",
     });
@@ -455,7 +455,7 @@ export default function BossBattleScene() {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     el.appendChild(renderer.domElement);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+    scene.add(new THREE.AmbientLight(0xffffff, 1.2));
     const key = new THREE.DirectionalLight(0xfff8f0, 1.8);
     key.position.set(4, 16, 8);
     key.castShadow = true;
@@ -539,7 +539,7 @@ export default function BossBattleScene() {
     scene.add(frameTop);
 
     const gateMat = new THREE.MeshStandardMaterial({
-      color: 0x4a3018,
+      color: 0x7a5028,
       metalness: 0.25,
       roughness: 0.55,
       emissive: 0x2a1a08,
@@ -772,6 +772,7 @@ export default function BossBattleScene() {
       bloom.resolution.set(nw, nh);
     };
     window.addEventListener("resize", onResize);
+    setTimeout(() => { onResize(); }, 300);
 
     let cinematicPhase = 0; // 0=outside, 1=entering, 2=flash, 3=side view
     let phaseTime = 0;

@@ -140,7 +140,7 @@ function createMage3D(tex: THREE.Texture, type: string, accent: string): THREE.G
     new THREE.PlaneGeometry(1.15, 1.55),
     pbr({
       map: tex,
-      metalness: 0.0,
+      metalness: 0,
       roughness: 0.65,
       emissive: accent,
       emissiveIntensity: 0.04,
@@ -521,8 +521,8 @@ export default function BossBattleScene() {
       new THREE.MeshPhysicalMaterial({
         map: stoneMap,
         color: 0xffffff,
-        metalness: 0.0,
-        roughness: 0.75, clearcoat: 0.15, clearcoatRoughness: 0.4,
+        metalness: 0,
+        roughness: 0.72, clearcoat: 0.15, clearcoatRoughness: 0.4,
       }),
     );
     floor.rotation.x = -Math.PI / 2;
@@ -549,7 +549,7 @@ export default function BossBattleScene() {
       new THREE.CylinderGeometry(7.8, 7.8, 3.6, 48, 1, true),
       new THREE.MeshPhysicalMaterial({
         map: stoneMap, color: 0xffffff,
-        metalness: 0.0,
+        metalness: 0,
         roughness: 0.8,
         side: THREE.DoubleSide,
       }),
@@ -755,7 +755,7 @@ export default function BossBattleScene() {
     const orbGeo = new THREE.SphereGeometry(0.06, 10, 10);
     const orbMat = pbr({
       color: 0xffffff,
-      metalness: 0.15,
+      metalness: 0,
       roughness: 0.2,
       emissive: 0xffffff,
       emissiveIntensity: 2.8,

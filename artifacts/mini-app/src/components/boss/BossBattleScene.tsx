@@ -7,7 +7,7 @@
  * 5) Color grading
  * 6) Volumetric light
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -393,6 +393,7 @@ type MageRig = {
 };
 
 export default function BossBattleScene() {
+  const [cinePhase, setCinePhase] = useState(0);
   const mountRef = useRef<HTMLDivElement>(null);
   const { lang } = useLang();
   const selectedLevel = useGameStore((s) => s.selectedBossLevel);
@@ -408,6 +409,14 @@ export default function BossBattleScene() {
   const respawnTs = bossRespawnAt[bossLevel];
   const bossIsDead = !!(respawnTs && Date.now() < respawnTs);
   const fightingHere = battleActive && battleBossLevel === bossLevel;
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      const p = (window as any).__cinePhase ?? 0;
+      setCinePhase(p);
+    }, 200);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     const el = mountRef.current;
@@ -914,6 +923,7 @@ export default function BossBattleScene() {
       }
       if (!active) { cinematicPhase = 0; phaseTime = 0; (window as any).__cinematicDone = false; }
       phaseTime += dt;
+      (window as any).__cinePhase = cinematicPhase;
 
       // Gate open (smooth)
       const doorOpen = (cinematicPhase >= 1 || initialActive) ? Math.PI * 0.85 : 0;
@@ -1051,6 +1061,9 @@ export default function BossBattleScene() {
 
   return (
     <div className="boss-arena boss-arena-webgl">
+      <div style={{ position: "absolute", top: 8, right: 8, zIndex: 10, background: "rgba(0,0,0,0.6)", color: "#fff", fontSize: 11, padding: "4px 8px", borderRadius: 6 }}>
+        Phase: {cinePhase}
+      </div>
       <div className="boss-name" style={bossIsDead ? { color: "#f87171", opacity: 0.7 } : undefined}>
         {bossName(lang, bossLevel, boss.name)}
         {bossIsDead ? " 💀" : fightingHere ? " ⚔️" : ""}

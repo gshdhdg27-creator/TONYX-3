@@ -560,11 +560,11 @@ export default function BossBattleScene() {
 
     // Pillars
     const pillarMat = new THREE.MeshPhysicalMaterial({ color: 0xb8a888, roughness: 0.65 });
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 12) * Math.PI * 2;
+    for (let i = 0; i < 8; i++) {
+      const a =  (i / 8) * Math.PI * 2;
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.35, 4.2, 8), pillarMat);
       p.position.set(Math.sin(a) * 7.5, 1.6, Math.cos(a) * 7.5);
-      p.castShadow = true;
+      p.castShadow = false;
       scene.add(p);
       if (i % 2 === 0) {
         const arch = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.08, 8, 12, Math.PI), pillarMat);
@@ -602,19 +602,32 @@ export default function BossBattleScene() {
     interior.position.set(0, 1.6, 7.05);
     scene.add(interior);
 
-    const gateMat = new THREE.MeshPhysicalMaterial({
-      color: 0x4a2810,
-      metalness: 0.25,
-      roughness: 0.55,
-      emissive: 0x2a1a08,
-      emissiveIntensity: 0.1,
+    // Big wooden door that swings open to the side
+    const doorMat = new THREE.MeshPhysicalMaterial({
+      color: 0x5a3820,
+      metalness: 0.15,
+      roughness: 0.65,
+      clearcoat: 0.1,
     });
-    const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.6, 0.5), gateMat);
-    leftDoor.position.set(-1.1, 1.4, 7.6);
-    scene.add(leftDoor);
-    const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.6, 0.5), gateMat);
-    rightDoor.position.set(1.1, 1.4, 7.6);
-    scene.add(rightDoor);
+    // Door pivot group (hinge on the left)
+    const doorPivot = new THREE.Group();
+    doorPivot.position.set(-2.2, 0, 7.5);
+    scene.add(doorPivot);
+    const bigDoor = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.8, 0.35), doorMat);
+    bigDoor.position.set(2.1, 1.9, 0);
+    bigDoor.castShadow = true;
+    doorPivot.add(bigDoor);
+    // Metal bands on door
+    const bandMat = new THREE.MeshPhysicalMaterial({ color: 0x2a2a2a, metalness: 0.8, roughness: 0.3 });
+    for (let by = 0.6; by <= 3.2; by += 1.3) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.12, 0.38), bandMat);
+      band.position.set(2.1, by, 0);
+      doorPivot.add(band);
+    }
+    // Door handle
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.1), bandMat);
+    handle.position.set(3.6, 1.9, 0.2);
+    doorPivot.add(handle);
 
     const loader = new THREE.TextureLoader();
     const gltfLoader = new GLTFLoader();
@@ -868,9 +881,8 @@ export default function BossBattleScene() {
       phaseTime += dt;
 
       // Gate open
-      const gateTarget = (cinematicPhase >= 1 || initialActive) ? 3.2 : 0.55;
-      leftDoor.position.x = THREE.MathUtils.lerp(leftDoor.position.x, -gateTarget, 0.04);
-      rightDoor.position.x = THREE.MathUtils.lerp(rightDoor.position.x, gateTarget, 0.04);
+      const doorOpen = (cinematicPhase >= 1 || initialActive) ? -Math.PI * 0.85 : 0;
+      doorPivot.rotation.y = THREE.MathUtils.lerp(doorPivot.rotation.y, doorOpen, 0.03);
 
       // Camera sequence
       if (cinematicPhase === 0) {

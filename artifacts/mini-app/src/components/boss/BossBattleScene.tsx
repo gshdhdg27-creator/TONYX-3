@@ -522,7 +522,7 @@ export default function BossBattleScene() {
         map: stoneMap,
         color: 0xffffff,
         metalness: 0,
-        roughness: 0.72, clearcoat: 0.15, clearcoatRoughness: 0.4,
+        roughness: 0.72, clearcoat: 0.12, clearcoatRoughness: 0.5, specularIntensity: 0.7,
       }),
     );
     floor.rotation.x = -Math.PI / 2;

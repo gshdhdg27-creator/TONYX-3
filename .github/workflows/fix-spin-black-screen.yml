@@ -1,0 +1,79 @@
+name: fix-spin-black-screen
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/fix-spin-black-screen.yml'
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
+      - name: Restore SpinGame and patch lang
+        run: |
+          set -e
+          FILE=artifacts/mini-app/src/components/SpinGame.tsx
+          # last known good before PLACEHOLDER accidents
+          git show a1c4c7f0537d2e601b9922ff5529b6003d3fcfeb:"$FILE" > "$FILE"
+          python3 << 'PY'
+          from pathlib import Path
+          p = Path("artifacts/mini-app/src/components/SpinGame.tsx")
+          t = p.read_text()
+          old = """export default function SpinGame({
+            telegramId,
+            tonBalance,
+            onBalanceChange,
+          }: {
+            telegramId: string;
+            tonBalance: number;
+            onBalanceChange: () => void;
+          }) {
+            const [round, setRound] = useState<Round | null>(null);
+          """
+          # normalize spaces - match actual file indent (2 spaces)
+          old = '''export default function SpinGame({
+  telegramId,
+  tonBalance,
+  onBalanceChange,
+}: {
+  telegramId: string;
+  tonBalance: number;
+  onBalanceChange: () => void;
+}) {
+  const [round, setRound] = useState<Round | null>(null);
+'''
+          new = '''export default function SpinGame({
+  telegramId,
+  tonBalance,
+  onBalanceChange,
+}: {
+  telegramId: string;
+  tonBalance: number;
+  onBalanceChange: () => void;
+}) {
+  const { lang } = useLang();
+  const [round, setRound] = useState<Round | null>(null);
+'''
+          if old not in t:
+            raise SystemExit('pattern not found')
+          if "const { lang } = useLang();\n  const [round" in t:
+            print('already fixed')
+          else:
+            t = t.replace(old, new, 1)
+            p.write_text(t)
+            print('patched', p.stat().st_size)
+          PY
+          wc -l "$FILE"
+          grep -n "const { lang } = useLang" "$FILE" | head
+      - name: Commit
+        run: |
+          git config user.name tonyx-bot
+          git config user.email bot@tonyx.local
+          git add artifacts/mini-app/src/components/SpinGame.tsx
+          git diff --cached --stat
+          git commit -m "fix(spin): restore SpinGame + define lang (black screen)" || exit 0
+          git push

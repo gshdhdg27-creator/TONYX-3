@@ -2,8 +2,10 @@ import { readFileSync, writeFileSync, existsSync } from "fs";
 import { gunzipSync } from "zlib";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
+import { execSync } from "child_process";
 
 const dir = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(dir, "../../..");
 
 function restoreBoss() {
   const names = [
@@ -27,36 +29,56 @@ function restoreBoss() {
   console.log("restore-boss: wrote", content.length, "bytes");
 }
 
-async function restoreSpin() {
-  const out = join(dir, "../src/components/SpinGame.tsx");
+function tryGitShow() {
+  const pathInRepo = "artifacts/mini-app/src/components/SpinGame.tsx";
+  for (const c of ["672ca4efad", "ed13f582"]) {
+    try {
+      const content = execSync("git show " + c + ":" + pathInRepo, {
+        encoding: "utf8",
+        maxBuffer: 5 * 1024 * 1024,
+        cwd: ROOT,
+      });
+      if (content.includes("export default function SpinGame") && content.length > 20000) {
+        console.log("restore-spin: git show", c, content.length);
+        return content;
+      }
+    } catch {
+      /* next */
+    }
+  }
+  return null;
+}
+
+async function tryNetwork() {
   const urls = [
     "https://raw.githubusercontent.com/gshdhdg27-creator/TONYX-3/672ca4efad/artifacts/mini-app/src/components/SpinGame.tsx",
     "https://cdn.jsdelivr.net/gh/gshdhdg27-creator/TONYX-3@672ca4efad/artifacts/mini-app/src/components/SpinGame.tsx",
   ];
-  let content = null;
-  let lastErr = null;
   for (const url of urls) {
     try {
       const res = await fetch(url);
-      if (!res.ok) throw new Error("HTTP " + res.status + " " + url);
+      if (!res.ok) continue;
       const text = await res.text();
-      if (!text.includes("export default function SpinGame") || text.length < 20000) {
-        throw new Error("invalid spin body from " + url);
+      if (text.includes("export default function SpinGame") && text.length > 20000) {
+        console.log("restore-spin: network", text.length, url);
+        return text;
       }
-      content = text;
-      console.log("restore-spin: fetched", text.length, "from", url);
-      break;
     } catch (e) {
-      lastErr = e;
-      console.warn("restore-spin fetch fail", e);
+      console.warn("restore-spin net fail", url, String(e));
     }
   }
+  return null;
+}
+
+async function restoreSpin() {
+  const out = join(dir, "../src/components/SpinGame.tsx");
+  let content = tryGitShow();
+  if (!content) content = await tryNetwork();
   if (!content) {
-    console.error("restore-spin FAILED", lastErr);
+    console.error("restore-spin FAILED: no git history and no network");
     process.exit(1);
   }
   if (!content.includes("const { lang } = useLang()")) {
-    // inject if missing
     const marker = "export default function SpinGame";
     const start = content.indexOf(marker);
     const after = content.slice(start);
@@ -69,7 +91,6 @@ async function restoreSpin() {
         content.slice(brace + 1);
     }
   }
-  // ensure optional onOpenHistory prop does not break TS/JSX
   writeFileSync(out, content);
   console.log("restore-spin: wrote", content.length, "bytes ->", out);
 }

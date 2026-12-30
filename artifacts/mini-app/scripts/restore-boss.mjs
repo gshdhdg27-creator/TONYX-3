@@ -30,27 +30,48 @@ function restoreBoss() {
   console.log("restore-boss: wrote", content.length, "bytes ->", out, "BOSS_YAW=-90deg (-Math.PI/2)");
 }
 
-function restoreSpin() {
-  const names = [];
-  for (let i = 0; i < 16; i++) {
-    const n = `SpinGame.gz.b64.${i}`;
-    if (!existsSync(join(dir, n))) break;
-    names.push(n);
-  }
-  if (!names.length) {
-    console.warn("restore-spin: no parts, skip");
-    return;
-  }
-  const b64 = names.map((n) => readFileSync(join(dir, n), "utf8").trim()).join("");
-  const content = gunzipSync(Buffer.from(b64, "base64")).toString("utf8");
-  if (!content.includes("export default function SpinGame")) {
-    throw new Error("spin restore missing export");
-  }
+/** Full SpinGame from last known-good commit (has useLang). */
+async function restoreSpin() {
   const out = join(dir, "../src/components/SpinGame.tsx");
-  writeFileSync(out, content);
-  console.log("restore-spin: wrote", content.length, "bytes from", names.length, "parts ->", out);
+  const url =
+    "https://raw.githubusercontent.com/gshdhdg27-creator/TONYX-3/672ca4efad/artifacts/mini-app/src/components/SpinGame.tsx";
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const content = await res.text();
+    if (!content.includes("export default function SpinGame")) {
+      throw new Error("spin download missing export");
+    }
+    if (!content.includes("const { lang } = useLang()")) {
+      throw new Error("spin download missing useLang");
+    }
+    if (content.length < 20000) {
+      throw new Error(`spin download too small: ${content.length}`);
+    }
+    writeFileSync(out, content);
+    console.log("restore-spin: wrote", content.length, "bytes from 672ca4efad ->", out);
+  } catch (e) {
+    const names = [];
+    for (let i = 0; i < 16; i++) {
+      const n = `SpinGame.gz.b64.${i}`;
+      if (!existsSync(join(dir, n))) break;
+      names.push(n);
+    }
+    if (!names.length) {
+      console.error("restore-spin FAILED", e);
+      process.exit(1);
+    }
+    const b64 = names.map((n) => readFileSync(join(dir, n), "utf8").trim()).join("");
+    const content = gunzipSync(Buffer.from(b64, "base64")).toString("utf8");
+    if (!content.includes("export default function SpinGame")) {
+      throw new Error("spin parts missing export");
+    }
+    writeFileSync(out, content);
+    console.log("restore-spin: wrote", content.length, "bytes from", names.length, "parts ->", out);
+  }
 }
 
+/** Inject useLang into solo games that call tr(lang) without defining lang. */
 function fixMissingLang() {
   const games = ["CoinFlipGame", "CrashGame", "PlinkoGame", "UpgradeGame", "PickaxeGame"];
   for (const name of games) {
@@ -84,7 +105,7 @@ function fixMissingLang() {
 
 try {
   restoreBoss();
-  restoreSpin();
+  await restoreSpin();
   fixMissingLang();
 } catch (e) {
   console.error("restore FAILED", e);

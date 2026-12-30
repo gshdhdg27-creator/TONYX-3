@@ -8,34 +8,62 @@ const dir = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(dir, "../../..");
 
 function restoreBoss() {
-  const names = [
-    "BossBattleScene.gz.b64.0",
-    "BossBattleScene.gz.b64.1",
-    "BossBattleScene.gz.b64.2",
-    "BossBattleScene.gz.b64.3",
-  ];
   const out = join(dir, "../src/components/boss/BossBattleScene.tsx");
-  if (!names.every((n) => existsSync(join(dir, n)))) {
-    console.error("restore-boss: missing parts", names.filter((n) => !existsSync(join(dir, n))));
-    process.exit(1);
+  // Prefer full source file if it already has per-hero animations (no broken gz).
+  let content = null;
+  if (existsSync(out)) {
+    const existing = readFileSync(out, "utf8");
+    if (
+      existing.includes("export default function BossBattleScene") &&
+      existing.includes("per-hero procedural") &&
+      existing.length > 30000
+    ) {
+      content = existing;
+      console.log("restore-boss: using full BossBattleScene.tsx", existing.length);
+    }
   }
-  const b64 = names.map((n) => readFileSync(join(dir, n), "utf8").trim()).join("");
-  let content = gunzipSync(Buffer.from(b64, "base64")).toString("utf8");
-  if (!content.includes("export default function BossBattleScene")) {
-    throw new Error("restored content missing export");
+  // Plain text parts (no gzip) — preferred for reliable deploys
+  if (!content) {
+    const plain = [];
+    for (let i = 0; i < 32; i++) {
+      const n = "BossBattleScene.tsx.part." + i;
+      if (!existsSync(join(dir, n))) break;
+      plain.push(readFileSync(join(dir, n), "utf8"));
+    }
+    if (plain.length >= 3) {
+      const joined = plain.join("");
+      if (joined.includes("export default function BossBattleScene") && joined.length > 30000) {
+        content = joined;
+        console.log("restore-boss: plain parts", plain.length, joined.length);
+      }
+    }
+  }
+  if (!content) {
+    const names = [
+      "BossBattleScene.gz.b64.0",
+      "BossBattleScene.gz.b64.1",
+      "BossBattleScene.gz.b64.2",
+      "BossBattleScene.gz.b64.3",
+    ];
+    if (!names.every((n) => existsSync(join(dir, n)))) {
+      console.error("restore-boss: missing parts", names.filter((n) => !existsSync(join(dir, n))));
+      process.exit(1);
+    }
+    const b64 = names.map((n) => readFileSync(join(dir, n), "utf8").trim()).join("");
+    content = gunzipSync(Buffer.from(b64, "base64")).toString("utf8");
+    if (!content.includes("export default function BossBattleScene")) {
+      throw new Error("restored content missing export");
+    }
   }
   content = content.replace(/model\.rotation\.y\s*=\s*[^;]+;/g, "model.rotation.y = -Math.PI / 2;");
-  // perf: lower pixel ratio on mobile WebView
   content = content.replace(
     /renderer\.setPixelRatio\(Math\.min\(window\.devicePixelRatio \|\| 1,\s*1\.25\)\);/g,
     "renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));"
   );
-  // perf: disable bloom strength (postprocess still constructed but zero cost)
   content = content.replace(
     /new UnrealBloomPass\(new THREE\.Vector2\(w, h\),\s*0\.08,/g,
     "new UnrealBloomPass(new THREE.Vector2(w, h), 0.0,"
   );
-  // avoid double preload side-effect on import
   content = content.replace(
     /import \{ modelCache, getCachedModel, startCriticalPreload \} from "\.\.\/\.\.\/lib\/modelPreload";\s*\nstartCriticalPreload\(\);\s*\n/g,
     'import { modelCache, getCachedModel } from "../../lib/modelPreload";\n'

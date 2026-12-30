@@ -1,42 +1,48 @@
 /**
- * Shared model + critical image preload.
- * Starts as soon as the app loads. SplashScreen waits for __preloadReady.
- * BossBattleScene reads from the same modelCache so models appear instantly.
+ * Fast preload: critical images only at startup.
+ * GLB models load on demand when a battle starts (see ensureModel).
+ * Splash waits for __preloadReady — keeps startup light on mobile.
  */
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 export const modelCache = new Map<string, THREE.Group>();
 const gltfLoader = new GLTFLoader();
+const inflight = new Map<string, Promise<THREE.Group | null>>();
 
-const MODEL_URLS = [
-  "/models/hero_1.glb","/models/hero_2.glb","/models/hero_3.glb","/models/hero_4.glb",
-  "/models/hero_5.glb","/models/hero_6.glb","/models/hero_7.glb","/models/hero_8.glb",
-  "/models/hero_9.glb","/models/hero_10.glb","/models/hero_11.glb","/models/hero_12.glb",
-  "/models/hero_13.glb","/models/hero_14.glb","/models/hero_15.glb",
-  "/models/hero_16.glb","/models/hero_17.glb","/models/hero_18.glb","/models/hero_19.glb",
-  "/models/hero_20.glb","/models/hero_21.glb","/models/fire_mage.glb",
+/** Optional warm models (small set). Empty = fastest splash. */
+const CRITICAL_MODELS: string[] = [
+  // Intentionally empty — battle loads only needed GLBs
 ];
 
 const IMAGE_URLS = [
-  "/tonyx-logo.jpg","/toncoin.png","/hero-frame.jpg",
-  "/mages/wind-whisperer.jpg","/mages/storm-weaver.jpg","/mages/frost-weaver.jpg",
-  "/mages/pyreclastic-arcanist.jpg","/mages/aether-scholar.jpg","/mages/elara-void-weaver.jpg",
-  "/mages/aethel-thunderlord.jpg","/mages/korvin-thunderclap.jpg","/mages/kaeleda-void-dancer.jpg",
-  "/mages/kalen-inferno-blaze.jpg","/mages/silas-starsinger.jpg","/mages/lyra-cosmic-weaver.jpg",
-  "/mages/aethel-abyss-weaver.jpg","/mages/solaris-chronos-shaper.jpg","/mages/lyra-emerald-chronomancer.jpg",
-  "/game-cards/arena.svg","/game-cards/coin.svg","/game-cards/crash.svg",
-  "/game-cards/mines.svg","/game-cards/plinko.svg","/game-cards/spin.svg","/game-cards/upgrade.svg",
-  "/cases/boss_1.jpg","/cases/boss_2.jpg","/cases/boss_3.jpg","/cases/boss_4.jpg","/cases/boss_5.jpg",
+  "/tonyx-logo.jpg",
+  "/toncoin.png",
+  "/hero-frame.jpg",
+  "/cases/boss_1.jpg",
+  "/cases/boss_2.jpg",
+  "/cases/boss_3.jpg",
+  "/cases/boss_4.jpg",
+  "/cases/boss_5.jpg",
+  "/mages/wind-whisperer.jpg",
+  "/mages/storm-weaver.jpg",
+  "/mages/frost-weaver.jpg",
+  "/game-cards/arena.svg",
+  "/game-cards/coin.svg",
+  "/game-cards/crash.svg",
+  "/game-cards/mines.svg",
+  "/game-cards/plinko.svg",
+  "/game-cards/spin.svg",
+  "/game-cards/upgrade.svg",
 ];
 
 let started = false;
 let loaded = 0;
-const total = MODEL_URLS.length + IMAGE_URLS.length;
+let total = 0;
 
 function updateProgress() {
   loaded++;
-  const pct = Math.min(100, Math.round((loaded / total) * 100));
+  const pct = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 100;
   (window as any).__preloadProgress = pct;
   if (loaded >= total) {
     (window as any).__preloadReady = true;
@@ -51,7 +57,15 @@ export function startCriticalPreload() {
   (window as any).__preloadReady = false;
   (window as any).__modelsReady = false;
 
-  MODEL_URLS.forEach((url) => {
+  total = CRITICAL_MODELS.length + IMAGE_URLS.length;
+  if (total === 0) {
+    (window as any).__preloadProgress = 100;
+    (window as any).__preloadReady = true;
+    (window as any).__modelsReady = true;
+    return;
+  }
+
+  CRITICAL_MODELS.forEach((url) => {
     if (modelCache.has(url)) {
       updateProgress();
       return;
@@ -63,7 +77,7 @@ export function startCriticalPreload() {
         updateProgress();
       },
       undefined,
-      () => updateProgress() // count errors so we don't hang
+      () => updateProgress()
     );
   });
 
@@ -77,4 +91,37 @@ export function startCriticalPreload() {
 
 export function getCachedModel(url: string): THREE.Group | undefined {
   return modelCache.get(url);
+}
+
+/** Load one GLB into cache (deduped). Safe to call from battle scene. */
+export function ensureModel(url: string): Promise<THREE.Group | null> {
+  const hit = modelCache.get(url);
+  if (hit) return Promise.resolve(hit);
+  const pending = inflight.get(url);
+  if (pending) return pending;
+  const p = new Promise<THREE.Group | null>((resolve) => {
+    gltfLoader.load(
+      url,
+      (gltf) => {
+        modelCache.set(url, gltf.scene);
+        inflight.delete(url);
+        resolve(gltf.scene);
+      },
+      undefined,
+      () => {
+        inflight.delete(url);
+        resolve(null);
+      }
+    );
+  });
+  inflight.set(url, p);
+  return p;
+}
+
+/** Warm a list of models in background (e.g. equipped mages + current boss). */
+export function preloadModels(urls: string[]): void {
+  for (const url of urls) {
+    if (!url || modelCache.has(url)) continue;
+    void ensureModel(url);
+  }
 }

@@ -25,8 +25,23 @@ function restoreBoss() {
     throw new Error("restored content missing export");
   }
   content = content.replace(/model\.rotation\.y\s*=\s*[^;]+;/g, "model.rotation.y = -Math.PI / 2;");
+  // perf: lower pixel ratio on mobile WebView
+  content = content.replace(
+    /renderer\.setPixelRatio\(Math\.min\(window\.devicePixelRatio \|\| 1,\s*1\.25\)\);/g,
+    "renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));"
+  );
+  // perf: disable bloom strength (postprocess still constructed but zero cost)
+  content = content.replace(
+    /new UnrealBloomPass\(new THREE\.Vector2\(w, h\),\s*0\.08,/g,
+    "new UnrealBloomPass(new THREE.Vector2(w, h), 0.0,"
+  );
+  // avoid double preload side-effect on import
+  content = content.replace(
+    /import \{ modelCache, getCachedModel, startCriticalPreload \} from "\.\.\/\.\.\/lib\/modelPreload";\s*\nstartCriticalPreload\(\);\s*\n/g,
+    'import { modelCache, getCachedModel } from "../../lib/modelPreload";\n'
+  );
   writeFileSync(out, content);
-  console.log("restore-boss: wrote", content.length, "bytes");
+  console.log("restore-boss: wrote", content.length, "bytes (perf patches applied)");
 }
 
 function tryLocalSpinParts() {

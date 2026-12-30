@@ -110,33 +110,7 @@ export default function HomeScreen() {
   return (
     <>
       <div className="game-root">
-        {/* 3D scene only during active battle — static art on select screen (fast open, less lag) */}
-        {battleActive ? (
-          <BossArena />
-        ) : (
-          <div
-            style={{
-              height: 220,
-              margin: "0 12px",
-              borderRadius: 16,
-              overflow: "hidden",
-              background: "linear-gradient(180deg,#1a1030 0%,#0a0612 100%)",
-              border: "1px solid rgba(255,255,255,0.08)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <img
-              src={`/cases/boss_${bossLevel}.jpg`}
-              alt=""
-              style={{ width: "100%", height: "100%", objectFit: "cover", opacity: 0.92 }}
-              onError={(e) => {
-                (e.target as HTMLImageElement).style.display = "none";
-              }}
-            />
-          </div>
-        )}
+        <BossArena />
 
         <div style={{ padding: "4px 16px 2px" }}>
           <HpBar

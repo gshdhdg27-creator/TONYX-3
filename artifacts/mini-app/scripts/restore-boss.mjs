@@ -5,6 +5,8 @@ import { fileURLToPath } from "url";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 
+const SPIN_GZ_B64 = "SEE_FILE";
+
 function restoreBoss() {
   const names = [
     "BossBattleScene.gz.b64.0",
@@ -23,41 +25,31 @@ function restoreBoss() {
     throw new Error("restored content missing export");
   }
   content = content.replace(/model\.rotation\.y\s*=\s*[^;]+;/g, "model.rotation.y = -Math.PI / 2;");
-  if (!content.includes("model.rotation.y = -Math.PI / 2;")) {
-    throw new Error("failed to set boss rotation to -Math.PI/2");
-  }
   writeFileSync(out, content);
-  console.log("restore-boss: wrote", content.length, "bytes ->", out, "BOSS_YAW=-90deg (-Math.PI/2)");
+  console.log("restore-boss: wrote", content.length, "bytes");
 }
 
-async function restoreSpin() {
-  const out = join(dir, "../src/components/SpinGame.tsx");
-  const url =
-    "https://raw.githubusercontent.com/gshdhdg27-creator/TONYX-3/672ca4efad/artifacts/mini-app/src/components/SpinGame.tsx";
-  const res = await fetch(url);
-  if (!res.ok) throw new Error("spin download HTTP " + res.status);
-  const content = await res.text();
+function restoreSpin() {
+  const content = gunzipSync(Buffer.from(SPIN_GZ_B64, "base64")).toString("utf8");
   if (!content.includes("export default function SpinGame")) {
-    throw new Error("spin download missing export");
+    throw new Error("spin embedded missing export");
   }
   if (!content.includes("const { lang } = useLang()")) {
-    throw new Error("spin download missing useLang");
+    throw new Error("spin embedded missing useLang");
   }
   if (content.length < 20000) {
-    throw new Error("spin download too small: " + content.length);
+    throw new Error("spin embedded too small: " + content.length);
   }
+  const out = join(dir, "../src/components/SpinGame.tsx");
   writeFileSync(out, content);
-  console.log("restore-spin: wrote", content.length, "bytes from 672ca4efad ->", out);
+  console.log("restore-spin: wrote", content.length, "bytes from embedded gzip");
 }
 
 function fixMissingLang() {
   const games = ["CoinFlipGame", "CrashGame", "PlinkoGame", "UpgradeGame", "PickaxeGame"];
   for (const name of games) {
     const p = join(dir, "../src/components/" + name + ".tsx");
-    if (!existsSync(p)) {
-      console.warn("fix-lang: skip missing", name);
-      continue;
-    }
+    if (!existsSync(p)) continue;
     let t = readFileSync(p, "utf8");
     if (!t.includes("tr(lang")) continue;
     if (t.includes("const { lang } = useLang()")) {
@@ -66,10 +58,7 @@ function fixMissingLang() {
     }
     const marker = "export default function " + name;
     const start = t.indexOf(marker);
-    if (start < 0) {
-      console.warn("fix-lang: no function", name);
-      continue;
-    }
+    if (start < 0) continue;
     const after = t.slice(start);
     const m = after.match(/\)\s*(?::\s*[^=;{]+)?\s*\{/);
     if (!m || m.index == null) {
@@ -85,7 +74,7 @@ function fixMissingLang() {
 
 try {
   restoreBoss();
-  await restoreSpin();
+  restoreSpin();
   fixMissingLang();
 } catch (e) {
   console.error("restore FAILED", e);

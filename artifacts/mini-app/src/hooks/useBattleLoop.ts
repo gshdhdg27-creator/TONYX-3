@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useGameStore } from "../store/gameStore";
 import { battleApi } from "../lib/battleApi";
 
-const TICK_MS = 50;
+const TICK_MS = 150; // was 50 — smoother on weak phones
 const SERVER_SYNC_MS = 2000;
 
 /**

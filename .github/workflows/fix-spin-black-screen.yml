@@ -12,68 +12,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 20
-      - name: Restore SpinGame and patch lang
+          fetch-depth: 30
+      - name: Restore and patch
         run: |
-          set -e
+          set -eux
           FILE=artifacts/mini-app/src/components/SpinGame.tsx
-          # last known good before PLACEHOLDER accidents
           git show a1c4c7f0537d2e601b9922ff5529b6003d3fcfeb:"$FILE" > "$FILE"
-          python3 << 'PY'
-          from pathlib import Path
-          p = Path("artifacts/mini-app/src/components/SpinGame.tsx")
-          t = p.read_text()
-          old = """export default function SpinGame({
-            telegramId,
-            tonBalance,
-            onBalanceChange,
-          }: {
-            telegramId: string;
-            tonBalance: number;
-            onBalanceChange: () => void;
-          }) {
-            const [round, setRound] = useState<Round | null>(null);
-          """
-          # normalize spaces - match actual file indent (2 spaces)
-          old = '''export default function SpinGame({
-  telegramId,
-  tonBalance,
-  onBalanceChange,
-}: {
-  telegramId: string;
-  tonBalance: number;
-  onBalanceChange: () => void;
-}) {
-  const [round, setRound] = useState<Round | null>(null);
-'''
-          new = '''export default function SpinGame({
-  telegramId,
-  tonBalance,
-  onBalanceChange,
-}: {
-  telegramId: string;
-  tonBalance: number;
-  onBalanceChange: () => void;
-}) {
-  const { lang } = useLang();
-  const [round, setRound] = useState<Round | null>(null);
-'''
-          if old not in t:
-            raise SystemExit('pattern not found')
-          if "const { lang } = useLang();\n  const [round" in t:
-            print('already fixed')
-          else:
-            t = t.replace(old, new, 1)
-            p.write_text(t)
-            print('patched', p.stat().st_size)
-          PY
-          wc -l "$FILE"
-          grep -n "const { lang } = useLang" "$FILE" | head
+          # Insert useLang right after SpinGame function opens, before first useState
+          python3 -c "
+from pathlib import Path
+p=Path('$FILE')
+t=p.read_text()
+needle='export default function SpinGame({\n  telegramId,\n  tonBalance,\n  onBalanceChange,\n}: {\n  telegramId: string;\n  tonBalance: number;\n  onBalanceChange: () => void;\n}) {\n  const [round, setRound] = useState'
+insert='export default function SpinGame({\n  telegramId,\n  tonBalance,\n  onBalanceChange,\n}: {\n  telegramId: string;\n  tonBalance: number;\n  onBalanceChange: () => void;\n}) {\n  const { lang } = useLang();\n  const [round, setRound] = useState'
+if 'const { lang } = useLang();\n  const [round' in t:
+  print('already ok')
+elif needle in t:
+  p.write_text(t.replace(needle, insert, 1))
+  print('patched', p.stat().st_size)
+else:
+  raise SystemExit('needle missing')
+"
+          wc -c "$FILE"
+          grep -n 'const { lang }' "$FILE" | head
       - name: Commit
         run: |
           git config user.name tonyx-bot
           git config user.email bot@tonyx.local
           git add artifacts/mini-app/src/components/SpinGame.tsx
-          git diff --cached --stat
-          git commit -m "fix(spin): restore SpinGame + define lang (black screen)" || exit 0
+          git commit -m "fix(spin): restore SpinGame + useLang (black screen)" || exit 0
           git push

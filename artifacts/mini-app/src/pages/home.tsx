@@ -69,9 +69,14 @@ export default function HomePage() {
     loadLiveGameConfig().then(() => bumpConfigVersion());
   }, [bumpConfigVersion]);
 
+  // Keep HomeScreen mounted across cards/collection/chest so WebGL BossArena
+  // is not destroyed — remounting Three.js was the ~3s delay when returning to bosses.
+  const homeVisible = view === "home" || view === "loading";
   return (
     <>
-      {(view === "home" || view === "loading") && <HomeScreen />}
+      <div style={homeVisible ? { display: "block" } : { display: "none" }}>
+        <HomeScreen />
+      </div>
       {view === "chest" && <ChestScreen />}
       {view === "collection" && <CollectionScreen />}
       {view === "hero-shop" && <HeroShopScreen />}

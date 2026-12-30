@@ -5,8 +5,6 @@ import { fileURLToPath } from "url";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 
-const SPIN_GZ_B64 = "SEE_FILE";
-
 function restoreBoss() {
   const names = [
     "BossBattleScene.gz.b64.0",
@@ -29,20 +27,51 @@ function restoreBoss() {
   console.log("restore-boss: wrote", content.length, "bytes");
 }
 
-function restoreSpin() {
-  const content = gunzipSync(Buffer.from(SPIN_GZ_B64, "base64")).toString("utf8");
-  if (!content.includes("export default function SpinGame")) {
-    throw new Error("spin embedded missing export");
+async function restoreSpin() {
+  const out = join(dir, "../src/components/SpinGame.tsx");
+  const urls = [
+    "https://raw.githubusercontent.com/gshdhdg27-creator/TONYX-3/672ca4efad/artifacts/mini-app/src/components/SpinGame.tsx",
+    "https://cdn.jsdelivr.net/gh/gshdhdg27-creator/TONYX-3@672ca4efad/artifacts/mini-app/src/components/SpinGame.tsx",
+  ];
+  let content = null;
+  let lastErr = null;
+  for (const url of urls) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("HTTP " + res.status + " " + url);
+      const text = await res.text();
+      if (!text.includes("export default function SpinGame") || text.length < 20000) {
+        throw new Error("invalid spin body from " + url);
+      }
+      content = text;
+      console.log("restore-spin: fetched", text.length, "from", url);
+      break;
+    } catch (e) {
+      lastErr = e;
+      console.warn("restore-spin fetch fail", e);
+    }
+  }
+  if (!content) {
+    console.error("restore-spin FAILED", lastErr);
+    process.exit(1);
   }
   if (!content.includes("const { lang } = useLang()")) {
-    throw new Error("spin embedded missing useLang");
+    // inject if missing
+    const marker = "export default function SpinGame";
+    const start = content.indexOf(marker);
+    const after = content.slice(start);
+    const m = after.match(/\)\s*(?::\s*[^=;{]+)?\s*\{/);
+    if (m && m.index != null) {
+      const brace = start + m.index + m[0].length - 1;
+      content =
+        content.slice(0, brace + 1) +
+        "\n  const { lang } = useLang();\n" +
+        content.slice(brace + 1);
+    }
   }
-  if (content.length < 20000) {
-    throw new Error("spin embedded too small: " + content.length);
-  }
-  const out = join(dir, "../src/components/SpinGame.tsx");
+  // ensure optional onOpenHistory prop does not break TS/JSX
   writeFileSync(out, content);
-  console.log("restore-spin: wrote", content.length, "bytes from embedded gzip");
+  console.log("restore-spin: wrote", content.length, "bytes ->", out);
 }
 
 function fixMissingLang() {
@@ -74,7 +103,7 @@ function fixMissingLang() {
 
 try {
   restoreBoss();
-  restoreSpin();
+  await restoreSpin();
   fixMissingLang();
 } catch (e) {
   console.error("restore FAILED", e);

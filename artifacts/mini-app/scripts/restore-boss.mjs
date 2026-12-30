@@ -88,169 +88,57 @@ function restoreBoss() {
   }
 
   if (!content.includes("per-hero procedural")) {
+    // FAST cinematic: fight ~4s instead of ~13s
+    content = content.replace("if (phaseTime > 8.5) { cinematicPhase = 2;", "if (phaseTime > 3.2) { cinematicPhase = 2;");
+    content = content.replace("if (phaseTime > 2.5) { cinematicPhase = 3;", "if (phaseTime > 1.2) { cinematicPhase = 3;");
+    content = content.replace("if (phaseTime > 2.0) { cinematicPhase = 4;", "if (phaseTime > 0.9) { cinematicPhase = 4;");
+
+    // Allow shooting from phase 3+
+    content = content.replace(
+      "if (!m.walking && active && !dead && cinematicPhase >= 4)",
+      "if (!m.walking && active && !dead && cinematicPhase >= 3)"
+    );
+
     content = content.replace("const PARTICLE_COUNT = 16;", "const PARTICLE_COUNT = 48;");
     content = content.replace(
       "const orbGeo = new THREE.SphereGeometry(0.06, 10, 10);",
-      "const orbGeo = new THREE.SphereGeometry(0.11, 12, 12);"
+      "const orbGeo = new THREE.SphereGeometry(0.14, 12, 12);"
     );
-    content = content.replace("emissiveIntensity: 2.8,", "emissiveIntensity: 4.5,");
-    content = content.replace(
-      "p.pos.distanceTo(hitTarget) < 0.55",
-      "p.pos.distanceTo(hitTarget) < 0.75"
-    );
+    content = content.replace("emissiveIntensity: 2.8,", "emissiveIntensity: 5.5,");
 
     content = content.replace(
-      `function spawnOrb(from: THREE.Vector3, to: THREE.Vector3, color: THREE.Color) {
-      const p = particles.find((x) => !x.active);
-      if (!p) return;
-      p.active = true;
-      p.pos.copy(from);
-      p.vel.copy(to.clone().sub(from).normalize()).multiplyScalar(3.6 + Math.random() * 1.5);
-      p.vel.x += (Math.random() - 0.5) * 0.3;
-      p.vel.y += 0.4 + Math.random() * 0.5;
-      p.life = 0;
-      p.maxLife = 0.48 + Math.random() * 0.35;
-      p.scale = 0.7 + Math.random() * 0.8;
-      p.color.copy(color);
-    }`,
-      `function spawnOrb(from: THREE.Vector3, to: THREE.Vector3, color: THREE.Color) {
-      const p = particles.find((x) => !x.active);
-      if (!p) return;
-      p.active = true;
-      p.pos.copy(from);
-      const dir = to.clone().sub(from);
-      const dist = Math.max(0.5, dir.length());
-      dir.normalize();
-      p.vel.copy(dir).multiplyScalar(5.2 + Math.random() * 1.8);
-      p.vel.y += 1.1 + dist * 0.08;
-      p.vel.x += (Math.random() - 0.5) * 0.25;
-      p.life = 0;
-      p.maxLife = 0.55 + Math.random() * 0.25;
-      p.scale = 1.1 + Math.random() * 0.6;
-      p.color.copy(color);
-      (p as any).home = to.clone();
-    }`
-    );
-
-    content = content.replace(
-      `function spawnBurst(at: THREE.Vector3, color: THREE.Color) {
-      for (let i = 0; i < 8; i++) {
-        const p = particles.find((x) => !x.active);
-        if (!p) break;
-        p.active = true;
-        p.pos.copy(at);
-        p.vel.set((Math.random() - 0.5) * 3, 1 + Math.random() * 2.4, (Math.random() - 0.5) * 3);
-        p.life = 0;
-        p.maxLife = 0.28 + Math.random() * 0.22;
-        p.scale = 0.35 + Math.random() * 0.45;
-        p.color.copy(color);
-      }
-    }`,
-      `function spawnBurst(at: THREE.Vector3, color: THREE.Color) {
-      for (let i = 0; i < 14; i++) {
-        const p = particles.find((x) => !x.active);
-        if (!p) break;
-        p.active = true;
-        p.pos.copy(at);
-        p.vel.set((Math.random() - 0.5) * 4.5, 1.2 + Math.random() * 3.2, (Math.random() - 0.5) * 4.5);
-        p.life = 0;
-        p.maxLife = 0.35 + Math.random() * 0.28;
-        p.scale = 0.45 + Math.random() * 0.55;
-        p.color.copy(color);
-        (p as any).home = null;
-      }
-    }`
+      "p.vel.copy(to.clone().sub(from).normalize()).multiplyScalar(3.6 + Math.random() * 1.5);\n      p.vel.x += (Math.random() - 0.5) * 0.3;\n      p.vel.y += 0.4 + Math.random() * 0.5;\n      p.life = 0;\n      p.maxLife = 0.48 + Math.random() * 0.35;\n      p.scale = 0.7 + Math.random() * 0.8;\n      p.color.copy(color);",
+      "const dir = to.clone().sub(from);\n      const dist = Math.max(0.5, dir.length());\n      dir.normalize();\n      p.vel.copy(dir).multiplyScalar(6.5 + Math.random() * 1.5);\n      p.vel.y += 0.9 + dist * 0.06;\n      p.life = 0;\n      p.maxLife = 0.7;\n      p.scale = 1.4 + Math.random() * 0.5;\n      p.color.copy(color);\n      (p as any).home = to.clone();"
     );
 
     content = content.replace(
       "p.pos.addScaledVector(p.vel, dt);\n        p.vel.y -= 1.15 * dt;",
-      "p.pos.addScaledVector(p.vel, dt);\n        p.vel.y -= 0.35 * dt;\n        const home = (p as any).home as THREE.Vector3 | null | undefined;\n        if (home) {\n          const toH = home.clone().sub(p.pos);\n          if (toH.lengthSq() > 0.01) {\n            toH.normalize().multiplyScalar(2.4 * dt);\n            p.vel.add(toH);\n          }\n        }"
+      "p.pos.addScaledVector(p.vel, dt);\n        p.vel.y -= 0.25 * dt;\n        const home = (p as any).home as THREE.Vector3 | undefined;\n        if (home) {\n          const toH = home.clone().sub(p.pos);\n          if (toH.lengthSq() > 0.04) {\n            p.vel.add(toH.normalize().multiplyScalar(3.2 * dt));\n          }\n        }"
     );
+    content = content.replace("p.pos.distanceTo(hitTarget) < 0.55", "p.pos.distanceTo(hitTarget) < 0.9");
+    content = content.replace("for (let i = 0; i < 8; i++) {", "for (let i = 0; i < 16; i++) {");
 
     content = content.replace(
       "root.position.y = Math.abs(Math.sin(t * 9 + idx)) * 0.05;",
-      "const wc = t * 10 + idx * 1.7;\n            root.position.y = Math.abs(Math.sin(wc)) * 0.12;\n            root.rotation.z = Math.sin(wc) * 0.14;\n            root.rotation.x = 0.12 + Math.sin(wc * 0.5) * 0.05;"
+      "const wc = t * 10 + idx * 1.7;\n            root.position.y = Math.abs(Math.sin(wc)) * 0.12;\n            root.rotation.z = Math.sin(wc) * 0.12;\n            root.rotation.x = 0.1;"
     );
 
     content = content.replace(
-      "root.position.y = Math.sin(t * 1.4 + idx) * 0.025;",
-      "const idle0 = t * 1.8 + idx * 1.3;\n          root.position.y = Math.sin(idle0) * 0.035;\n          root.rotation.z = Math.sin(idle0 * 0.7) * 0.06;\n          root.rotation.x = Math.sin(idle0 * 0.5) * 0.04;"
+      "if (m.attackT > 0) {\n            m.attackT = Math.max(0, m.attackT - dt);\n            const k = Math.sin((1 - m.attackT / 0.28) * Math.PI);\n            root.position.z -= k * 0.12;\n          }",
+      "if (m.attackT > 0) {\n            m.attackT = Math.max(0, m.attackT - dt);\n            const k = Math.sin((1 - m.attackT / 0.35) * Math.PI);\n            root.position.z = m.targetPos.z - k * 0.28;\n            root.rotation.x = -k * 0.25;\n            m.light.intensity = 3.5 + k * 4;\n          }"
+    );
+
+    // Direct spawnOrb every shot (no boltPending lag)
+    content = content.replace(
+      "m.attackT = 0.28;\n            const from = root.position.clone().add(new THREE.Vector3(0, 1.05, -0.05));\n            spawnOrb(from, hitTarget, m.color);\n            m.nextShot = now + Math.max(200, 850 / Math.max(1, store.battle.totalDps / 22));",
+      "m.attackT = 0.35;\n            const from = root.position.clone().add(new THREE.Vector3(0, 1.25, -0.25));\n            spawnOrb(from, hitTarget, m.color);\n            m.nextShot = now + Math.max(280, 520 / Math.max(1, store.battle.totalDps / 30));"
     );
 
     content = content.replace(
-      `if (!m.walking && active && !dead && cinematicPhase >= 4) {
-          root.position.y = Math.sin(t * 2.6 + root.position.x * 0.4) * 0.035;
-
-          if (m.attackT > 0) {
-            m.attackT = Math.max(0, m.attackT - dt);
-            const k = Math.sin((1 - m.attackT / 0.28) * Math.PI);
-            root.position.z -= k * 0.12;
-          }
-
-          if (now >= m.nextShot) {
-            m.attackT = 0.28;
-            const from = root.position.clone().add(new THREE.Vector3(0, 1.05, -0.05));
-            spawnOrb(from, hitTarget, m.color);`,
-      `if (!m.walking && active && !dead && cinematicPhase >= 4) {
-          const ph = idx * 1.618;
-          const idle = t * 2.2 + ph;
-          let y = Math.sin(idle) * 0.05;
-          let rz = Math.sin(idle * 0.85) * 0.06;
-          let rx = Math.sin(idle * 0.55) * 0.035;
-          const slotZ = m.targetPos.z;
-          const slotX = m.targetPos.x;
-
-          if (m.attackT > 0) {
-            m.attackT = Math.max(0, m.attackT - dt);
-            const total = 0.42;
-            const u = 1 - m.attackT / total;
-            if (u < 0.35) {
-              const k = u / 0.35;
-              root.position.z = slotZ + k * 0.12;
-              root.position.x = slotX;
-              y += k * 0.08;
-              rx = k * 0.2;
-              m.light.intensity = 2.8 + k * 4.5;
-            } else {
-              const k = Math.sin(((u - 0.35) / 0.65) * Math.PI);
-              root.position.z = slotZ - k * 0.38;
-              root.position.x = slotX;
-              y += k * 0.1;
-              rx = -k * 0.35;
-              m.light.intensity = 2.8 + (1 - k) * 2.0;
-            }
-          } else {
-            root.position.z = slotZ;
-            root.position.x = slotX;
-          }
-          root.position.y = y;
-          root.rotation.z = rz;
-          root.rotation.x = rx;
-
-          if ((m as any).boltPending && m.attackT > 0 && m.attackT <= 0.28) {
-            (m as any).boltPending = false;
-            const from = root.position.clone().add(new THREE.Vector3(0, 1.2, -0.2));
-            spawnOrb(from, hitTarget, m.color);
-            for (let kk = 0; kk < 3; kk++) {
-              const q = particles.find((x) => !x.active);
-              if (!q) break;
-              q.active = true;
-              q.pos.copy(from);
-              q.vel.set((Math.random()-0.5)*1.2, 0.5+Math.random(), (Math.random()-0.5)*1.2-1.5);
-              q.life = 0;
-              q.maxLife = 0.18;
-              q.scale = 0.5;
-              q.color.copy(m.color);
-              (q as any).home = null;
-            }
-          }
-
-          if (now >= m.nextShot) {
-            m.attackT = 0.42;
-            (m as any).boltPending = true;`
+      "nextShot: performance.now() + 1200 + i * 280,",
+      "nextShot: performance.now() + 400 + i * 180,"
     );
 
-    content = content.replace("m.attackT = 0.28;", "m.attackT = 0.42;");
     content = content.replace(
       "BossBattleScene - 3D photo-accurate",
       "BossBattleScene - 3D photo-accurate (per-hero procedural)"
@@ -259,7 +147,7 @@ function restoreBoss() {
       "BossBattleScene \u2014 3D photo-accurate",
       "BossBattleScene - 3D photo-accurate (per-hero procedural)"
     );
-    console.log("restore-boss: applied per-hero animation + magic patches");
+    console.log("restore-boss: applied FAST cinematic + visible magic patches");
   }
 
   content = content.replace(/model\.rotation\.y\s*=\s*[^;]+;/g, "model.rotation.y = -Math.PI / 2;");

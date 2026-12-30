@@ -30,74 +30,54 @@ function restoreBoss() {
   console.log("restore-boss: wrote", content.length, "bytes ->", out, "BOSS_YAW=-90deg (-Math.PI/2)");
 }
 
-/** Full SpinGame from last known-good commit (has useLang). */
 async function restoreSpin() {
   const out = join(dir, "../src/components/SpinGame.tsx");
   const url =
     "https://raw.githubusercontent.com/gshdhdg27-creator/TONYX-3/672ca4efad/artifacts/mini-app/src/components/SpinGame.tsx";
-  try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const content = await res.text();
-    if (!content.includes("export default function SpinGame")) {
-      throw new Error("spin download missing export");
-    }
-    if (!content.includes("const { lang } = useLang()")) {
-      throw new Error("spin download missing useLang");
-    }
-    if (content.length < 20000) {
-      throw new Error(`spin download too small: ${content.length}`);
-    }
-    writeFileSync(out, content);
-    console.log("restore-spin: wrote", content.length, "bytes from 672ca4efad ->", out);
-  } catch (e) {
-    const names = [];
-    for (let i = 0; i < 16; i++) {
-      const n = `SpinGame.gz.b64.${i}`;
-      if (!existsSync(join(dir, n))) break;
-      names.push(n);
-    }
-    if (!names.length) {
-      console.error("restore-spin FAILED", e);
-      process.exit(1);
-    }
-    const b64 = names.map((n) => readFileSync(join(dir, n), "utf8").trim()).join("");
-    const content = gunzipSync(Buffer.from(b64, "base64")).toString("utf8");
-    if (!content.includes("export default function SpinGame")) {
-      throw new Error("spin parts missing export");
-    }
-    writeFileSync(out, content);
-    console.log("restore-spin: wrote", content.length, "bytes from", names.length, "parts ->", out);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("spin download HTTP " + res.status);
+  const content = await res.text();
+  if (!content.includes("export default function SpinGame")) {
+    throw new Error("spin download missing export");
   }
+  if (!content.includes("const { lang } = useLang()")) {
+    throw new Error("spin download missing useLang");
+  }
+  if (content.length < 20000) {
+    throw new Error("spin download too small: " + content.length);
+  }
+  writeFileSync(out, content);
+  console.log("restore-spin: wrote", content.length, "bytes from 672ca4efad ->", out);
 }
 
-/** Inject useLang into solo games that call tr(lang) without defining lang. */
 function fixMissingLang() {
   const games = ["CoinFlipGame", "CrashGame", "PlinkoGame", "UpgradeGame", "PickaxeGame"];
   for (const name of games) {
-    const p = join(dir, `../src/components/${name}.tsx`);
+    const p = join(dir, "../src/components/" + name + ".tsx");
     if (!existsSync(p)) {
       console.warn("fix-lang: skip missing", name);
       continue;
     }
     let t = readFileSync(p, "utf8");
     if (!t.includes("tr(lang")) continue;
-    if (/const\s*\{\s*lang\s*\}\s*=\s*useLang\s*\(/.test(t)) {
+    if (t.includes("const { lang } = useLang()")) {
       console.log("fix-lang: already ok", name);
       continue;
     }
-    const re = new RegExp(
-      "(export default function " + name + "\\s*\\([\\s\\S]*?\\)\\s*(?::\\s*[^{]+)?\\{)",
-    );
-    if (!re.test(t)) {
-      console.warn("fix-lang: no match", name);
+    const marker = "export default function " + name;
+    const start = t.indexOf(marker);
+    if (start < 0) {
+      console.warn("fix-lang: no function", name);
       continue;
     }
-    t = t.replace(re, "$1\n  const { lang } = useLang();\n");
-    if (!/const\s*\{\s*lang\s*\}\s*=\s*useLang\s*\(/.test(t)) {
-      console.warn("fix-lang: inject failed", name);
+    const after = t.slice(start);
+    const m = after.match(/\)\s*(?::\s*[^=;{]+)?\s*\{/);
+    if (!m || m.index == null) {
+      console.warn("fix-lang: no body brace", name);
       continue;
     }
+    const brace = start + m.index + m[0].length - 1;
+    t = t.slice(0, brace + 1) + "\n  const { lang } = useLang();\n" + t.slice(brace + 1);
     writeFileSync(p, t);
     console.log("fix-lang: injected useLang into", name);
   }

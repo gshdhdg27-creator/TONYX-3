@@ -1,1 +1,203 @@
-PLACEHOLDER_WILL_REPLACE
+/**
+ * BossBattleScene - 3D photo-accurate mages vs boss, live combat
+ * 1) Procedural instancing
+ * 2) PBR textures (real character photos)
+ * 3) Planar reflections
+ * 4) Emissive bloom
+ * 5) Color grading
+ * 6) Volumetric light
+ */
+import { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+import { useGameStore } from "../../store/gameStore";
+import { BOSSES } from "../../constants/bosses";
+import { MAGES } from "../../constants/mages";
+import { useLang } from "../../lib/LanguageContext";
+import { bossName } from "../../lib/i18nExtra";
+
+import { modelCache, getCachedModel, startCriticalPreload } from "../../lib/modelPreload";
+startCriticalPreload();
+export function areModelsReady() { return (window as any).__modelsReady === true; }
+
+
+import shadowDogg from "@assets/v4d96_1782562379031.jpg";
+import rageDogg from "@assets/E0PG6_1782562379030.jpg";
+import infernoDogg from "@assets/N9BAm_1782562379029.jpg";
+import stormDogg from "@assets/W1jh3_1782562379027.jpg";
+import bossDoggPrime from "@assets/Hshpb_1782562379024.jpg";
+
+const BOSS_IMAGES: Record<number, string> = {
+  1: shadowDogg,
+  2: rageDogg,
+  3: infernoDogg,
+  4: stormDogg,
+  5: bossDoggPrime,
+};
+
+const PARTICLE_COUNT = 16;
+const HEX = (c: string) => new THREE.Color(c);
+
+const ColorGradeShader = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    uContrast: { value: 1.08 },
+    uSaturation: { value: 1.1 },
+    uVignette: { value: 0.12 },
+    uTint: { value: new THREE.Color(0.04, 0.02, 0.0) },
+    uBoost: { value: 0.0 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float uContrast;
+    uniform float uSaturation;
+    uniform float uVignette;
+    uniform vec3 uTint;
+    uniform float uBoost;
+    varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      c.rgb = (c.rgb - 0.5) * uContrast + 0.5;
+      float luma = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+      c.rgb = mix(vec3(luma), c.rgb, uSaturation);
+      c.rgb += uTint * 0.38;
+      c.rgb += vec3(0.13, 0.05, 0.2) * uBoost;
+      float d = distance(vUv, vec2(0.5));
+      c.rgb *= smoothstep(0.98, 0.26, d * (0.48 + uVignette));
+      gl_FragColor = c;
+    }
+  `,
+};
+
+function pbr(opts: {
+  map?: THREE.Texture | null;
+  color?: number | string;
+  metalness?: number;
+  roughness?: number;
+  emissive?: number | string;
+  emissiveIntensity?: number;
+  transparent?: boolean;
+  opacity?: number;
+  depthWrite?: boolean;
+  side?: THREE.Side;
+}) {
+  return new THREE.MeshPhysicalMaterial({
+    map: opts.map ?? null,
+    color: opts.color ?? 0xffffff,
+    metalness: opts.metalness ?? 0.3,
+    roughness: opts.roughness ?? 0.48,
+    emissive: opts.emissive ?? 0x000000,
+    emissiveIntensity: opts.emissiveIntensity ?? 0,
+    transparent: opts.transparent ?? false,
+    opacity: opts.opacity ?? 1,
+    depthWrite: opts.depthWrite ?? true,
+    side: opts.side ?? THREE.FrontSide,
+  });
+}
+
+/** Soft volumetric light shaft (cone) */
+function createVolumetricShaft(color: string, length: number, radius: number): THREE.Mesh {
+  const geo = new THREE.ConeGeometry(radius, length, 24, 1, true);
+  const mat = new THREE.MeshBasicMaterial({
+    color: HEX(color),
+    transparent: true,
+    opacity: 0.05,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  // cone points +Y by default; we orient in caller
+  return mesh;
+}
+
+/**
+ * 3D mage: body + arms + legs + head with PHOTO face (looks like the card art)
+ */
+function createMage3D(tex: THREE.Texture, type: string, accent: string): THREE.Group {
+  const g = new THREE.Group();
+  const col = HEX(accent);
+  const dark = col.clone().multiplyScalar(0.2);
+
+  // Full character art as main 3D plane (looks like the card)
+  const art = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.15, 1.55),
+    pbr({
+      map: tex,
+      metalness: 0,
+      roughness: 0.65,
+      emissive: accent,
+      emissiveIntensity: 0.04,
+      transparent: true,
+      side: THREE.DoubleSide,
+    }),
+  );
+  art.position.set(0, 0.85, 0.05);
+  art.name = "headPhoto";
+  art.castShadow = true;
+  g.add(art);
+
+
+  // Body capsule under the art
+  const body = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.22, 0.55, 6, 12),
+    pbr({ color: dark, metalness: 0.15, roughness: 0.7, emissive: accent, emissiveIntensity: 0.08 }),
+  );
+  body.position.set(0, 0.55, 0);
+  body.castShadow = true;
+  body.name = "body";
+  g.add(body);
+
+  // Simple legs
+  for (const sx of [-0.12, 0.12]) {
+    const leg = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.07, 0.28, 4, 8),
+      pbr({ color: 0x1a1520, metalness: 0.1, roughness: 0.85 }),
+    );
+    leg.position.set(sx, 0.18, 0.02);
+    leg.castShadow = true;
+    g.add(leg);
+  }
+
+  // Soft ground shadow disc
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.35, 24),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.01;
+  g.add(shadow);
+
+  return g;
+}
+
+type MageRig = {
+  root: THREE.Group;
+  model: THREE.Object3D | null;
+  color: THREE.Color;
+  nextShot: number;
+  attackT: number;
+  light: THREE.PointLight;
+  targetPos: THREE.Vector3;
+  walking: boolean;
+  /** Unique phase so each hero animates out of sync */
+  phase: number;
+};
+
+export default function BossBattleScene() {
+  const [cinePhase, setCinePhase] = useState(0);
+  const mountRef = useRef<HTMLDivElement>(null);
+  const { lang } = useLang();
+  const selectedLevel = useGameStore((s) => s.selectedBossLevel);
+  const battleActive = useGameStore((s) => s.battle.active);

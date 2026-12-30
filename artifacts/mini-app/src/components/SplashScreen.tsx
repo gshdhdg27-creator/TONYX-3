@@ -51,7 +51,7 @@ const CSS = `
   }
   @keyframes spLogoIn{
     0%{opacity:0;transform:translate(-50%,-50%) scale(.4);filter:brightness(2.5)}
-    55%{opacity:1;transform:translate(-50%,-50%) scale(1.08);filter:brightness(1.6) drop-shadow(0 0 22px rgba(255,255,255,.9))}
+    55%{opacity:1;transform:translate(-50%,-50%) scale(1.08);filter:brightness(1.6)}
     100%{opacity:1;transform:translate(-50%,-50%) scale(1);filter:brightness(1)}
   }
   .sp-wordmark{
@@ -59,46 +59,39 @@ const CSS = `
   }
   .sp-wordmark span{
     display:inline-block;
-    font-size:clamp(28px,6vw,44px);font-weight:900;font-style:italic;
-    background:linear-gradient(180deg,#fff 0%,#c7d3dc 55%,#8d99a3 100%);
-    -webkit-background-clip:text;background-clip:text;color:transparent;
-    opacity:0;animation:spLetterPop .5s cubic-bezier(.2,.7,.3,1.2) forwards;
+    font-size:clamp(28px,8vw,42px);font-weight:800;color:#fff;
+    opacity:0;transform:translateY(18px);
+    animation:spLetter .55s cubic-bezier(.2,.8,.2,1) forwards;
   }
   .sp-wordmark span:nth-child(1){animation-delay:1.45s}
   .sp-wordmark span:nth-child(2){animation-delay:1.58s}
   .sp-wordmark span:nth-child(3){animation-delay:1.71s}
   .sp-wordmark span:nth-child(4){animation-delay:1.84s}
   .sp-wordmark .sp-x{
-    background:linear-gradient(180deg,#8fd6ff 0%,#2f9dff 60%,#0e63c4 100%);
-    -webkit-background-clip:text;background-clip:text;color:transparent;
-    filter:drop-shadow(0 0 10px rgba(58,166,255,.8));
+    color:#3aa6ff;
     animation-delay:1.97s!important;
+    text-shadow:0 0 18px rgba(58,166,255,.85);
   }
-  @keyframes spLetterPop{
-    0%{opacity:0;transform:translateY(22px) scale(.7);filter:brightness(2) drop-shadow(0 0 14px rgba(140,200,255,.9))}
-    60%{opacity:1;transform:translateY(-2px) scale(1.08);filter:brightness(1.3) drop-shadow(0 0 10px rgba(140,200,255,.6))}
-    100%{opacity:1;transform:translateY(0) scale(1);filter:brightness(1)}
-  }
+  @keyframes spLetter{to{opacity:1;transform:translateY(0)}}
   .sp-tagline{
-    margin-top:14px;opacity:0;
-    font-size:clamp(11px,2.4vw,13px);font-weight:700;letter-spacing:5px;color:#cfe6ff;
-    animation:spFadeUp .7s ease-out 2.25s forwards;
+    margin-top:10px;font-size:11px;letter-spacing:6px;color:rgba(180,210,255,.55);
+    opacity:0;animation:spFadeUp .6s ease 2.15s forwards;
   }
-  .sp-tagline b{color:#3aa6ff;margin:0 8px;font-size:.6em;vertical-align:middle;}
+  .sp-tagline b{color:rgba(58,166,255,.7);margin:0 4px;font-weight:400}
   .sp-track{
-    margin-top:34px;width:min(46vw,200px);height:3px;
-    background:rgba(58,166,255,.15);border-radius:4px;overflow:hidden;opacity:0;
-    animation:spFadeUp .6s ease-out 2.5s forwards;
+    margin-top:36px;width:min(70vw,220px);height:3px;border-radius:2px;
+    background:rgba(255,255,255,.08);overflow:hidden;
+    opacity:0;animation:spFadeUp .5s ease 2.3s forwards;
   }
   .sp-fill{
-    height:100%;width:0%;border-radius:4px;
-    background:linear-gradient(90deg,#1c5fa8,#5ec8ff,#1c5fa8);
-    box-shadow:0 0 10px rgba(94,200,255,.9);
-    transition: width 0.08s linear;
+    height:100%;width:0%;border-radius:2px;
+    background:linear-gradient(90deg,#1a6fff,#3aa6ff,#bfe7ff);
+    box-shadow:0 0 12px rgba(58,166,255,.6);
+    transition:width .25s linear;
   }
   .sp-percent{
-    margin-top:10px;font-size:12px;font-weight:600;color:#5ec8ff;letter-spacing:1px;
-    opacity:0;animation:spFadeUp .6s ease-out 2.6s forwards;
+    margin-top:10px;font-size:12px;color:rgba(180,210,255,.5);letter-spacing:1px;
+    opacity:0;animation:spFadeUp .5s ease 2.6s forwards;
     text-shadow:0 0 8px rgba(94,200,255,.6);
   }
   @keyframes spFadeUp{0%{opacity:0;transform:translateY(14px)}100%{opacity:1;transform:translateY(0)}}
@@ -110,7 +103,7 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     let done = false;
     const start = Date.now();
-    const MIN_SPLASH_MS = 2800;
+    const MIN_SPLASH_MS = 900;
     const MAX_SPLASH_MS = 18000;
 
     const tick = () => {

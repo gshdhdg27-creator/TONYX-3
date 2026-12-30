@@ -29,6 +29,27 @@ function restoreBoss() {
   console.log("restore-boss: wrote", content.length, "bytes");
 }
 
+function tryLocalSpinParts() {
+  const names = [];
+  for (let i = 0; i < 32; i++) {
+    const n = "SpinGame.gz.b64." + i;
+    if (!existsSync(join(dir, n))) break;
+    names.push(n);
+  }
+  if (names.length < 5) return null;
+  const b64 = names.map((n) => readFileSync(join(dir, n), "utf8").trim()).join("");
+  try {
+    const content = gunzipSync(Buffer.from(b64, "base64")).toString("utf8");
+    if (content.includes("export default function SpinGame") && content.length > 20000) {
+      console.log("restore-spin: local parts", names.length, content.length);
+      return content;
+    }
+  } catch (e) {
+    console.warn("restore-spin local parts gunzip fail", e);
+  }
+  return null;
+}
+
 function tryGitShow() {
   const pathInRepo = "artifacts/mini-app/src/components/SpinGame.tsx";
   for (const c of ["672ca4efad", "ed13f582"]) {
@@ -72,10 +93,11 @@ async function tryNetwork() {
 
 async function restoreSpin() {
   const out = join(dir, "../src/components/SpinGame.tsx");
-  let content = tryGitShow();
+  let content = tryLocalSpinParts();
+  if (!content) content = tryGitShow();
   if (!content) content = await tryNetwork();
   if (!content) {
-    console.error("restore-spin FAILED: no git history and no network");
+    console.error("restore-spin FAILED: no local parts, no git, no network");
     process.exit(1);
   }
   if (!content.includes("const { lang } = useLang()")) {

@@ -340,6 +340,7 @@ router.post("/open", async (req: Request, res: Response) => {
     let newTonyx = user.tonyxCoins;
     let costAmount: number | null = null;
     const costValue = Number(cfg.costValue);
+    let turnoverAdd = 0;
 
     if (cfg.costType === "key") {
       const keyRow = await db
@@ -371,6 +372,7 @@ router.post("/open", async (req: Request, res: Response) => {
       }
       newTon = Math.round((newTon - costValue) * 1e8) / 1e8;
       costAmount = costValue;
+      turnoverAdd = costValue;
     } else if (cfg.costType === "tonyx") {
       if (newTonyx < costValue) {
         res.status(400).json({ error: "Not enough TONYX", need: costValue, have: newTonyx });
@@ -451,6 +453,7 @@ router.post("/open", async (req: Request, res: Response) => {
         .set({
           ton: String(newTon),
           tonyxCoins: newTonyx,
+          totalTurnoverTon: String(Math.round((Number(user.totalTurnoverTon ?? 0) + turnoverAdd) * 1000) / 1000),
           updatedAt: new Date(),
         })
         .where(eq(usersTable.telegramId, telegramId)),

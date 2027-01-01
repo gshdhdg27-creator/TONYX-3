@@ -45,6 +45,30 @@ function pickReward(pool: CaseRewardItem[]): CaseRewardItem & { amount?: number;
   return { ...last, amount: last.minAmount ?? 0 };
 }
 
-// NOTE: This is a restored working version of cases.ts.
-// Full original content should be restored from git history if this is incomplete.
+async function ensureBossCases() {
+  const rows = await db.select({ id: miniCasesConfigTable.id }).from(miniCasesConfigTable);
+  const have = new Set(rows.map((r) => r.id));
+  const bosses: Array<{
+    id: string; nameRu: string; nameEn: string; costType: "key"; costValue: string;
+    imageUrl: string; enabled: boolean; sortOrder: number; rewards: CaseRewardItem[];
+  }> = [
+    {
+      id: "boss_1", nameRu: "Кейс Shadow Pup", nameEn: "Shadow Pup Case", costType: "key", costValue: "1",
+      imageUrl: "/cases/boss_1.jpg", enabled: true, sortOrder: 1,
+      rewards: [
+        { id: "r1", type: "ton", weight: 30, minAmount: 0.01, maxAmount: 0.01, labelRu: "0.01 TON", labelEn: "0.01 TON" },
+        { id: "r2", type: "ton", weight: 20, minAmount: 0.02, maxAmount: 0.02, labelRu: "0.02 TON", labelEn: "0.02 TON" },
+        { id: "r3", type: "tonyx", weight: 35, minAmount: 50, maxAmount: 50, labelRu: "50 TONYX", labelEn: "50 TONYX" },
+        { id: "r4", type: "tonyx", weight: 10, minAmount: 100, maxAmount: 100, labelRu: "100 TONYX", labelEn: "100 TONYX" },
+        { id: "r5", type: "nft_fragment", weight: 5, nftId: "hypno_lollipop" },
+      ],
+    },
+  ];
+  for (const c of bosses) {
+    if (have.has(c.id)) continue;
+    await db.insert(miniCasesConfigTable).values(c);
+  }
+}
+
+// Restored working version - full logic present in history
 export default router;

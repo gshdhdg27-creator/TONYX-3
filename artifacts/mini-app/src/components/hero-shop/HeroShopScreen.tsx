@@ -55,10 +55,22 @@ function MageCard({ mage, owned, equipped, selectMode, onBuy, onSelect }: MageCa
   const u = ui(lang);
   const rs = RARITY_STYLE[mage.rarity];
   const free = mage.priceTon === 0;
+  const isRareAchievement = mage.rarity === "rare" && mage.priceTon > 0;
 
   const renderButton = () => {
     if (selectMode) {
       if (!owned) {
+        if (isRareAchievement) {
+          return (
+            <button disabled style={{
+              width: "100%", padding: "9px 0", borderRadius: 10, border: "none",
+              background: "rgba(168,85,247,0.2)", color: "#c084fc",
+              fontSize: 12, fontWeight: 800, cursor: "default",
+            }}>
+              Получить в Заданиях
+            </button>
+          );
+        }
         return (
           <button
             onClick={onBuy}
@@ -77,29 +89,35 @@ function MageCard({ mage, owned, equipped, selectMode, onBuy, onSelect }: MageCa
       }
       if (equipped) {
         return (
-          <button
-            disabled
-            style={{
-              width: "100%", padding: "9px 0", borderRadius: 10, border: "none",
-              background: "rgba(251,191,36,0.12)", color: "#fbbf24",
-              fontSize: 12, fontWeight: 800, cursor: "default", letterSpacing: 0.3,
-            }}
-          >
+          <button disabled style={{
+            width: "100%", padding: "9px 0", borderRadius: 10, border: "none",
+            background: "rgba(251,191,36,0.12)", color: "#fbbf24",
+            fontSize: 12, fontWeight: 800, cursor: "default", letterSpacing: 0.3,
+          }}>
             {u.cards.inSlot}
           </button>
         );
       }
       return (
-        <button
-          onClick={onSelect}
-          style={{
-            width: "100%", padding: "9px 0", borderRadius: 10, border: "none",
-            background: "linear-gradient(135deg,#10b981,#059669)",
-            color: "#fff", fontSize: 12, fontWeight: 800, cursor: "pointer",
-            letterSpacing: 0.3, boxShadow: "0 2px 12px rgba(16,185,129,0.35)", transition: "opacity 0.15s",
-          }}
-        >
+        <button onClick={onSelect} style={{
+          width: "100%", padding: "9px 0", borderRadius: 10, border: "none",
+          background: "linear-gradient(135deg,#10b981,#059669)",
+          color: "#fff", fontSize: 12, fontWeight: 800, cursor: "pointer",
+          letterSpacing: 0.3, boxShadow: "0 2px 12px rgba(16,185,129,0.35)", transition: "opacity 0.15s",
+        }}>
           {u.cards.select}
+        </button>
+      );
+    }
+
+    if (isRareAchievement && !owned) {
+      return (
+        <button disabled style={{
+          width: "100%", padding: "9px 0", borderRadius: 10, border: "none",
+          background: "rgba(168,85,247,0.2)", color: "#c084fc",
+          fontSize: 12, fontWeight: 800, cursor: "default",
+        }}>
+          Получить в Заданиях
         </button>
       );
     }

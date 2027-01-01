@@ -112,24 +112,26 @@ router.post("/:id/complete", async (req, res) => {
 
 /* ─── Rare Mage Achievements ─── */
 const RARE_MAGE_ACHIEVEMENTS = [
-  { mageId: "storm-weaver", name: "Storm Weaver", requirement: 50, type: "ads" as const, description: "Посмотри 50 реклам" },
-  { mageId: "frost-weaver", name: "Frost Weaver", requirement: 150, type: "ads" as const, description: "Посмотри 150 реклам" },
-  { mageId: "pyreclastic-arcanist", name: "Pyreclastic Arcanist", requirement: 10, type: "tasks" as const, description: "Выполни 10 заданий" },
-  { mageId: "aether-scholar", name: "Aether Scholar", requirement: 5, type: "referrals" as const, description: "Пригласи 5 друзей" },
+  { mageId: "storm-weaver", name: "Storm Weaver", requirement: 250, type: "ads" as const, description: "Посмотри 250 реклам" },
+  { mageId: "frost-weaver", name: "Frost Weaver", requirement: 50, type: "tasks" as const, description: "Выполни 50 заданий" },
+  { mageId: "pyreclastic-arcanist", name: "Pyreclastic Arcanist", requirement: 25, type: "deposit" as const, description: "Пополни на 25 TON" },
+  { mageId: "aether-scholar", name: "Aether Scholar", requirement: 100, type: "turnover" as const, description: "Оборот 100 TON" },
 ];
 
-async function getProgress(telegramId: string, type: "ads" | "tasks" | "referrals"): Promise<number> {
-  if (type === "ads") {
-    const user = await db.select({ total: usersTable.totalAdsWatched }).from(usersTable).where(eq(usersTable.telegramId, telegramId)).then(r => r[0]);
-    return user?.total ?? 0;
-  }
+async function getProgress(telegramId: string, type: "ads" | "tasks" | "deposit" | "turnover"): Promise<number> {
+  const user = await db.select().from(usersTable).where(eq(usersTable.telegramId, telegramId)).then(r => r[0] ?? null);
+  if (!user) return 0;
+
+  if (type === "ads") return user.totalAdsWatched ?? 0;
   if (type === "tasks") {
     const rows = await db.select().from(miniTaskCompletionsTable).where(eq(miniTaskCompletionsTable.telegramId, telegramId));
     return rows.length;
   }
-  if (type === "referrals") {
-    const rows = await db.select().from(usersTable).where(eq(usersTable.referredBy, telegramId));
-    return rows.length;
+  if (type === "deposit") return Number(user.totalTonDeposited ?? 0);
+  if (type === "turnover") {
+    // Turnover: total TON deposited + games volume proxy (totalGamesPlayed * avg stake estimate)
+    // For now use totalTonDeposited as base; can be refined with market/game volume later
+    return Number(user.totalTonDeposited ?? 0);
   }
   return 0;
 }

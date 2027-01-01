@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { addTurnover } from "../../lib/ensure-turnover.js";
 import { db } from "@workspace/db";
 import { usersTable, systemSettingsTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
@@ -151,7 +152,8 @@ export async function getRoundState(now = Date.now()) {
 }
 
 router.get("/info", (_req, res) => {
-  res.json({
+  void addTurnover(telegramId, stakeTon);
+    res.json({
     minStake: MIN_STAKE,
     maxCashout: MAX_CASHOUT,
     bettingMs: BETTING_MS,

@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { addTurnover } from "../../lib/ensure-turnover.js";
 import { db } from "@workspace/db";
 import { usersTable, miniMineGamesTable } from "@workspace/db/schema";
 import {
@@ -102,6 +103,7 @@ router.get("/active", async (req, res) => {
     .then((r) => r[0] ?? null);
 
   if (!game) {
+    void addTurnover(telegramId, stakeTon);
     res.json({ game: null });
     return;
   }

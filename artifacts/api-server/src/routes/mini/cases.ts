@@ -16,6 +16,7 @@ import {
   emptyPieces,
   isCollectionComplete,
 } from "../../lib/nft-catalog.js";
+import { addTurnover } from "../../lib/ensure-turnover.js";
 
 const router: IRouter = Router();
 
@@ -473,6 +474,10 @@ router.post("/open", async (req: Request, res: Response) => {
         rewards: rewardPayload,
       }),
     ]);
+
+    if (turnoverAdd > 0) {
+      void addTurnover(telegramId, turnoverAdd);
+    }
 
     console.log(
       `[cases/open] ${telegramId} case=${caseId} reward=${JSON.stringify(rewardPayload)}`,

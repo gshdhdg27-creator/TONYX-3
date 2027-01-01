@@ -2,7 +2,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { startDepositScanner } from "./services/depositScanner.js";
 import { ensureNftCatalogRefreshStarted, refreshNftCatalogFromPortal } from "./lib/nft-catalog.js";
-import { ensureTotalTurnoverColumn } from "./lib/ensure-turnover-column.js";
+import { ensureTurnoverTable } from "./lib/ensure-turnover.js";
 
 const rawPort = process.env["PORT"];
 
@@ -27,7 +27,7 @@ app.listen(port, (err) => {
   logger.info({ port }, "Server listening");
 
   // Ensure turnover column exists
-  void ensureTotalTurnoverColumn();
+  void ensureTurnoverTable();
 
   // NFT catalog: prices from portal, auto-add new gifts
   try {

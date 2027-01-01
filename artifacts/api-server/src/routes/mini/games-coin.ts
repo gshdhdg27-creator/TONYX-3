@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { addTurnover } from "../../lib/ensure-turnover.js";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
@@ -19,7 +20,8 @@ function rollSide(): CoinSide {
 }
 
 router.get("/info", (_req, res) => {
-  res.json({
+  void addTurnover(telegramId, stakeTon);
+    res.json({
     multiplier: MULTIPLIER,
     minStake: MIN_STAKE,
     sides: ["heads", "tails"],

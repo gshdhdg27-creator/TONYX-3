@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { addTurnover } from "../../lib/ensure-turnover.js";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
@@ -68,7 +69,8 @@ function dropBall(slots: number): { path: number[]; slot: number } {
 }
 
 router.get("/info", (_req, res) => {
-  res.json({
+  void addTurnover(telegramId, stakeTon);
+    res.json({
     minStake: MIN_STAKE,
     minRows: MIN_ROWS,
     maxRows: MAX_ROWS,

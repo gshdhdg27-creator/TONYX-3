@@ -1,3 +1,4 @@
+import { getTurnover } from "../../lib/ensure-turnover.js";
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { usersTable, miniTasksTable, miniTaskCompletionsTable, miniUserMagesTable } from "@workspace/db/schema";
@@ -128,7 +129,7 @@ async function getProgress(telegramId: string, type: "ads" | "tasks" | "deposit"
     return rows.length;
   }
   if (type === "deposit") return Number(user.totalTonDeposited ?? 0);
-  if (type === "turnover") return 0; // column not in schema yet
+  if (type === "turnover") return await getTurnover(user.telegramId);
   return 0;
 }
 

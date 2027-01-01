@@ -119,10 +119,15 @@ router.post("/play", async (req, res) => {
       return;
     }
 
+    const currentTurnover = Number(user.totalTurnoverTon ?? 0);
     let newBalance = Math.round((bal - stake) * 1000) / 1000;
     await db
       .update(usersTable)
-      .set({ ton: String(newBalance), updatedAt: new Date() })
+      .set({
+        ton: String(newBalance),
+        totalTurnoverTon: String(Math.round((currentTurnover + stake) * 1000) / 1000),
+        updatedAt: new Date(),
+      })
       .where(eq(usersTable.telegramId, telegramId));
 
     let { path, slot } = dropBall(table.length);
@@ -238,9 +243,12 @@ router.post("/play-batch", async (req, res) => {
     let wins = 0;
     let losses = 0;
     let newBalance = bal;
+    const currentTurnover = Number(user.totalTurnoverTon ?? 0);
+    let turnoverAdded = 0;
 
     for (let i = 0; i < count; i++) {
       newBalance = Math.round((newBalance - stake) * 1000) / 1000;
+      turnoverAdded += stake;
       let { path, slot } = dropBall(table.length);
       if (user.forceWin) {
         const best = table.reduce((bi, v, j, a) => (v > a[bi]! ? j : bi), 0);
@@ -265,6 +273,7 @@ router.post("/play-batch", async (req, res) => {
       .update(usersTable)
       .set({
         ton: String(newBalance),
+        totalTurnoverTon: String(Math.round((currentTurnover + turnoverAdded) * 1000) / 1000),
         wins: (user.wins ?? 0) + wins,
         losses: (user.losses ?? 0) + losses,
         totalGamesPlayed: (user.totalGamesPlayed ?? 0) + results.length,

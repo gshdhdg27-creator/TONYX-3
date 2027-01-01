@@ -128,7 +128,7 @@ async function getProgress(telegramId: string, type: "ads" | "tasks" | "deposit"
     return rows.length;
   }
   if (type === "deposit") return Number(user.totalTonDeposited ?? 0);
-  if (type === "turnover") return Number(user.totalTurnoverTon ?? 0);
+  if (type === "turnover") return 0; // column not in schema yet
   return 0;
 }
 

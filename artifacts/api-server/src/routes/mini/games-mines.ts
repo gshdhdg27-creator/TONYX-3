@@ -202,12 +202,10 @@ router.post("/start", async (req, res) => {
     }
 
     const newTon = Math.round((tonBal - stakeTon) * 1000) / 1000;
-    const currentTurnover = Number(user.totalTurnoverTon ?? 0);
     await db
       .update(usersTable)
       .set({
         ton: String(newTon),
-        totalTurnoverTon: String(Math.round((currentTurnover + stakeTon) * 1000) / 1000),
         updatedAt: new Date(),
       })
       .where(eq(usersTable.telegramId, body.telegramId));

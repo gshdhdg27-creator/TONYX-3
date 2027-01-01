@@ -229,7 +229,6 @@ router.post("/play", async (req, res) => {
     }
 
     const won = cashout <= effectiveCrash;
-    const currentTurnover = Number(user.totalTurnoverTon ?? 0);
     let newBalance = Math.round((bal - stake) * 1000) / 1000;
     let payout = 0;
 
@@ -240,7 +239,6 @@ router.post("/play", async (req, res) => {
         .update(usersTable)
         .set({
           ton: String(newBalance),
-          totalTurnoverTon: String(Math.round((currentTurnover + stake) * 1000) / 1000),
           wins: (user.wins ?? 0) + 1,
           totalGamesPlayed: (user.totalGamesPlayed ?? 0) + 1,
           updatedAt: new Date(),
@@ -251,7 +249,6 @@ router.post("/play", async (req, res) => {
         .update(usersTable)
         .set({
           ton: String(newBalance),
-          totalTurnoverTon: String(Math.round((currentTurnover + stake) * 1000) / 1000),
           losses: (user.losses ?? 0) + 1,
           totalGamesPlayed: (user.totalGamesPlayed ?? 0) + 1,
           updatedAt: new Date(),

@@ -24,7 +24,6 @@ export const usersTable = pgTable("users", {
   /* Tracking */
   totalAdsWatched: integer("total_ads_watched").notNull().default(0),
   totalTonDeposited: numeric("total_ton_deposited", { precision: 18, scale: 8 }).notNull().default("0"),
-  totalTurnoverTon: numeric("total_turnover_ton", { precision: 18, scale: 8 }).notNull().default("0"),
   totalGamesPlayed: integer("total_games_played").notNull().default(0),
   wins: integer("wins").notNull().default(0),
   losses: integer("losses").notNull().default(0),

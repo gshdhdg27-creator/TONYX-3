@@ -453,7 +453,6 @@ router.post("/open", async (req: Request, res: Response) => {
         .set({
           ton: String(newTon),
           tonyxCoins: newTonyx,
-          totalTurnoverTon: String(Math.round((Number(user.totalTurnoverTon ?? 0) + turnoverAdd) * 1000) / 1000),
           updatedAt: new Date(),
         })
         .where(eq(usersTable.telegramId, telegramId)),

@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { usersTable, miniTasksTable, miniTaskCompletionsTable } from "@workspace/db/schema";
+import { usersTable, miniTasksTable, miniTaskCompletionsTable, miniUserMagesTable } from "@workspace/db/schema";
 import { eq, and } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -19,7 +19,6 @@ router.get("/:telegramId", async (req, res) => {
 
   const formatted = tasks
     .filter((t) => {
-      // Hide tasks that have reached max completions (globally) — unless user already completed
       if (t.maxCompletions != null && t.currentCompletions >= t.maxCompletions && !completedSet.has(t.id)) {
         return false;
       }
@@ -63,7 +62,6 @@ router.post("/:id/complete", async (req, res) => {
   if (!user) { res.status(404).json({ error: "User not found" }); return; }
   if (task.isActive !== "true") { res.status(400).json({ error: "Task is not active" }); return; }
 
-  // Check global completion limit
   if (task.maxCompletions != null && task.currentCompletions >= task.maxCompletions) {
     res.status(400).json({ error: "Task has reached its completion limit" }); return;
   }
@@ -75,17 +73,12 @@ router.post("/:id/complete", async (req, res) => {
 
   if (existing) { res.status(400).json({ error: "Task already completed" }); return; }
 
-  // Record completion
   await db.insert(miniTaskCompletionsTable).values({ taskId: id, telegramId });
 
-  // Increment global counter
   await db.update(miniTasksTable)
     .set({ currentCompletions: task.currentCompletions + 1 })
     .where(eq(miniTasksTable.id, id));
 
-  // Credit reward — the app only ever has two real balances (TON and TONYX);
-  // `task.reward` (a plain integer set by the admin) is credited as TONYX,
-  // never as the legacy `coins` field.
   const tonReward = task.rewardTon !== null ? Number(task.rewardTon) : 0;
   const tonyxReward = task.reward ?? 0;
   const newTonyx = user.tonyxCoins + tonyxReward;
@@ -97,7 +90,6 @@ router.post("/:id/complete", async (req, res) => {
     .set({ tonyxCoins: newTonyx, ton: newTon, updatedAt: new Date() })
     .where(eq(usersTable.telegramId, telegramId));
 
-  // Referral 10% bonus (TONYX only)
   if (tonyxReward > 0 && user.referredBy && user.referredBy !== telegramId) {
     const referrer = await db.select().from(usersTable)
       .where(eq(usersTable.telegramId, user.referredBy)).then(r => r[0] ?? null);
@@ -116,6 +108,76 @@ router.post("/:id/complete", async (req, res) => {
     newTon: Number(newTon),
     taskTitle: task.title,
   });
+});
+
+/* ─── Rare Mage Achievements ─── */
+const RARE_MAGE_ACHIEVEMENTS = [
+  { mageId: "storm-weaver", name: "Storm Weaver", requirement: 50, type: "ads" as const, description: "Посмотри 50 реклам" },
+  { mageId: "frost-weaver", name: "Frost Weaver", requirement: 150, type: "ads" as const, description: "Посмотри 150 реклам" },
+  { mageId: "pyreclastic-arcanist", name: "Pyreclastic Arcanist", requirement: 10, type: "tasks" as const, description: "Выполни 10 заданий" },
+  { mageId: "aether-scholar", name: "Aether Scholar", requirement: 5, type: "referrals" as const, description: "Пригласи 5 друзей" },
+];
+
+async function getProgress(telegramId: string, type: "ads" | "tasks" | "referrals"): Promise<number> {
+  if (type === "ads") {
+    const user = await db.select({ total: usersTable.totalAdsWatched }).from(usersTable).where(eq(usersTable.telegramId, telegramId)).then(r => r[0]);
+    return user?.total ?? 0;
+  }
+  if (type === "tasks") {
+    const rows = await db.select().from(miniTaskCompletionsTable).where(eq(miniTaskCompletionsTable.telegramId, telegramId));
+    return rows.length;
+  }
+  if (type === "referrals") {
+    const rows = await db.select().from(usersTable).where(eq(usersTable.referredBy, telegramId));
+    return rows.length;
+  }
+  return 0;
+}
+
+/* GET /tasks/achievements/:telegramId */
+router.get("/achievements/:telegramId", async (req, res) => {
+  const telegramId = String(req.params.telegramId ?? "").trim();
+  if (!telegramId) { res.status(400).json({ error: "telegramId required" }); return; }
+
+  const owned = await db.select().from(miniUserMagesTable).where(eq(miniUserMagesTable.telegramId, telegramId));
+  const ownedIds = new Set(owned.map(m => m.mageId));
+
+  const list = await Promise.all(RARE_MAGE_ACHIEVEMENTS.map(async (ach) => {
+    const progress = await getProgress(telegramId, ach.type);
+    const unlocked = progress >= ach.requirement;
+    const ownedMage = ownedIds.has(ach.mageId);
+    return {
+      ...ach,
+      progress: Math.min(progress, ach.requirement),
+      unlocked,
+      owned: ownedMage,
+      canClaim: unlocked && !ownedMage,
+    };
+  }));
+
+  res.json({ achievements: list });
+});
+
+/* POST /tasks/achievements/claim */
+router.post("/achievements/claim", async (req, res) => {
+  const telegramId = String(req.body?.telegramId ?? "").trim();
+  const mageId = String(req.body?.mageId ?? "");
+  if (!telegramId || !mageId) { res.status(400).json({ error: "telegramId and mageId required" }); return; }
+
+  const ach = RARE_MAGE_ACHIEVEMENTS.find(a => a.mageId === mageId);
+  if (!ach) { res.status(400).json({ error: "Unknown achievement" }); return; }
+
+  const progress = await getProgress(telegramId, ach.type);
+  if (progress < ach.requirement) { res.status(400).json({ error: "Requirement not met" }); return; }
+
+  const owned = await db.select().from(miniUserMagesTable)
+    .where(and(eq(miniUserMagesTable.telegramId, telegramId), eq(miniUserMagesTable.mageId, mageId)))
+    .then(r => r[0] ?? null);
+  if (owned) { res.status(400).json({ error: "Already owned" }); return; }
+
+  await db.insert(miniUserMagesTable).values({ telegramId, mageId, level: 1 });
+
+  res.json({ ok: true, mageId, name: ach.name });
 });
 
 export default router;

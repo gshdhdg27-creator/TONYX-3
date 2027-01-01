@@ -73,10 +73,15 @@ router.post("/play", async (req, res) => {
       return;
     }
 
+    const currentTurnover = Number(user.totalTurnoverTon ?? 0);
     let newBalance = Math.round((bal - stake) * 1000) / 1000;
     await db
       .update(usersTable)
-      .set({ ton: String(newBalance), updatedAt: new Date() })
+      .set({
+        ton: String(newBalance),
+        totalTurnoverTon: String(Math.round((currentTurnover + stake) * 1000) / 1000),
+        updatedAt: new Date(),
+      })
       .where(eq(usersTable.telegramId, telegramId));
 
     let result: CoinSide = rollSide();

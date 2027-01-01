@@ -115,7 +115,7 @@ const RARE_MAGE_ACHIEVEMENTS = [
   { mageId: "storm-weaver", name: "Storm Weaver", requirement: 250, type: "ads" as const, description: "Посмотри 250 реклам" },
   { mageId: "frost-weaver", name: "Frost Weaver", requirement: 50, type: "tasks" as const, description: "Выполни 50 заданий" },
   { mageId: "pyreclastic-arcanist", name: "Pyreclastic Arcanist", requirement: 25, type: "deposit" as const, description: "Пополни на 25 TON" },
-  { mageId: "aether-scholar", name: "Aether Scholar", requirement: 100, type: "turnover" as const, description: "Оборот 100 TON" },
+  { mageId: "aether-scholar", name: "Aether Scholar", requirement: 100, type: "turnover" as const, description: "Оборот 100 TON (ставки в играх + кейсы)" },
 ];
 
 async function getProgress(telegramId: string, type: "ads" | "tasks" | "deposit" | "turnover"): Promise<number> {
@@ -128,11 +128,7 @@ async function getProgress(telegramId: string, type: "ads" | "tasks" | "deposit"
     return rows.length;
   }
   if (type === "deposit") return Number(user.totalTonDeposited ?? 0);
-  if (type === "turnover") {
-    // Turnover: total TON deposited + games volume proxy (totalGamesPlayed * avg stake estimate)
-    // For now use totalTonDeposited as base; can be refined with market/game volume later
-    return Number(user.totalTonDeposited ?? 0);
-  }
+  if (type === "turnover") return Number(user.totalTurnoverTon ?? 0);
   return 0;
 }
 

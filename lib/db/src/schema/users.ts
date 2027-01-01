@@ -28,9 +28,6 @@ export const usersTable = pgTable("users", {
   wins: integer("wins").notNull().default(0),
   losses: integer("losses").notNull().default(0),
 
-  /* Turnover: sum of TON stakes in games + TON cost of opened cases */
-  totalTurnoverTon: numeric("total_turnover_ton", { precision: 18, scale: 8 }).notNull().default("0"),
-
   /* Daily order limits (3 per category per 24h) */
   dailyOrdersStart: integer("daily_orders_start").notNull().default(0),
   dailyOrdersBase: integer("daily_orders_base").notNull().default(0),

@@ -68,15 +68,14 @@ function multSteps(safeOpened: number, mines: number, count = 7): number[] {
   return out.length ? out : [1];
 }
 
-/** Dog on cell: static photo or one-shot dance webp (no purple bg) */
-function DogCell({ dance, danceKey = 0 }: { dance: boolean; danceKey?: number }) {
+/** Dog on cell: static photo; after bet CSS dance once (no purple bg) */
+function DogCell({ dance }: { dance: boolean }) {
   return (
     <img
-      key={dance ? `dance-${danceKey}` : "static"}
-      src={dance ? DOG_DANCE : DOG_STATIC}
+      src={DOG_STATIC}
       alt=""
       draggable={false}
-      className="mn-dog"
+      className={dance ? "mn-dog mn-dog-dance" : "mn-dog"}
     />
   );
 }
@@ -122,7 +121,6 @@ export default function MinesGame({
   const [flipKeys, setFlipKeys] = useState<Set<string>>(new Set());
   const [displayMult, setDisplayMult] = useState(1);
   const [introDance, setIntroDance] = useState(false);
-  const [danceKey, setDanceKey] = useState(0);
   const resumeTried = useRef(false);
 
   const flash = (msg: string, type: "success" | "error" | "info" = "info") => {
@@ -204,7 +202,6 @@ export default function MinesGame({
       setDisplayMult(1);
       setFlipKeys(new Set());
       setBoomKey(null);
-      setDanceKey((k) => k + 1);
       setIntroDance(true);
       window.setTimeout(() => setIntroDance(false), 2800);
       onBalanceChange();
@@ -378,11 +375,7 @@ export default function MinesGame({
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  {cell === "mine" ? (
-                    <MineIcon />
-                  ) : (
-                    <DogCell dance={cell === "hidden" && introDance} danceKey={danceKey} />
-                  )}
+                  {cell === "mine" ? <MineIcon /> : <DogCell dance={cell === "hidden" && introDance} />}
                 </button>
               );
             }),
@@ -547,6 +540,20 @@ const CSS = `
     pointer-events: none;
     user-select: none;
     filter: drop-shadow(0 3px 8px rgba(0,0,0,0.3));
+  }
+  .mn-dog-dance {
+    animation: mnDogDance 2.6s ease-in-out 1 both;
+  }
+  @keyframes mnDogDance {
+    0% { transform: translateY(10%) scale(0.88) rotate(-8deg); }
+    12% { transform: translateY(-12%) scale(1.1) rotate(6deg); }
+    24% { transform: translateY(5%) scale(0.97) rotate(-5deg); }
+    36% { transform: translateY(-10%) scale(1.08) rotate(5deg); }
+    48% { transform: translateY(4%) scale(1) rotate(-4deg); }
+    60% { transform: translateY(-7%) scale(1.05) rotate(3deg); }
+    72% { transform: translateY(3%) scale(1.01) rotate(-2deg); }
+    84% { transform: translateY(-3%) scale(1.02) rotate(1deg); }
+    100% { transform: translateY(0) scale(1) rotate(0deg); }
   }
   .mn-flip { animation: mnFlip 0.45s cubic-bezier(0.34,1.4,0.64,1) both; }
   .mn-boom { animation: mnBoom 0.55s ease both; }

@@ -41,7 +41,7 @@ export default function SoloPage() {
 
   if (tab === "mines") {
     return (
-      <div style={{ minHeight: "100dvh", padding: "48px 12px 110px", background: "#0a0612" }}>
+      <div style={{ minHeight: "100dvh", padding: "48px 12px 110px", background: "radial-gradient(ellipse 100% 70% at 50% -10%, #0f1c3f 0%, #070b16 50%, #05070f 100%)" }}>
         <button type="button" onClick={() => setTab("pick")} style={back}>{tr(lang, '← Назад')}</button>
         <MinesGame telegramId={telegramId ?? ""} balance={tonBalance} lang={lang} onBalanceChange={refreshBalance} />
       </div>
@@ -128,7 +128,6 @@ export default function SoloPage() {
           enterDelay={80}
           onClick={() => setTab("plinko")}
         />
-        {/* Mines: blue card, bomb+diamond art, без НОВИНКА / без онлайн */}
         <GameCard
           scene="mines"
           name="Mines"

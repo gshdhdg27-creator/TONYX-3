@@ -28,7 +28,7 @@ const MIN_BET = 1;
 const GRID = 5;
 const LS_KEY = (tid: string) => `mines_active_${tid}`;
 const DOG_STATIC = "/mines/dog-static.png";
-const DOG_GIF = "/mines/dog-dance.gif";
+const DOG_ANIM = "/mines/dog-dance.webp";
 
 function formatTon(v: number): string {
   const x = Math.round(v * 1000) / 1000;
@@ -69,34 +69,38 @@ function multSteps(safeOpened: number, mines: number, count = 7): number[] {
   return out.length ? out : [1];
 }
 
-/** On playKey > 0 shows the dance GIF once, then switches to static photo. */
+/** Transparent dog animation. Shows WebP once on open, then static. Replay on re-click. */
 function DogCell({ playKey }: { playKey: number }) {
-  const [showGif, setShowGif] = useState(playKey > 0);
+  const [animating, setAnimating] = useState(playKey > 0);
   const lastKey = useRef(0);
   const timer = useRef<number>(0);
 
   useEffect(() => {
     if (playKey <= 0) return;
-    if (playKey === lastKey.current && lastKey.current !== 0) return;
-    lastKey.current = playKey;
-    setShowGif(true);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setShowGif(false), 2700);
+    if (playKey !== lastKey.current) {
+      lastKey.current = playKey;
+      setAnimating(true);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setAnimating(false), 2800);
+    }
     return () => window.clearTimeout(timer.current);
   }, [playKey]);
 
-  if (showGif) {
-    return (
-      <img
-        key={playKey}
-        src={`${DOG_GIF}?k=${playKey}`}
-        alt=""
-        draggable={false}
-        className="mn-dog"
-      />
-    );
-  }
-  return <img src={DOG_STATIC} alt="" draggable={false} className="mn-dog" />;
+  return (
+    <div className="mn-dog-wrap">
+      {/* Static always underneath so there's no empty flash */}
+      <img src={DOG_STATIC} alt="" draggable={false} className="mn-dog" />
+      {animating && playKey > 0 && (
+        <img
+          key={`anim-${playKey}`}
+          src={`${DOG_ANIM}?v=${playKey}`}
+          alt=""
+          draggable={false}
+          className="mn-dog mn-dog-anim"
+        />
+      )}
+    </div>
+  );
 }
 
 function MineIcon({ size = 28 }: { size?: number }) {
@@ -569,6 +573,7 @@ const CSS = `
   }
   .mn-dot { display: none; }
   .mn-dog-wrap {
+    position: relative;
     width: 82%;
     height: 82%;
     display: flex;
@@ -582,6 +587,12 @@ const CSS = `
     pointer-events: none;
     user-select: none;
     filter: drop-shadow(0 3px 8px rgba(0,0,0,0.3));
+  }
+  .mn-dog-anim {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
   }
   .mn-flip { animation: mnFlip 0.45s cubic-bezier(0.34,1.4,0.64,1) both; }
   .mn-boom { animation: mnBoom 0.55s ease both; }

@@ -28,7 +28,7 @@ const MIN_BET = 1;
 const GRID = 5;
 const LS_KEY = (tid: string) => `mines_active_${tid}`;
 const DOG_STATIC = "/mines/dog-static.png";
-const DOG_ANIM = "/mines/dog-dance.webp";
+const DOG_VIDEO = "/mines/dog-dance.mp4";
 
 function formatTon(v: number): string {
   const x = Math.round(v * 1000) / 1000;
@@ -69,36 +69,101 @@ function multSteps(safeOpened: number, mines: number, count = 7): number[] {
   return out.length ? out : [1];
 }
 
-/** Transparent dog animation. Shows WebP once on open, then static. Replay on re-click. */
+/** Video with black keyed out. Plays once on open, static after. Re-click always restarts. */
 function DogCell({ playKey }: { playKey: number }) {
-  const [animating, setAnimating] = useState(playKey > 0);
-  const lastKey = useRef(0);
-  const timer = useRef<number>(0);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [showVideo, setShowVideo] = useState(false);
+  const raf = useRef(0);
+  const playing = useRef(false);
 
+  const stop = () => {
+    playing.current = false;
+    cancelAnimationFrame(raf.current);
+    setShowVideo(false);
+  };
+
+  const drawLoop = () => {
+    if (!playing.current) return;
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (video && canvas && video.readyState >= 2 && !video.paused && !video.ended) {
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (ctx) {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(video, 0, 0, w, h);
+        try {
+          const img = ctx.getImageData(0, 0, w, h);
+          const d = img.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const mx = Math.max(d[i], d[i + 1], d[i + 2]);
+            if (mx < 30) d[i + 3] = 0;
+            else if (mx < 60) d[i + 3] = Math.round(((mx - 30) / 30) * 255);
+          }
+          ctx.putImageData(img, 0, 0);
+        } catch {
+          /* */
+        }
+      }
+    }
+    raf.current = requestAnimationFrame(drawLoop);
+  };
+
+  const startPlay = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    playing.current = true;
+    setShowVideo(true);
+    video.currentTime = 0;
+    const p = video.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        cancelAnimationFrame(raf.current);
+        drawLoop();
+      }).catch(() => stop());
+    } else {
+      drawLoop();
+    }
+  };
+
+  // Whenever playKey changes and is > 0, restart the video
   useEffect(() => {
     if (playKey <= 0) return;
-    if (playKey !== lastKey.current) {
-      lastKey.current = playKey;
-      setAnimating(true);
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setAnimating(false), 2800);
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.readyState >= 2) {
+      startPlay();
+    } else {
+      const onReady = () => startPlay();
+      video.addEventListener("canplay", onReady, { once: true });
+      video.load();
+      return () => video.removeEventListener("canplay", onReady);
     }
-    return () => window.clearTimeout(timer.current);
+    return () => cancelAnimationFrame(raf.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playKey]);
 
   return (
     <div className="mn-dog-wrap">
-      {/* Static always underneath so there's no empty flash */}
-      <img src={DOG_STATIC} alt="" draggable={false} className="mn-dog" />
-      {animating && playKey > 0 && (
-        <img
-          key={`anim-${playKey}`}
-          src={`${DOG_ANIM}?v=${playKey}`}
-          alt=""
-          draggable={false}
-          className="mn-dog mn-dog-anim"
-        />
-      )}
+      <video
+        ref={videoRef}
+        src={DOG_VIDEO}
+        muted
+        playsInline
+        preload="auto"
+        onEnded={stop}
+        style={{ display: "none" }}
+      />
+      <canvas
+        ref={canvasRef}
+        width={180}
+        height={162}
+        className="mn-dog"
+        style={{ display: showVideo ? "block" : "none" }}
+      />
+      {!showVideo && <img src={DOG_STATIC} alt="" draggable={false} className="mn-dog" />}
     </div>
   );
 }

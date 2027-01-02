@@ -28,7 +28,7 @@ const MIN_BET = 1;
 const GRID = 5;
 const LS_KEY = (tid: string) => `mines_active_${tid}`;
 const DOG_STATIC = "/mines/dog-static.png";
-const DOG_DANCE = "/mines/dog-dance.webp";
+const DOG_VIDEO = "/mines/dog-dance.mp4";
 
 function formatTon(v: number): string {
   const x = Math.round(v * 1000) / 1000;
@@ -69,36 +69,88 @@ function multSteps(safeOpened: number, mines: number, count = 7): number[] {
   return out.length ? out : [1];
 }
 
-/** Shows static dog. When playKey increases — plays the transparent dance webp once, then static again. */
+/** Plays the real dog video once (black keyed out on canvas), then shows static. */
 function DogCell({ playKey }: { playKey: number }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const [playing, setPlaying] = useState(false);
   const lastKey = useRef(0);
-  const timer = useRef<number | null>(null);
+  const raf = useRef<number>(0);
+
+  const drawFrame = () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || video.readyState < 2) return;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(video, 0, 0, w, h);
+    try {
+      const frame = ctx.getImageData(0, 0, w, h);
+      const d = frame.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const mx = Math.max(d[i], d[i + 1], d[i + 2]);
+        if (mx < 28) d[i + 3] = 0;
+        else if (mx < 55) d[i + 3] = Math.round(((mx - 28) / 27) * 255);
+      }
+      ctx.putImageData(frame, 0, 0);
+    } catch {
+      /* tainted canvas fallback — leave as-is */
+    }
+  };
+
+  useEffect(() => {
+    if (!playing) return;
+    const video = videoRef.current;
+    if (!video) return;
+    const tick = () => {
+      if (!video || video.paused || video.ended) return;
+      drawFrame();
+      raf.current = requestAnimationFrame(tick);
+    };
+    raf.current = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf.current);
+  }, [playing]);
 
   useEffect(() => {
     if (playKey <= 0 || playKey === lastKey.current) return;
     lastKey.current = playKey;
+    const video = videoRef.current;
+    if (!video) return;
     setPlaying(true);
-    if (timer.current) window.clearTimeout(timer.current);
-    // dance is ~2.55s
-    timer.current = window.setTimeout(() => setPlaying(false), 2600);
-    return () => {
-      if (timer.current) window.clearTimeout(timer.current);
+    const start = () => {
+      video.currentTime = 0;
+      const p = video.play();
+      if (p && typeof p.catch === "function") p.catch(() => setPlaying(false));
     };
+    if (video.readyState >= 2) start();
+    else video.addEventListener("canplay", start, { once: true });
   }, [playKey]);
 
-  if (!playing) {
-    return <img src={DOG_STATIC} alt="" draggable={false} className="mn-dog" />;
-  }
-  // Unique key forces the animated webp to restart from the beginning
+  const onEnded = () => {
+    cancelAnimationFrame(raf.current);
+    setPlaying(false);
+  };
+
   return (
-    <img
-      key={playKey}
-      src={`${DOG_DANCE}?t=${playKey}`}
-      alt=""
-      draggable={false}
-      className="mn-dog"
-    />
+    <div className="mn-dog-wrap">
+      <video
+        ref={videoRef}
+        src={DOG_VIDEO}
+        muted
+        playsInline
+        preload="auto"
+        onEnded={onEnded}
+        style={{ display: "none" }}
+      />
+      {playing ? (
+        <canvas ref={canvasRef} width={200} height={180} className="mn-dog" />
+      ) : (
+        <img src={DOG_STATIC} alt="" draggable={false} className="mn-dog" />
+      )}
+    </div>
   );
 }
 
@@ -571,9 +623,16 @@ const CSS = `
     background: linear-gradient(160deg, #2563eb 0%, #1e40af 55%, #172554 100%);
   }
   .mn-dot { display: none; }
-  .mn-dog {
+  .mn-dog-wrap {
     width: 82%;
     height: 82%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mn-dog {
+    width: 100%;
+    height: 100%;
     object-fit: contain;
     pointer-events: none;
     user-select: none;

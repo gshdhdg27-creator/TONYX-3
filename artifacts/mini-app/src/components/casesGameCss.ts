@@ -30,10 +30,10 @@ export const CASES_CSS = `
     to { opacity: 1; transform: none; }
   }
   .cx-card-art {
-    position: relative; height: 124px; border-radius: 18px; overflow: hidden;
+    position: relative; height: 150px; border-radius: 16px; overflow: hidden;
     background: #0f172a;
-    border: 1px solid rgba(255,255,255,0.08);
-    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    border: 1px solid rgba(255,255,255,0.06);
+    box-shadow: 0 10px 28px rgba(0,0,0,0.4);
   }
   .cx-card-glow {
     position: absolute; inset: -40%; filter: blur(40px); opacity: 0.55; pointer-events: none;

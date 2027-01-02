@@ -196,9 +196,63 @@ async function ensureTonCases() {
   }
 }
 
+async function ensureThemedCases() {
+  const rows = await db.select({ id: miniCasesConfigTable.id }).from(miniCasesConfigTable);
+  const have = new Set(rows.map((r) => r.id));
+  const themed: Array<{
+    id: string; nameRu: string; nameEn: string; costType: "ton"; costValue: string;
+    imageUrl: string; enabled: boolean; sortOrder: number; rewards: CaseRewardItem[];
+  }> = [
+    // Паки с гифтами
+    { id: "pack_standard", nameRu: "Стандартный", nameEn: "Standard", costType: "ton", costValue: "0.5", imageUrl: "/cases/pack_standard.jpg", enabled: true, sortOrder: 100, rewards: rw(0.5) },
+    { id: "pack_valuable", nameRu: "Ценный", nameEn: "Valuable", costType: "ton", costValue: "1.5", imageUrl: "/cases/pack_valuable.jpg", enabled: true, sortOrder: 101, rewards: rw(1.5) },
+    { id: "pack_rare", nameRu: "Редкий", nameEn: "Rare", costType: "ton", costValue: "3", imageUrl: "/cases/pack_rare.jpg", enabled: true, sortOrder: 102, rewards: rw(3) },
+    { id: "pack_epic", nameRu: "Эпический", nameEn: "Epic", costType: "ton", costValue: "7", imageUrl: "/cases/pack_epic.jpg", enabled: true, sortOrder: 103, rewards: rw(7) },
+    { id: "pack_legend", nameRu: "Легендарный", nameEn: "Legendary", costType: "ton", costValue: "15", imageUrl: "/cases/pack_legend.jpg", enabled: true, sortOrder: 104, rewards: rw(15) },
+    // Новогодний движ
+    { id: "ny_wonder", nameRu: "Новогоднее чудо", nameEn: "New Year Wonder", costType: "ton", costValue: "0.1", imageUrl: "/cases/ny_wonder.jpg", enabled: true, sortOrder: 110, rewards: rw(0.1) },
+    { id: "ny_tree", nameRu: "Ёлки-палки", nameEn: "Tree Trouble", costType: "ton", costValue: "0.5", imageUrl: "/cases/ny_tree.jpg", enabled: true, sortOrder: 111, rewards: rw(0.5) },
+    { id: "ny_snow", nameRu: "Снежная заруба", nameEn: "Snow Brawl", costType: "ton", costValue: "1", imageUrl: "/cases/ny_snow.jpg", enabled: true, sortOrder: 112, rewards: rw(1) },
+    { id: "ny_tube", nameRu: "Ватрушка", nameEn: "Snow Tube", costType: "ton", costValue: "2", imageUrl: "/cases/ny_tube.jpg", enabled: true, sortOrder: 113, rewards: rw(2) },
+    { id: "ny_midnight", nameRu: "Без минуты полночь", nameEn: "One Minute to Midnight", costType: "ton", costValue: "5", imageUrl: "/cases/ny_midnight.jpg", enabled: true, sortOrder: 114, rewards: rw(5) },
+    { id: "ny_goat", nameRu: "Козырная Коза", nameEn: "Ace Goat", costType: "ton", costValue: "20", imageUrl: "/cases/ny_goat.jpg", enabled: true, sortOrder: 115, rewards: rw(20) },
+    // Зимушка
+    { id: "winter_skuf", nameRu: "Скуф под ёлкой", nameEn: "Skuf Under Tree", costType: "ton", costValue: "0.3", imageUrl: "/cases/winter_skuf.jpg", enabled: true, sortOrder: 120, rewards: rw(0.3) },
+    { id: "winter_snowboard", nameRu: "Сноубордист", nameEn: "Snowboarder", costType: "ton", costValue: "2", imageUrl: "/cases/winter_snowboard.jpg", enabled: true, sortOrder: 121, rewards: rw(2) },
+    { id: "winter_swing", nameRu: "Язык к качелям", nameEn: "Tongue to Swing", costType: "ton", costValue: "4", imageUrl: "/cases/winter_swing.jpg", enabled: true, sortOrder: 122, rewards: rw(4) },
+    { id: "winter_king", nameRu: "Царь горы", nameEn: "King of the Hill", costType: "ton", costValue: "8", imageUrl: "/cases/winter_king.jpg", enabled: true, sortOrder: 123, rewards: rw(8) },
+    // Классика
+    { id: "classic_incognito", nameRu: "Инкогнито", nameEn: "Incognito", costType: "ton", costValue: "2.5", imageUrl: "/cases/classic_incognito.jpg", enabled: true, sortOrder: 130, rewards: rw(2.5) },
+    { id: "classic_anon", nameRu: "Аноним", nameEn: "Anonymous", costType: "ton", costValue: "6", imageUrl: "/cases/classic_anon.jpg", enabled: true, sortOrder: 131, rewards: rw(6) },
+    { id: "classic_gta", nameRu: "GTA Vibes", nameEn: "GTA Vibes", costType: "ton", costValue: "3.5", imageUrl: "/cases/classic_gta.jpg", enabled: true, sortOrder: 132, rewards: rw(3.5) },
+    { id: "classic_ps", nameRu: "PlayStation", nameEn: "PlayStation", costType: "ton", costValue: "10", imageUrl: "/cases/classic_ps.jpg", enabled: true, sortOrder: 133, rewards: rw(10) },
+    // Премиум
+    { id: "prem_diamond", nameRu: "Diamond", nameEn: "Diamond", costType: "ton", costValue: "25", imageUrl: "/cases/prem_diamond.jpg", enabled: true, sortOrder: 140, rewards: rw(25) },
+    { id: "prem_royal", nameRu: "Royal", nameEn: "Royal", costType: "ton", costValue: "50", imageUrl: "/cases/prem_royal.jpg", enabled: true, sortOrder: 141, rewards: rw(50) },
+    { id: "prem_mythic", nameRu: "Mythic", nameEn: "Mythic", costType: "ton", costValue: "100", imageUrl: "/cases/prem_mythic.jpg", enabled: true, sortOrder: 142, rewards: rw(100) },
+  ];
+  for (const c of themed) {
+    if (have.has(c.id)) continue;
+    await db.insert(miniCasesConfigTable).values(c);
+  }
+}
+
+function rw(cost: number): CaseRewardItem[] {
+  const r = (n: number) => Math.round(n * 1000) / 1000;
+  return [
+    { id: "r1", type: "ton", weight: 32, minAmount: r(cost * 0.3), maxAmount: r(cost * 0.3), labelRu: `${r(cost * 0.3)} TON`, labelEn: `${r(cost * 0.3)} TON` },
+    { id: "r2", type: "ton", weight: 26, minAmount: r(cost * 0.5), maxAmount: r(cost * 0.5), labelRu: `${r(cost * 0.5)} TON`, labelEn: `${r(cost * 0.5)} TON` },
+    { id: "r3", type: "ton", weight: 18, minAmount: r(cost * 0.8), maxAmount: r(cost * 0.8), labelRu: `${r(cost * 0.8)} TON`, labelEn: `${r(cost * 0.8)} TON` },
+    { id: "r4", type: "ton", weight: 12, minAmount: r(cost * 1.2), maxAmount: r(cost * 1.2), labelRu: `${r(cost * 1.2)} TON`, labelEn: `${r(cost * 1.2)} TON` },
+    { id: "r5", type: "ton", weight: 7, minAmount: r(cost * 2.5), maxAmount: r(cost * 2.5), labelRu: `${r(cost * 2.5)} TON`, labelEn: `${r(cost * 2.5)} TON` },
+    { id: "r6", type: "tonyx", weight: 5, minAmount: Math.round(cost * 100), maxAmount: Math.round(cost * 100), labelRu: `${Math.round(cost * 100)} TONYX`, labelEn: `${Math.round(cost * 100)} TONYX` },
+  ];
+}
+
 async function loadCasesFromDb() {
   try { await ensureBossCases(); } catch (e) { console.error("[cases] ensureBossCases", e); }
   try { await ensureTonCases(); } catch (e) { console.error("[cases] ensureTonCases", e); }
+  try { await ensureThemedCases(); } catch (e) { console.error("[cases] ensureThemedCases", e); }
   return db
     .select()
     .from(miniCasesConfigTable)

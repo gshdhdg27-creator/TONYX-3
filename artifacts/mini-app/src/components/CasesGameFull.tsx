@@ -34,6 +34,28 @@ const CASE_ART: Record<string, { emoji: string; gradient: string; glow: string; 
   ton_10: { emoji: "👑", gradient: "linear-gradient(145deg,#4c1d95,#c084fc 40%,#2e1065)", glow: "rgba(192,132,252,0.65)", image: "/cases/ton_10.svg" },
   ton_basic: { emoji: "💎", gradient: "linear-gradient(145deg,#0e7490,#22d3ee 50%,#083344)", glow: "rgba(34,211,238,0.55)", image: "/cases/ton_0_1.svg" },
   tonyx_basic: { emoji: "🪙", gradient: "linear-gradient(145deg,#3b0764,#a855f7 50%,#1e1b4b)", glow: "rgba(168,85,247,0.6)", image: "/cases/ton_1.svg" },
+  pack_standard: { emoji: "📦", gradient: "linear-gradient(145deg,#7f1d1d,#ef4444 50%,#450a0a)", glow: "rgba(239,68,68,0.5)" },
+  pack_valuable: { emoji: "📦", gradient: "linear-gradient(145deg,#14532d,#22c55e 50%,#052e16)", glow: "rgba(34,197,94,0.5)" },
+  pack_rare: { emoji: "📦", gradient: "linear-gradient(145deg,#9a3412,#f97316 50%,#431407)", glow: "rgba(249,115,22,0.5)" },
+  pack_epic: { emoji: "📦", gradient: "linear-gradient(145deg,#581c87,#a855f7 50%,#3b0764)", glow: "rgba(168,85,247,0.5)" },
+  pack_legend: { emoji: "📦", gradient: "linear-gradient(145deg,#1e3a8a,#3b82f6 50%,#1e1b4b)", glow: "rgba(59,130,246,0.5)" },
+  ny_wonder: { emoji: "🎄", gradient: "linear-gradient(145deg,#0e7490,#22d3ee 50%,#083344)", glow: "rgba(34,211,238,0.5)" },
+  ny_tree: { emoji: "🎄", gradient: "linear-gradient(145deg,#14532d,#22c55e 50%,#052e16)", glow: "rgba(34,197,94,0.5)" },
+  ny_snow: { emoji: "❄️", gradient: "linear-gradient(145deg,#1e3a8a,#60a5fa 50%,#1e1b4b)", glow: "rgba(96,165,250,0.5)" },
+  ny_tube: { emoji: "🎿", gradient: "linear-gradient(145deg,#9a3412,#f97316 50%,#431407)", glow: "rgba(249,115,22,0.5)" },
+  ny_midnight: { emoji: "🌙", gradient: "linear-gradient(145deg,#1e3a8a,#3b82f6 50%,#0c4a6e)", glow: "rgba(59,130,246,0.5)" },
+  ny_goat: { emoji: "🐐", gradient: "linear-gradient(145deg,#7f1d1d,#ef4444 50%,#450a0a)", glow: "rgba(239,68,68,0.6)" },
+  winter_skuf: { emoji: "🐻", gradient: "linear-gradient(145deg,#14532d,#22c55e 50%,#052e16)", glow: "rgba(34,197,94,0.5)" },
+  winter_snowboard: { emoji: "🏂", gradient: "linear-gradient(145deg,#0e7490,#22d3ee 50%,#083344)", glow: "rgba(34,211,238,0.5)" },
+  winter_swing: { emoji: "🌙", gradient: "linear-gradient(145deg,#1e3a8a,#60a5fa 50%,#1e1b4b)", glow: "rgba(96,165,250,0.5)" },
+  winter_king: { emoji: "👑", gradient: "linear-gradient(145deg,#0e7490,#67e8f9 50%,#083344)", glow: "rgba(103,232,249,0.5)" },
+  classic_incognito: { emoji: "🥷", gradient: "linear-gradient(145deg,#0e7490,#22d3ee 50%,#083344)", glow: "rgba(34,211,238,0.55)" },
+  classic_anon: { emoji: "🎭", gradient: "linear-gradient(145deg,#1e3a8a,#3b82f6 50%,#1e1b4b)", glow: "rgba(59,130,246,0.5)" },
+  classic_gta: { emoji: "🌴", gradient: "linear-gradient(145deg,#831843,#ec4899 50%,#500724)", glow: "rgba(236,72,153,0.5)" },
+  classic_ps: { emoji: "🎮", gradient: "linear-gradient(145deg,#581c87,#a855f7 50%,#3b0764)", glow: "rgba(168,85,247,0.5)" },
+  prem_diamond: { emoji: "💎", gradient: "linear-gradient(145deg,#0e7490,#22d3ee 50%,#083344)", glow: "rgba(34,211,238,0.6)" },
+  prem_royal: { emoji: "👑", gradient: "linear-gradient(145deg,#713f12,#eab308 50%,#422006)", glow: "rgba(234,179,8,0.6)" },
+  prem_mythic: { emoji: "✨", gradient: "linear-gradient(145deg,#581c87,#c084fc 50%,#3b0764)", glow: "rgba(192,132,252,0.6)" },
 };
 
 function costLabel(c: CaseListItem, lang: Lang): string {
@@ -45,9 +67,9 @@ function costLabel(c: CaseListItem, lang: Lang): string {
 }
 
 function caseImage(c: { id: string; imageUrl?: string | null }): string | null {
+  if (c.imageUrl) return c.imageUrl;
   const art = CASE_ART[c.id]?.image;
   if (art) return art;
-  if (c.imageUrl) return c.imageUrl;
   return null;
 }
 
@@ -168,6 +190,7 @@ export default function CasesGame({
   const [spinning, setSpinning] = useState(false);
   const [won, setWon] = useState<Reward | null>(null);
   const [filter, setFilter] = useState<"all" | "key" | "ton">("all");
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [strip, setStrip] = useState<Reward[]>([]);
   const [offset, setOffset] = useState(0);
   const [lightOn, setLightOn] = useState(false);
@@ -479,61 +502,86 @@ export default function CasesGame({
     );
   }
 
+  const SECTIONS: { id: string; titleRu: string; titleEn: string; match: (id: string) => boolean }[] = [
+    { id: "packs", titleRu: "ПАКИ С ГИФТАМИ", titleEn: "GIFT PACKS", match: (id) => id.startsWith("pack_") },
+    { id: "ny", titleRu: "Новогодний движ", titleEn: "New Year Rush", match: (id) => id.startsWith("ny_") },
+    { id: "winter", titleRu: "Зимушка", titleEn: "Winter Vibes", match: (id) => id.startsWith("winter_") },
+    { id: "classic", titleRu: "Классика", titleEn: "Classics", match: (id) => id.startsWith("classic_") },
+    { id: "prem", titleRu: "Премиум", titleEn: "Premium", match: (id) => id.startsWith("prem_") },
+    { id: "bosses", titleRu: "Боссы", titleEn: "Bosses", match: (id) => id.startsWith("boss_") },
+    { id: "ton", titleRu: "TON кейсы", titleEn: "TON Cases", match: (id) => id.startsWith("ton_") },
+  ];
+
+  const isNew = (id: string) => id.startsWith("pack_") || id.startsWith("ny_") || id.startsWith("winter_") || id.startsWith("classic_") || id.startsWith("prem_");
+
   return (
     <div style={pageStyle}>
       <style>{CASES_CSS}</style>
       <div className="cx-bg" />
       <div style={{ position: "relative", zIndex: 2 }}>
-        <div style={{ fontWeight: 900, fontSize: 22, color: "#F8FAFC", marginBottom: 12 }}>
-          {lang === "en" ? "Cases" : tr(lang, 'Кейсы')}
-        </div>
-
         {error && (
           <div style={errBox} onClick={() => setError(null)}>{error}</div>
         )}
 
-        <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
-          {(["all", "key", "ton"] as const).map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFilter(f)}
-              style={{
-                padding: "8px 14px",
-                borderRadius: 999,
-                border: filter === f ? "1px solid rgba(168,85,247,0.5)" : "1px solid rgba(255,255,255,0.1)",
-                background: filter === f ? "rgba(168,85,247,0.2)" : "rgba(255,255,255,0.04)",
-                color: filter === f ? "#e9d5ff" : "#94a3b8",
-                fontWeight: 700,
-                fontSize: 12,
-                cursor: "pointer",
-                fontFamily: "inherit",
-              }}
-            >
-              {f === "all" ? (lang === "en" ? "All" : tr(lang, 'Все')) : f === "key" ? (lang === "en" ? "Boss keys" : "Ключи боссов") : "TON / TX"}
-            </button>
-          ))}
-        </div>
-
-        <div className="cx-grid">
-          {visible.map((c) => {
-            const art = artFor(c.id);
-            const img = caseImage(c);
-            return (
-              <button
-                key={c.id}
-                type="button"
-                className="cx-card"
-                onClick={() => { haptic("light"); setSelected(c); setWon(null); setStrip([]); }}
-                style={{ background: art.gradient, boxShadow: `0 8px 24px ${art.glow}` }}
-              >
-                {img ? <img src={img} alt="" className="cx-card-img" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} /> : <span style={{ fontSize: 40 }}>{art.emoji}</span>}
-                <div className="cx-card-name">{lang === "en" ? (c.nameEn || c.nameRu) : (c.nameRu || c.nameEn)}</div>
-                <div className="cx-card-cost">{costLabel(c, lang)}</div>
-              </button>
-            );
-          })}
-        </div>
+        {SECTIONS.map((sec) => {
+          const items = visible.filter((c) => sec.match(c.id));
+          if (items.length === 0) return null;
+          const open = !collapsed[sec.id];
+          return (
+            <div key={sec.id} style={{ marginBottom: 18 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                <div style={{ fontWeight: 900, fontSize: 16, color: "#F8FAFC", letterSpacing: 0.3 }}>
+                  {lang === "en" ? sec.titleEn : sec.titleRu}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCollapsed((s) => ({ ...s, [sec.id]: !s[sec.id] }))}
+                  style={{ background: "transparent", border: 0, color: "#64748b", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 4 }}
+                >
+                  {open ? (lang === "en" ? "Hide" : "Свернуть") : (lang === "en" ? "Show" : "Развернуть")}
+                  <span style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 0.2s" }}>▲</span>
+                </button>
+              </div>
+              {open && (
+                <div className="cx-grid">
+                  {items.map((c) => {
+                    const art = artFor(c.id);
+                    const img = caseImage(c);
+                    const fresh = isNew(c.id);
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className="cx-card"
+                        onClick={() => { haptic("light"); setSelected(c); setWon(null); setStrip([]); }}
+                      >
+                        <div className="cx-card-art" style={{ background: art.gradient }}>
+                          {fresh && (
+                            <span style={{ position: "absolute", top: 8, right: 8, zIndex: 3, background: "#22c55e", color: "#fff", fontSize: 9, fontWeight: 800, padding: "3px 7px", borderRadius: 999 }}>
+                              {lang === "en" ? "NEW" : "Новинка"}
+                            </span>
+                          )}
+                          {img ? (
+                            <img src={img} alt="" className="cx-card-img" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                          ) : (
+                            <div className="cx-card-fallback"><span style={{ fontSize: 40 }}>{art.emoji}</span></div>
+                          )}
+                        </div>
+                        <div className="cx-card-name" style={{ textAlign: "center" }}>{lang === "en" ? (c.nameEn || c.nameRu) : (c.nameRu || c.nameEn)}</div>
+                        <div style={{ marginTop: 6, display: "flex", justifyContent: "center" }}>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 12px", borderRadius: 10, background: "rgba(30,41,59,0.9)", border: "1px solid rgba(255,255,255,0.08)", color: "#FDE68A", fontWeight: 800, fontSize: 13 }}>
+                            <span style={{ color: "#38bdf8" }}>◆</span>
+                            {c.costType === "ton" ? c.costValue : costLabel(c, lang)}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
 
         {visible.length === 0 && (
           <div style={{ textAlign: "center", color: "#64748b", padding: 40, fontSize: 13 }}>

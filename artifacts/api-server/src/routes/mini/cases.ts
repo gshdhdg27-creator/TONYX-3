@@ -246,16 +246,16 @@ function rw(cost: number): CaseRewardItem[] {
     [50, 0.9], [40, 1.1], [30, 1.4], [20, 1.8], [14, 2.5],
     [10, 3.5], [6, 5], [4, 8], [2, 12], [1, 20], [1, 35], [1, 50],
   ];
-  const ton = items.map(([w, m], i) => ({
-    id: `r${i + 1}`, type: "ton" as const, weight: w,
-    minAmount: r(cost * m), maxAmount: r(cost * m),
-    labelRu: `${r(cost * m)} TON`, labelEn: `${r(cost * m)} TON`,
-  }));
-  const nfts = NFT_POOL.slice(0, 4).map((nftId, i) => ({
-    id: `nft${i + 1}`, type: "nft_fragment" as const, weight: 3 + i,
-    nftId, labelRu: `Фрагмент NFT`, labelEn: `NFT Fragment`,
-  }));
-  return [...ton, ...nfts];
+  let nftIdx = 0;
+  return items.map(([w, m], i) => {
+    const amount = r(cost * m);
+    if (amount > 8) {
+      const nftId = NFT_POOL[nftIdx % NFT_POOL.length];
+      nftIdx++;
+      return { id: `r${i + 1}`, type: "nft_full" as const, weight: w, nftId, labelRu: "NFT", labelEn: "NFT" };
+    }
+    return { id: `r${i + 1}`, type: "ton" as const, weight: w, minAmount: amount, maxAmount: amount, labelRu: `${amount} TON`, labelEn: `${amount} TON` };
+  });
 }
 
 function packRw(cost: number): CaseRewardItem[] {
@@ -265,16 +265,16 @@ function packRw(cost: number): CaseRewardItem[] {
     [45, 0.3], [30, 0.45], [20, 0.6], [14, 0.85], [10, 1.2],
     [6, 1.8], [4, 2.5], [2, 4], [1, 6], [1, 10], [1, 18], [1, 30],
   ];
-  const ton = items.map(([w, m], i) => ({
-    id: `r${i + 1}`, type: "ton" as const, weight: w,
-    minAmount: r(cost * m), maxAmount: r(cost * m),
-    labelRu: `${r(cost * m)} TON`, labelEn: `${r(cost * m)} TON`,
-  }));
-  const nfts = NFT_POOL.map((nftId, i) => ({
-    id: `nft${i + 1}`, type: "nft_fragment" as const, weight: 2 + (i % 3),
-    nftId, labelRu: `Фрагмент NFT`, labelEn: `NFT Fragment`,
-  }));
-  return [...ton, ...nfts];
+  let nftIdx = 0;
+  return items.map(([w, m], i) => {
+    const amount = r(cost * m);
+    if (amount > 8) {
+      const nftId = NFT_POOL[nftIdx % NFT_POOL.length];
+      nftIdx++;
+      return { id: `r${i + 1}`, type: "nft_full" as const, weight: w, nftId, labelRu: "NFT", labelEn: "NFT" };
+    }
+    return { id: `r${i + 1}`, type: "ton" as const, weight: w, minAmount: amount, maxAmount: amount, labelRu: `${amount} TON`, labelEn: `${amount} TON` };
+  });
 }
 
 

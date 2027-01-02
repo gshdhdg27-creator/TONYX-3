@@ -34,34 +34,34 @@ export const CSS = `
 /* Mines: diamond ↔ bomb swap (matches reference video) */
 @keyframes minesGem {
   0%, 18% {
-    transform: translate(-8%, -12%) scale(1.15);
+    transform: translate(-6%, -18%) scale(1.18);
     opacity: 1;
     z-index: 3;
   }
   32%, 68% {
-    transform: translate(-28%, 28%) scale(0.72);
+    transform: translate(-30%, 6%) scale(0.72);
     opacity: 0.92;
     z-index: 2;
   }
   82%, 100% {
-    transform: translate(-8%, -12%) scale(1.15);
+    transform: translate(-6%, -18%) scale(1.18);
     opacity: 1;
     z-index: 3;
   }
 }
 @keyframes minesBomb {
   0%, 18% {
-    transform: translate(18%, 22%) scale(0.78);
+    transform: translate(16%, 8%) scale(0.78);
     opacity: 0.95;
     z-index: 2;
   }
   32%, 68% {
-    transform: translate(0%, -6%) scale(1.22);
+    transform: translate(0%, -16%) scale(1.22);
     opacity: 1;
     z-index: 3;
   }
   82%, 100% {
-    transform: translate(18%, 22%) scale(0.78);
+    transform: translate(16%, 8%) scale(0.78);
     opacity: 0.95;
     z-index: 2;
   }
@@ -170,8 +170,8 @@ export const CSS = `
 }
 .gc-mines-stage {
   position: absolute;
-  left: 50%; top: 42%;
-  width: 72%; height: 58%;
+  left: 50%; top: 28%;
+  width: 78%; height: 52%;
   transform: translate(-50%, -50%);
   display: flex;
   align-items: center;

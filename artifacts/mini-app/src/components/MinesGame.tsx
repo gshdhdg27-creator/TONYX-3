@@ -1,14 +1,13 @@
-import { useLang } from "@/lib/LanguageContext";
-import { tr } from "@/lib/tr";
 /**
  * Premium Mines — Stake-style 5×5
- * All cells show royal dog; after bet plays dance once (no video purple bg)
+ * All cells show royal dog. After bet and on cell open the real video plays once
+ * (black bg removed via blend). Click the same safe cell again to replay.
  */
 import { useState, useEffect, useRef, type CSSProperties } from "react";
 import { haptic, hapticNotify } from "@/lib/telegram";
 import { translations, type Lang } from "@/lib/i18n";
+import { tr } from "@/lib/tr";
 import CasinoBetBar, { MineCountSelector } from "@/components/CasinoBetBar";
-import { DOG_STATIC, DOG_DANCE } from "@/components/minesDogAssets";
 
 type Cell = "hidden" | "safe" | "mine";
 
@@ -28,6 +27,8 @@ const BET_PRESETS = [1, 2, 5, 10, 25, 50];
 const MIN_BET = 1;
 const GRID = 5;
 const LS_KEY = (tid: string) => `mines_active_${tid}`;
+const DOG_STATIC = "/mines/dog-static.png";
+const DOG_VIDEO = "/mines/dog-dance.mp4";
 
 function formatTon(v: number): string {
   const x = Math.round(v * 1000) / 1000;
@@ -68,15 +69,46 @@ function multSteps(safeOpened: number, mines: number, count = 7): number[] {
   return out.length ? out : [1];
 }
 
-/** Dog on cell: static photo; after bet CSS dance once (no purple bg) */
-function DogCell({ dance }: { dance: boolean }) {
+/** Static dog by default. When playKey increases — play the real video once, then back to static. */
+function DogCell({ playKey }: { playKey: number }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const lastKey = useRef(0);
+
+  useEffect(() => {
+    if (playKey <= 0 || playKey === lastKey.current) return;
+    lastKey.current = playKey;
+    setPlaying(true);
+    const v = videoRef.current;
+    if (v) {
+      v.currentTime = 0;
+      const p = v.play();
+      if (p && typeof p.catch === "function") p.catch(() => setPlaying(false));
+    }
+  }, [playKey]);
+
+  const onEnded = () => setPlaying(false);
+
   return (
-    <img
-      src={DOG_STATIC}
-      alt=""
-      draggable={false}
-      className={dance ? "mn-dog mn-dog-dance" : "mn-dog"}
-    />
+    <div className="mn-dog-wrap">
+      <img
+        src={DOG_STATIC}
+        alt=""
+        draggable={false}
+        className="mn-dog"
+        style={{ opacity: playing ? 0 : 1 }}
+      />
+      <video
+        ref={videoRef}
+        src={DOG_VIDEO}
+        muted
+        playsInline
+        preload="metadata"
+        onEnded={onEnded}
+        className="mn-dog mn-dog-video"
+        style={{ opacity: playing ? 1 : 0 }}
+      />
+    </div>
   );
 }
 
@@ -121,6 +153,8 @@ export default function MinesGame({
   const [flipKeys, setFlipKeys] = useState<Set<string>>(new Set());
   const [displayMult, setDisplayMult] = useState(1);
   const [introDance, setIntroDance] = useState(false);
+  const [introKey, setIntroKey] = useState(0);
+  const [cellKeys, setCellKeys] = useState<Record<string, number>>({});
   const resumeTried = useRef(false);
 
   const flash = (msg: string, type: "success" | "error" | "info" = "info") => {
@@ -202,6 +236,8 @@ export default function MinesGame({
       setDisplayMult(1);
       setFlipKeys(new Set());
       setBoomKey(null);
+      setCellKeys({});
+      setIntroKey((k) => k + 1);
       setIntroDance(true);
       window.setTimeout(() => setIntroDance(false), 2800);
       onBalanceChange();
@@ -244,6 +280,8 @@ export default function MinesGame({
       } else {
         setGame(g);
         setDisplayMult(Number(g.multiplier ?? d.multiplier) || 1);
+        // Play the dog video once on this safe cell
+        setCellKeys((prev) => ({ ...prev, [key]: (prev[key] || 0) + 1 }));
         haptic("light");
         if (won) {
           clearActiveLs();
@@ -357,12 +395,22 @@ export default function MinesGame({
               const cell = game?.revealed?.[row]?.[col] ?? "hidden";
               const isBoom = boomKey === key;
               const isFlip = flipKeys.has(key);
+              const isSafe = cell === "safe";
+              const canReplay = isSafe && !busy;
+              const playKey = (introDance && cell !== "mine" ? introKey : 0) + (cellKeys[key] || 0);
               return (
                 <button
                   key={key}
                   type="button"
-                  disabled={!isPlaying || cell !== "hidden" || busy || gemsLeft <= 0 || introDance}
-                  onClick={() => reveal(row, col)}
+                  disabled={(!isPlaying || cell === "mine" || busy || gemsLeft <= 0 || introDance) && !canReplay}
+                  onClick={() => {
+                    if (canReplay) {
+                      setCellKeys((prev) => ({ ...prev, [key]: (prev[key] || 0) + 1 }));
+                      haptic("light");
+                      return;
+                    }
+                    void reveal(row, col);
+                  }}
                   className={[
                     "mn-cell",
                     cell === "safe" ? "mn-safe" : "",
@@ -375,7 +423,7 @@ export default function MinesGame({
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  {cell === "mine" ? <MineIcon /> : <DogCell dance={cell === "hidden" && introDance} />}
+                  {cell === "mine" ? <MineIcon /> : <DogCell playKey={playKey} />}
                 </button>
               );
             }),
@@ -427,6 +475,8 @@ export default function MinesGame({
           setGame(null);
           clearActiveLs();
           setIntroDance(false);
+          setIntroKey(0);
+          setCellKeys({});
           haptic("light");
         }}
         busy={busy}
@@ -533,27 +583,28 @@ const CSS = `
     background: linear-gradient(160deg, #2563eb 0%, #1e40af 55%, #172554 100%);
   }
   .mn-dot { display: none; }
-  .mn-dog {
+  .mn-dog-wrap {
+    position: relative;
     width: 82%;
     height: 82%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mn-dog {
+    width: 100%;
+    height: 100%;
     object-fit: contain;
     pointer-events: none;
     user-select: none;
     filter: drop-shadow(0 3px 8px rgba(0,0,0,0.3));
+    transition: opacity 0.12s linear;
   }
-  .mn-dog-dance {
-    animation: mnDogDance 2.6s ease-in-out 1 both;
-  }
-  @keyframes mnDogDance {
-    0% { transform: translateY(10%) scale(0.88) rotate(-8deg); }
-    12% { transform: translateY(-12%) scale(1.1) rotate(6deg); }
-    24% { transform: translateY(5%) scale(0.97) rotate(-5deg); }
-    36% { transform: translateY(-10%) scale(1.08) rotate(5deg); }
-    48% { transform: translateY(4%) scale(1) rotate(-4deg); }
-    60% { transform: translateY(-7%) scale(1.05) rotate(3deg); }
-    72% { transform: translateY(3%) scale(1.01) rotate(-2deg); }
-    84% { transform: translateY(-3%) scale(1.02) rotate(1deg); }
-    100% { transform: translateY(0) scale(1) rotate(0deg); }
+  .mn-dog-video {
+    position: absolute;
+    inset: 0;
+    mix-blend-mode: screen;
+    filter: none;
   }
   .mn-flip { animation: mnFlip 0.45s cubic-bezier(0.34,1.4,0.64,1) both; }
   .mn-boom { animation: mnBoom 0.55s ease both; }

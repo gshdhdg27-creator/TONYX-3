@@ -237,32 +237,44 @@ async function ensureThemedCases() {
   }
 }
 
+const NFT_POOL = ["hypno_lollipop", "snoop_cigar", "electric_skull", "neko_helmet", "heroic_helmet", "moon_pendant", "royal_dogg"];
+
 function rw(cost: number): CaseRewardItem[] {
   const r = (n: number) => Math.round(n * 1000) / 1000;
   const items: [number, number][] = [
-    [220, 0.15], [180, 0.25], [140, 0.4], [100, 0.55], [80, 0.7],
-    [60, 0.9], [45, 1.1], [35, 1.4], [25, 1.8], [18, 2.5],
-    [12, 3.5], [8, 5], [5, 8], [3, 12], [2, 20], [1, 35], [1, 50],
+    [200, 0.15], [160, 0.25], [120, 0.4], [90, 0.55], [70, 0.7],
+    [50, 0.9], [40, 1.1], [30, 1.4], [20, 1.8], [14, 2.5],
+    [10, 3.5], [6, 5], [4, 8], [2, 12], [1, 20], [1, 35], [1, 50],
   ];
-  return items.map(([w, m], i) => ({
+  const ton = items.map(([w, m], i) => ({
     id: `r${i + 1}`, type: "ton" as const, weight: w,
     minAmount: r(cost * m), maxAmount: r(cost * m),
     labelRu: `${r(cost * m)} TON`, labelEn: `${r(cost * m)} TON`,
   }));
+  const nfts = NFT_POOL.slice(0, 4).map((nftId, i) => ({
+    id: `nft${i + 1}`, type: "nft_fragment" as const, weight: 3 + i,
+    nftId, labelRu: `Фрагмент NFT`, labelEn: `NFT Fragment`,
+  }));
+  return [...ton, ...nfts];
 }
 
 function packRw(cost: number): CaseRewardItem[] {
   const r = (n: number) => Math.round(n * 1000) / 1000;
   const items: [number, number][] = [
-    [280, 0.04], [200, 0.06], [150, 0.1], [100, 0.15], [70, 0.22],
-    [50, 0.3], [35, 0.45], [25, 0.6], [18, 0.85], [12, 1.2],
-    [8, 1.8], [5, 2.5], [3, 4], [2, 6], [1, 10], [1, 18], [1, 30],
+    [250, 0.04], [180, 0.06], [130, 0.1], [90, 0.15], [60, 0.22],
+    [45, 0.3], [30, 0.45], [20, 0.6], [14, 0.85], [10, 1.2],
+    [6, 1.8], [4, 2.5], [2, 4], [1, 6], [1, 10], [1, 18], [1, 30],
   ];
-  return items.map(([w, m], i) => ({
+  const ton = items.map(([w, m], i) => ({
     id: `r${i + 1}`, type: "ton" as const, weight: w,
     minAmount: r(cost * m), maxAmount: r(cost * m),
     labelRu: `${r(cost * m)} TON`, labelEn: `${r(cost * m)} TON`,
   }));
+  const nfts = NFT_POOL.map((nftId, i) => ({
+    id: `nft${i + 1}`, type: "nft_fragment" as const, weight: 2 + (i % 3),
+    nftId, labelRu: `Фрагмент NFT`, labelEn: `NFT Fragment`,
+  }));
+  return [...ton, ...nfts];
 }
 
 

@@ -242,6 +242,27 @@ export default function HomeScreen() {
                 </button>
               )}
             </div>
+            <button
+              className="btn"
+              style={{
+                marginTop: 8,
+                width: "100%",
+                background: "linear-gradient(135deg, #7c3aed, #4c1d95)",
+                color: "#fff",
+                fontWeight: 800,
+                fontSize: 13,
+                borderRadius: 12,
+                padding: "11px 0",
+                boxShadow: "0 2px 12px rgba(124,58,237,0.35)",
+              }}
+              onClick={() => {
+                sessionStorage.setItem("tonyx-open", "cards");
+                window.dispatchEvent(new Event("tonyx-open"));
+                setView("hero-shop");
+              }}
+            >
+              🃏 {lang === "ru" ? "Карточки" : "Cards"}
+            </button>
           </div>
         )}
       </div>

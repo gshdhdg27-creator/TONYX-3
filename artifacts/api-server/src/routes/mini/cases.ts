@@ -204,11 +204,11 @@ async function ensureThemedCases() {
     imageUrl: string; enabled: boolean; sortOrder: number; rewards: CaseRewardItem[];
   }> = [
     // Паки с гифтами
-    { id: "pack_standard", nameRu: "Стандартный", nameEn: "Standard", costType: "ton", costValue: "1", imageUrl: "/cases/pack_standard.jpg", enabled: true, sortOrder: 100, rewards: rw(1) },
-    { id: "pack_valuable", nameRu: "Ценный", nameEn: "Valuable", costType: "ton", costValue: "5", imageUrl: "/cases/pack_valuable.jpg", enabled: true, sortOrder: 101, rewards: rw(5) },
-    { id: "pack_rare", nameRu: "Редкий", nameEn: "Rare", costType: "ton", costValue: "10", imageUrl: "/cases/pack_rare.jpg", enabled: true, sortOrder: 102, rewards: rw(10) },
-    { id: "pack_epic", nameRu: "Эпический", nameEn: "Epic", costType: "ton", costValue: "25", imageUrl: "/cases/pack_epic.jpg", enabled: true, sortOrder: 103, rewards: rw(25) },
-    { id: "pack_legend", nameRu: "Легендарный", nameEn: "Legendary", costType: "ton", costValue: "50", imageUrl: "/cases/pack_legend.jpg", enabled: true, sortOrder: 104, rewards: rw(50) },
+    { id: "pack_standard", nameRu: "Стандартный", nameEn: "Standard", costType: "ton", costValue: "1", imageUrl: "/cases/pack_standard.jpg", enabled: true, sortOrder: 100, rewards: packRw(1) },
+    { id: "pack_valuable", nameRu: "Ценный", nameEn: "Valuable", costType: "ton", costValue: "5", imageUrl: "/cases/pack_valuable.jpg", enabled: true, sortOrder: 101, rewards: packRw(5) },
+    { id: "pack_rare", nameRu: "Редкий", nameEn: "Rare", costType: "ton", costValue: "10", imageUrl: "/cases/pack_rare.jpg", enabled: true, sortOrder: 102, rewards: packRw(10) },
+    { id: "pack_epic", nameRu: "Эпический", nameEn: "Epic", costType: "ton", costValue: "25", imageUrl: "/cases/pack_epic.jpg", enabled: true, sortOrder: 103, rewards: packRw(25) },
+    { id: "pack_legend", nameRu: "Легендарный", nameEn: "Legendary", costType: "ton", costValue: "50", imageUrl: "/cases/pack_legend.jpg", enabled: true, sortOrder: 104, rewards: packRw(50) },
     // Новогодний движ
     { id: "ny_wonder", nameRu: "Новогоднее чудо", nameEn: "New Year Wonder", costType: "ton", costValue: "0.1", imageUrl: "/cases/ny_wonder.jpg", enabled: true, sortOrder: 110, rewards: rw(0.1) },
     { id: "ny_tree", nameRu: "Ёлки-палки", nameEn: "Tree Trouble", costType: "ton", costValue: "0.5", imageUrl: "/cases/ny_tree.jpg", enabled: true, sortOrder: 111, rewards: rw(0.5) },
@@ -249,6 +249,17 @@ function rw(cost: number): CaseRewardItem[] {
   ];
 }
 
+function packRw(cost: number): CaseRewardItem[] {
+  const r = (n: number) => Math.round(n * 1000) / 1000;
+  return [
+    { id: "r1", type: "ton", weight: 48, minAmount: r(cost * 0.08), maxAmount: r(cost * 0.08), labelRu: `${r(cost * 0.08)} TON`, labelEn: `${r(cost * 0.08)} TON` },
+    { id: "r2", type: "ton", weight: 28, minAmount: r(cost * 0.15), maxAmount: r(cost * 0.15), labelRu: `${r(cost * 0.15)} TON`, labelEn: `${r(cost * 0.15)} TON` },
+    { id: "r3", type: "ton", weight: 14, minAmount: r(cost * 0.3), maxAmount: r(cost * 0.3), labelRu: `${r(cost * 0.3)} TON`, labelEn: `${r(cost * 0.3)} TON` },
+    { id: "r4", type: "ton", weight: 7, minAmount: r(cost * 0.6), maxAmount: r(cost * 0.6), labelRu: `${r(cost * 0.6)} TON`, labelEn: `${r(cost * 0.6)} TON` },
+    { id: "r5", type: "ton", weight: 2, minAmount: r(cost * 1.2), maxAmount: r(cost * 1.2), labelRu: `${r(cost * 1.2)} TON`, labelEn: `${r(cost * 1.2)} TON` },
+    { id: "r6", type: "ton", weight: 1, minAmount: r(cost * 3), maxAmount: r(cost * 3), labelRu: `${r(cost * 3)} TON`, labelEn: `${r(cost * 3)} TON` },
+  ];
+}
 
 const PACK_PRICES: Record<string, string> = {
   pack_standard: "1",
@@ -262,7 +273,7 @@ async function syncPackPrices() {
   for (const [id, price] of Object.entries(PACK_PRICES)) {
     await db
       .update(miniCasesConfigTable)
-      .set({ costValue: price, rewards: rw(Number(price)), updatedAt: new Date() })
+      .set({ costValue: price, rewards: packRw(Number(price)), updatedAt: new Date() })
       .where(eq(miniCasesConfigTable.id, id));
   }
 }

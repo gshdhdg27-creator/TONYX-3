@@ -162,9 +162,10 @@ function buildStrip(win: Reward, pool: CaseRewardPreview[]): Reward[] {
 }
 
 function cs2EaseFixed(t: number): number {
-  const c1 = 1 - Math.pow(1 - t, 2.8);
-  const c2 = 1 - Math.pow(1 - t, 5.5);
-  const w = t * t;
+  // Fast start, long smooth deceleration
+  const c1 = 1 - Math.pow(1 - t, 2.2);
+  const c2 = 1 - Math.pow(1 - t, 7.5);
+  const w = Math.pow(t, 1.6);
   return c1 * (1 - w) + c2 * w;
 }
 
@@ -313,9 +314,10 @@ export default function CasesGame({
         const box = stripRef.current;
         const viewW = box?.clientWidth ?? 320;
         const step = ITEM_W + ITEM_GAP;
-        const jitter = (Math.random() - 0.5) * (ITEM_W * 0.55);
-        const target = WIN_INDEX * step + ITEM_W / 2 - viewW / 2 + jitter;
-        const duration = 7200;
+        // Stop anywhere within the winning cell: near left edge, center, or right edge
+        const cellOffset = (Math.random() - 0.5) * (ITEM_W * 0.82);
+        const target = WIN_INDEX * step + ITEM_W / 2 - viewW / 2 + cellOffset;
+        const duration = 11500;
         const start = performance.now();
         let lastTick = -1;
 

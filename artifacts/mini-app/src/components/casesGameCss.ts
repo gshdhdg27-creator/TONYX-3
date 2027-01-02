@@ -80,33 +80,41 @@ export const CASES_CSS = `
   }
 
   .cx-strip {
-    position: relative; height: 140px; margin: 10px 0 6px; overflow: hidden;
-    border-radius: 16px; border: 1px solid rgba(255,255,255,0.08);
-    background: linear-gradient(180deg, rgba(15,23,42,0.95), rgba(2,6,23,0.98));
+    position: relative; height: 156px; margin: 12px 0 8px; overflow: hidden;
+    border-radius: 20px; border: 1px solid rgba(255,255,255,0.1);
+    background: linear-gradient(180deg, #0c1222 0%, #060a14 100%);
+    box-shadow: inset 0 0 40px rgba(0,0,0,0.5), 0 4px 24px rgba(0,0,0,0.4);
   }
-  .cx-strip-lit { box-shadow: 0 0 0 1px rgba(167,139,250,0.25), 0 0 40px rgba(124,58,237,0.15); }
+  .cx-strip::before, .cx-strip::after {
+    content: ""; position: absolute; top: 0; bottom: 0; width: 48px; z-index: 6; pointer-events: none;
+  }
+  .cx-strip::before { left: 0; background: linear-gradient(90deg, #060a14, transparent); }
+  .cx-strip::after { right: 0; background: linear-gradient(270deg, #060a14, transparent); }
+  .cx-strip-lit { box-shadow: inset 0 0 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(251,191,36,0.3), 0 0 32px rgba(251,191,36,0.12); }
   .cx-strip-spinning { }
   .cx-strip-done { }
   .cx-pointer {
-    position: absolute; left: 50%; z-index: 5; width: 0; height: 0;
-    border-left: 8px solid transparent; border-right: 8px solid transparent;
+    position: absolute; left: 50%; z-index: 7; width: 0; height: 0;
+    border-left: 10px solid transparent; border-right: 10px solid transparent;
     transform: translateX(-50%);
-    opacity: 0.35; transition: opacity 0.25s;
+    opacity: 0.5; transition: opacity 0.3s;
+    filter: drop-shadow(0 0 6px rgba(251,191,36,0.6));
   }
-  .cx-pointer-top { top: 0; border-top: 10px solid #fbbf24; }
-  .cx-pointer-bot { bottom: 0; border-bottom: 10px solid #fbbf24; }
+  .cx-pointer-top { top: -1px; border-top: 12px solid #fbbf24; }
+  .cx-pointer-bot { bottom: -1px; border-bottom: 12px solid #fbbf24; }
   .cx-pointer-on { opacity: 1; }
   .cx-marker {
-    position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; z-index: 4;
-    background: linear-gradient(180deg, transparent, rgba(251,191,36,0.85), transparent);
-    transform: translateX(-50%); opacity: 0.25; transition: opacity 0.25s;
+    position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; z-index: 5;
+    background: linear-gradient(180deg, #fbbf24, rgba(251,191,36,0.6) 20%, rgba(251,191,36,0.6) 80%, #fbbf24);
+    transform: translateX(-50%); opacity: 0.4; transition: opacity 0.3s;
+    box-shadow: 0 0 12px rgba(251,191,36,0.5);
   }
   .cx-marker-on { opacity: 1; }
   .cx-beam {
-    position: absolute; left: 50%; top: 0; bottom: 0; width: 48px; z-index: 3;
+    position: absolute; left: 50%; top: 0; bottom: 0; width: 60px; z-index: 3;
     transform: translateX(-50%);
-    background: linear-gradient(90deg, transparent, rgba(251,191,36,0.08), transparent);
-    opacity: 0; transition: opacity 0.3s; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(251,191,36,0.12), transparent);
+    opacity: 0; transition: opacity 0.4s; pointer-events: none;
   }
   .cx-beam-on { opacity: 1; }
   .cx-strip-track {
@@ -114,10 +122,12 @@ export const CASES_CSS = `
     will-change: transform;
   }
   .cx-strip-item {
-    flex: 0 0 108px; width: 108px; height: 120px; border-radius: 12px;
-    background: rgba(15,23,42,0.9); border: 1px solid rgba(255,255,255,0.06);
+    flex: 0 0 108px; width: 108px; height: 132px; border-radius: 14px;
+    background: linear-gradient(180deg, rgba(30,41,59,0.95), rgba(15,23,42,0.98));
+    border: 1px solid rgba(255,255,255,0.08);
     display: flex; flex-direction: column; overflow: hidden;
-    transition: transform 0.2s, opacity 0.25s, box-shadow 0.25s;
+    transition: transform 0.3s, opacity 0.3s, box-shadow 0.3s;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
   }
   .cx-strip-body {
     flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
@@ -142,26 +152,39 @@ export const CASES_CSS = `
   .cx-rarity-red { border-color: rgba(248,113,113,0.45); }
   .cx-rarity-gold { border-color: rgba(251,191,36,0.5); box-shadow: 0 0 16px rgba(251,191,36,0.15); }
   .cx-strip-win {
-    transform: scale(1.06);
-    box-shadow: 0 0 0 2px rgba(251,191,36,0.7), 0 0 28px rgba(251,191,36,0.35);
+    transform: scale(1.08);
+    box-shadow: 0 0 0 3px rgba(251,191,36,0.9), 0 0 40px rgba(251,191,36,0.5), inset 0 0 20px rgba(251,191,36,0.1);
     z-index: 2;
+    animation: cx-win-pulse 0.6s ease-out;
+  }
+  @keyframes cx-win-pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.12); }
+    100% { transform: scale(1.08); }
   }
   .cx-strip-dim { opacity: 0.35; filter: grayscale(0.4); }
 
   .cx-win {
-    position: relative; margin: 10px auto 0; max-width: 280px; padding: 18px 16px 14px;
-    border-radius: 18px; overflow: hidden;
-    background: rgba(15,23,42,0.92); border: 1px solid rgba(255,255,255,0.1);
+    position: relative; margin: 14px auto 0; max-width: 300px; padding: 22px 18px 16px;
+    border-radius: 22px; overflow: hidden;
+    background: linear-gradient(180deg, rgba(30,41,59,0.95), rgba(15,23,42,0.98));
+    border: 1px solid rgba(251,191,36,0.25);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4), 0 0 24px rgba(251,191,36,0.1);
     text-align: center;
+    animation: cx-win-appear 0.4s ease-out;
+  }
+  @keyframes cx-win-appear {
+    from { opacity: 0; transform: translateY(10px) scale(0.95); }
+    to { opacity: 1; transform: none; }
   }
   .cx-win-glow {
-    position: absolute; inset: -30%; filter: blur(40px); opacity: 0.4; pointer-events: none;
-    background: radial-gradient(circle, rgba(251,191,36,0.5), transparent 60%);
+    position: absolute; inset: -40%; filter: blur(50px); opacity: 0.5; pointer-events: none;
+    background: radial-gradient(circle, rgba(251,191,36,0.4), transparent 55%);
   }
-  .cx-win-img { position: relative; width: 88px; height: 88px; object-fit: cover; border-radius: 50%; }
-  .cx-win-img.cx-nft { border-radius: 16px; object-fit: contain; }
-  .cx-win-title { position: relative; margin-top: 8px; font-weight: 900; font-size: 18px; color: #fff; }
-  .cx-win-price { position: relative; margin-top: 4px; font-size: 13px; font-weight: 700; color: #fde68a; }
+  .cx-win-img { position: relative; width: 96px; height: 96px; object-fit: cover; border-radius: 50%; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.4)); }
+  .cx-win-img.cx-nft { border-radius: 18px; object-fit: contain; }
+  .cx-win-title { position: relative; margin-top: 10px; font-weight: 900; font-size: 20px; color: #fff; }
+  .cx-win-price { position: relative; margin-top: 6px; font-size: 14px; font-weight: 800; color: #fde68a; }
   .cx-win-sub { position: relative; margin-top: 4px; font-size: 12px; color: #a78bfa; font-weight: 600; }
 
   .cx-open {

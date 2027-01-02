@@ -239,26 +239,47 @@ async function ensureThemedCases() {
 
 function rw(cost: number): CaseRewardItem[] {
   const r = (n: number) => Math.round(n * 1000) / 1000;
-  return [
-    { id: "r1", type: "ton", weight: 32, minAmount: r(cost * 0.3), maxAmount: r(cost * 0.3), labelRu: `${r(cost * 0.3)} TON`, labelEn: `${r(cost * 0.3)} TON` },
-    { id: "r2", type: "ton", weight: 26, minAmount: r(cost * 0.5), maxAmount: r(cost * 0.5), labelRu: `${r(cost * 0.5)} TON`, labelEn: `${r(cost * 0.5)} TON` },
-    { id: "r3", type: "ton", weight: 18, minAmount: r(cost * 0.8), maxAmount: r(cost * 0.8), labelRu: `${r(cost * 0.8)} TON`, labelEn: `${r(cost * 0.8)} TON` },
-    { id: "r4", type: "ton", weight: 12, minAmount: r(cost * 1.2), maxAmount: r(cost * 1.2), labelRu: `${r(cost * 1.2)} TON`, labelEn: `${r(cost * 1.2)} TON` },
-    { id: "r5", type: "ton", weight: 7, minAmount: r(cost * 2.5), maxAmount: r(cost * 2.5), labelRu: `${r(cost * 2.5)} TON`, labelEn: `${r(cost * 2.5)} TON` },
-    { id: "r6", type: "tonyx", weight: 5, minAmount: Math.round(cost * 100), maxAmount: Math.round(cost * 100), labelRu: `${Math.round(cost * 100)} TONYX`, labelEn: `${Math.round(cost * 100)} TONYX` },
+  const items: [number, number][] = [
+    [220, 0.15], [180, 0.25], [140, 0.4], [100, 0.55], [80, 0.7],
+    [60, 0.9], [45, 1.1], [35, 1.4], [25, 1.8], [18, 2.5],
+    [12, 3.5], [8, 5], [5, 8], [3, 12], [2, 20], [1, 35], [1, 50],
   ];
+  return items.map(([w, m], i) => ({
+    id: `r${i + 1}`, type: "ton" as const, weight: w,
+    minAmount: r(cost * m), maxAmount: r(cost * m),
+    labelRu: `${r(cost * m)} TON`, labelEn: `${r(cost * m)} TON`,
+  }));
 }
 
 function packRw(cost: number): CaseRewardItem[] {
   const r = (n: number) => Math.round(n * 1000) / 1000;
-  return [
-    { id: "r1", type: "ton", weight: 48, minAmount: r(cost * 0.08), maxAmount: r(cost * 0.08), labelRu: `${r(cost * 0.08)} TON`, labelEn: `${r(cost * 0.08)} TON` },
-    { id: "r2", type: "ton", weight: 28, minAmount: r(cost * 0.15), maxAmount: r(cost * 0.15), labelRu: `${r(cost * 0.15)} TON`, labelEn: `${r(cost * 0.15)} TON` },
-    { id: "r3", type: "ton", weight: 14, minAmount: r(cost * 0.3), maxAmount: r(cost * 0.3), labelRu: `${r(cost * 0.3)} TON`, labelEn: `${r(cost * 0.3)} TON` },
-    { id: "r4", type: "ton", weight: 7, minAmount: r(cost * 0.6), maxAmount: r(cost * 0.6), labelRu: `${r(cost * 0.6)} TON`, labelEn: `${r(cost * 0.6)} TON` },
-    { id: "r5", type: "ton", weight: 2, minAmount: r(cost * 1.2), maxAmount: r(cost * 1.2), labelRu: `${r(cost * 1.2)} TON`, labelEn: `${r(cost * 1.2)} TON` },
-    { id: "r6", type: "ton", weight: 1, minAmount: r(cost * 3), maxAmount: r(cost * 3), labelRu: `${r(cost * 3)} TON`, labelEn: `${r(cost * 3)} TON` },
+  const items: [number, number][] = [
+    [280, 0.04], [200, 0.06], [150, 0.1], [100, 0.15], [70, 0.22],
+    [50, 0.3], [35, 0.45], [25, 0.6], [18, 0.85], [12, 1.2],
+    [8, 1.8], [5, 2.5], [3, 4], [2, 6], [1, 10], [1, 18], [1, 30],
   ];
+  return items.map(([w, m], i) => ({
+    id: `r${i + 1}`, type: "ton" as const, weight: w,
+    minAmount: r(cost * m), maxAmount: r(cost * m),
+    labelRu: `${r(cost * m)} TON`, labelEn: `${r(cost * m)} TON`,
+  }));
+}
+
+
+const THEMED_COSTS: Record<string, number> = {
+  ny_wonder: 0.1, ny_tree: 0.5, ny_snow: 1, ny_tube: 2, ny_midnight: 5, ny_goat: 20,
+  winter_skuf: 0.3, winter_snowboard: 2, winter_swing: 4, winter_king: 8,
+  classic_incognito: 2.5, classic_anon: 6, classic_gta: 3.5, classic_ps: 10,
+  prem_diamond: 25, prem_royal: 50, prem_mythic: 100,
+};
+
+async function syncThemedRewards() {
+  for (const [id, cost] of Object.entries(THEMED_COSTS)) {
+    await db
+      .update(miniCasesConfigTable)
+      .set({ rewards: rw(cost), updatedAt: new Date() })
+      .where(eq(miniCasesConfigTable.id, id));
+  }
 }
 
 const PACK_PRICES: Record<string, string> = {
@@ -283,6 +304,7 @@ async function loadCasesFromDb() {
   try { await ensureTonCases(); } catch (e) { console.error("[cases] ensureTonCases", e); }
   try { await ensureThemedCases(); } catch (e) { console.error("[cases] ensureThemedCases", e); }
   try { await syncPackPrices(); } catch (e) { console.error("[cases] syncPackPrices", e); }
+  try { await syncThemedRewards(); } catch (e) { console.error("[cases] syncThemedRewards", e); }
   return db
     .select()
     .from(miniCasesConfigTable)

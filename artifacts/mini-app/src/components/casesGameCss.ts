@@ -195,6 +195,9 @@ export const CASES_CSS = `
   .cx-rewards {
     display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
   }
+  .cx-drops {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  }
   .cx-drop {
     border-radius: 14px; padding: 10px; text-align: center;
     background: rgba(15,23,42,0.75); border: 1px solid rgba(255,255,255,0.07);

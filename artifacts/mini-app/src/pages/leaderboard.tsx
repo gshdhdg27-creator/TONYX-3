@@ -53,6 +53,7 @@ export default function LeaderboardPage() {
       color: "#f1f5f9",
       paddingBottom: 100,
     }}>
+      {/* Banner */}
       <div style={{
         padding: "72px 16px 8px",
         textAlign: "center",
@@ -65,6 +66,7 @@ export default function LeaderboardPage() {
           WebkitBackgroundClip: "text",
           WebkitTextFillColor: "transparent",
           lineHeight: 1.05,
+          textShadow: "0 4px 24px rgba(34,211,238,0.35)",
         }}>
           TONYX<br />Top
         </div>
@@ -76,6 +78,7 @@ export default function LeaderboardPage() {
         </div>
       </div>
 
+      {/* Tabs */}
       <div style={{
         display: "flex",
         gap: 8,
@@ -127,6 +130,7 @@ export default function LeaderboardPage() {
             <div style={{ textAlign: "center", color: "#64748b", padding: 40 }}>Пока нет данных</div>
           ) : (
             <div style={{ padding: "0 12px", display: "flex", flexDirection: "column", gap: 6 }}>
+              {/* Top 3 big */}
               {entries.slice(0, 3).length > 0 && (
                 <div style={{
                   display: "flex",
@@ -166,6 +170,7 @@ export default function LeaderboardPage() {
                 </div>
               )}
 
+              {/* My rank */}
               {(me || myRank) && (
                 <div style={{
                   display: "flex",
@@ -197,6 +202,7 @@ export default function LeaderboardPage() {
                 </div>
               )}
 
+              {/* Rest of list */}
               {entries.map((e) => {
                 const isMe = e.telegramId === telegramId;
                 if (isMe && e.rank <= 3) return null;
@@ -283,6 +289,7 @@ export default function LeaderboardPage() {
         </div>
       )}
 
+      {/* Bottom buttons */}
       <div style={{
         position: "fixed",
         bottom: "calc(84px + env(safe-area-inset-bottom, 0px))",

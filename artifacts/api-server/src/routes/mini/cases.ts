@@ -204,11 +204,11 @@ async function ensureThemedCases() {
     imageUrl: string; enabled: boolean; sortOrder: number; rewards: CaseRewardItem[];
   }> = [
     // Паки с гифтами
-    { id: "pack_standard", nameRu: "Стандартный", nameEn: "Standard", costType: "ton", costValue: "0.5", imageUrl: "/cases/pack_standard.jpg", enabled: true, sortOrder: 100, rewards: rw(0.5) },
-    { id: "pack_valuable", nameRu: "Ценный", nameEn: "Valuable", costType: "ton", costValue: "1.5", imageUrl: "/cases/pack_valuable.jpg", enabled: true, sortOrder: 101, rewards: rw(1.5) },
-    { id: "pack_rare", nameRu: "Редкий", nameEn: "Rare", costType: "ton", costValue: "3", imageUrl: "/cases/pack_rare.jpg", enabled: true, sortOrder: 102, rewards: rw(3) },
-    { id: "pack_epic", nameRu: "Эпический", nameEn: "Epic", costType: "ton", costValue: "7", imageUrl: "/cases/pack_epic.jpg", enabled: true, sortOrder: 103, rewards: rw(7) },
-    { id: "pack_legend", nameRu: "Легендарный", nameEn: "Legendary", costType: "ton", costValue: "15", imageUrl: "/cases/pack_legend.jpg", enabled: true, sortOrder: 104, rewards: rw(15) },
+    { id: "pack_standard", nameRu: "Стандартный", nameEn: "Standard", costType: "ton", costValue: "1", imageUrl: "/cases/pack_standard.jpg", enabled: true, sortOrder: 100, rewards: rw(1) },
+    { id: "pack_valuable", nameRu: "Ценный", nameEn: "Valuable", costType: "ton", costValue: "5", imageUrl: "/cases/pack_valuable.jpg", enabled: true, sortOrder: 101, rewards: rw(5) },
+    { id: "pack_rare", nameRu: "Редкий", nameEn: "Rare", costType: "ton", costValue: "10", imageUrl: "/cases/pack_rare.jpg", enabled: true, sortOrder: 102, rewards: rw(10) },
+    { id: "pack_epic", nameRu: "Эпический", nameEn: "Epic", costType: "ton", costValue: "25", imageUrl: "/cases/pack_epic.jpg", enabled: true, sortOrder: 103, rewards: rw(25) },
+    { id: "pack_legend", nameRu: "Легендарный", nameEn: "Legendary", costType: "ton", costValue: "50", imageUrl: "/cases/pack_legend.jpg", enabled: true, sortOrder: 104, rewards: rw(50) },
     // Новогодний движ
     { id: "ny_wonder", nameRu: "Новогоднее чудо", nameEn: "New Year Wonder", costType: "ton", costValue: "0.1", imageUrl: "/cases/ny_wonder.jpg", enabled: true, sortOrder: 110, rewards: rw(0.1) },
     { id: "ny_tree", nameRu: "Ёлки-палки", nameEn: "Tree Trouble", costType: "ton", costValue: "0.5", imageUrl: "/cases/ny_tree.jpg", enabled: true, sortOrder: 111, rewards: rw(0.5) },
@@ -249,10 +249,29 @@ function rw(cost: number): CaseRewardItem[] {
   ];
 }
 
+
+const PACK_PRICES: Record<string, string> = {
+  pack_standard: "1",
+  pack_valuable: "5",
+  pack_rare: "10",
+  pack_epic: "25",
+  pack_legend: "50",
+};
+
+async function syncPackPrices() {
+  for (const [id, price] of Object.entries(PACK_PRICES)) {
+    await db
+      .update(miniCasesConfigTable)
+      .set({ costValue: price, rewards: rw(Number(price)), updatedAt: new Date() })
+      .where(eq(miniCasesConfigTable.id, id));
+  }
+}
+
 async function loadCasesFromDb() {
   try { await ensureBossCases(); } catch (e) { console.error("[cases] ensureBossCases", e); }
   try { await ensureTonCases(); } catch (e) { console.error("[cases] ensureTonCases", e); }
   try { await ensureThemedCases(); } catch (e) { console.error("[cases] ensureThemedCases", e); }
+  try { await syncPackPrices(); } catch (e) { console.error("[cases] syncPackPrices", e); }
   return db
     .select()
     .from(miniCasesConfigTable)
@@ -441,7 +460,11 @@ router.post("/open", async (req: Request, res: Response) => {
     }
 
     const rewardsPool = (cfg.rewards ?? []) as CaseRewardItem[];
-    const picked = pickReward(rewardsPool);
+    const isPack = caseId.startsWith("pack_");
+    const rewardCount = isPack ? 3 : 1;
+    const pickedList: Array<CaseRewardItem & { amount?: number; pieceIndex?: number }> = [];
+    for (let i = 0; i < rewardCount; i++) pickedList.push(pickReward(rewardsPool));
+    const picked = pickedList[0];
 
     let rewardPayload: Record<string, unknown> = {
       type: picked.type,
@@ -474,33 +497,44 @@ router.post("/open", async (req: Request, res: Response) => {
     const fragments = { ...(nftRow.fragments ?? {}) };
     const assembled = [...(nftRow.assembled ?? [])];
 
-    if (picked.type === "ton" && picked.amount) {
-      newTon = Math.round((newTon + picked.amount) * 1e8) / 1e8;
-    } else if (picked.type === "tonyx" && picked.amount) {
-      newTonyx += Math.floor(picked.amount);
-    } else if (picked.type === "nft_fragment" && picked.nftId) {
-      const nftId = picked.nftId;
-      const col = collections[nftId] ?? { pieces: emptyPieces(9), claimed: 0 };
-      const pieces = [...col.pieces];
-      while (pieces.length < 9) pieces.push(0);
-      let idx = pieces.findIndex((p) => p < 1);
-      if (idx < 0) idx = 8;
-      pieces[idx] = 1;
-      collections[nftId] = { pieces, claimed: col.claimed };
-      fragments[nftId] = pieces.filter((p) => p >= 1).length;
-      rewardPayload = { ...rewardPayload, pieceIndex: idx, piecesOwned: fragments[nftId], pieceLabel: `${idx + 1}/9` };
-    } else if (picked.type === "nft_full" && picked.nftId) {
-      const nftId = picked.nftId;
-      await db.insert(miniUserInventoryTable).values({
-        telegramId,
-        itemType: "nft_full",
-        itemId: nftId,
-        quantity: 1,
-        meta: { source: "case", caseId },
-      });
-      if (!assembled.includes(nftId)) assembled.push(nftId);
-      rewardPayload = { ...rewardPayload, toInventory: true };
+    const allPayloads: Array<Record<string, unknown>> = [];
+    for (const p of pickedList) {
+      let payload: Record<string, unknown> = {
+        type: p.type,
+        amount: p.amount ?? null,
+        nftId: p.nftId ?? null,
+        pieceIndex: p.pieceIndex ?? null,
+      };
+      if (p.type === "ton" && p.amount) {
+        newTon = Math.round((newTon + p.amount) * 1e8) / 1e8;
+      } else if (p.type === "tonyx" && p.amount) {
+        newTonyx += Math.floor(p.amount);
+      } else if (p.type === "nft_fragment" && p.nftId) {
+        const nftId = p.nftId;
+        const col = collections[nftId] ?? { pieces: emptyPieces(9), claimed: 0 };
+        const pieces = [...col.pieces];
+        while (pieces.length < 9) pieces.push(0);
+        let idx = pieces.findIndex((x) => x < 1);
+        if (idx < 0) idx = 8;
+        pieces[idx] = 1;
+        collections[nftId] = { pieces, claimed: col.claimed };
+        fragments[nftId] = pieces.filter((x) => x >= 1).length;
+        payload = { ...payload, pieceIndex: idx, piecesOwned: fragments[nftId], pieceLabel: `${idx + 1}/9` };
+      } else if (p.type === "nft_full" && p.nftId) {
+        const nftId = p.nftId;
+        await db.insert(miniUserInventoryTable).values({
+          telegramId,
+          itemType: "nft_full",
+          itemId: nftId,
+          quantity: 1,
+          meta: { source: "case", caseId },
+        });
+        if (!assembled.includes(nftId)) assembled.push(nftId);
+        payload = { ...payload, toInventory: true };
+      }
+      allPayloads.push(payload);
     }
+    rewardPayload = allPayloads[0];
 
     await Promise.all([
       db
@@ -525,7 +559,7 @@ router.post("/open", async (req: Request, res: Response) => {
         caseId,
         costType: cfg.costType,
         costAmount: costAmount != null ? String(costAmount) : null,
-        rewards: rewardPayload,
+        rewards: allPayloads.length > 1 ? allPayloads : rewardPayload,
       }),
     ]);
 
@@ -538,8 +572,8 @@ router.post("/open", async (req: Request, res: Response) => {
     );
 
     res.json({
-      reward: rewardPayload,
-      rewards: [rewardPayload],
+      reward: allPayloads[0],
+      rewards: allPayloads,
       balances: { ton: newTon, tonyx: newTonyx },
       nftInventory: { fragments, assembled, collections },
       complete: picked.nftId ? isCollectionComplete(collections[picked.nftId!]?.pieces ?? []) : false,

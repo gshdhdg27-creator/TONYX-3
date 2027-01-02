@@ -189,6 +189,7 @@ export default function CasesGame({
   const [busy, setBusy] = useState(false);
   const [spinning, setSpinning] = useState(false);
   const [won, setWon] = useState<Reward | null>(null);
+  const [packRewards, setPackRewards] = useState<Reward[] | null>(null);
   const [filter, setFilter] = useState<"all" | "key" | "ton">("all");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [strip, setStrip] = useState<Reward[]>([]);
@@ -237,9 +238,29 @@ export default function CasesGame({
     haptic("medium");
     try {
       const res = await casesApi.open(c.id);
-      const raw = (res as { rewards?: Reward[]; reward?: Reward }).rewards?.[0]
-        ?? (res as { reward?: Reward }).reward
-        ?? { type: "tonyx", amount: 0 };
+      const allRaw = (res as { rewards?: Reward[] }).rewards ?? [];
+      const isPack = c.id.startsWith("pack_");
+      const mapped: Reward[] = allRaw.map((r) => ({
+        type: r.type,
+        amount: r.amount,
+        nftId: r.nftId,
+        imageUrl: (r as Reward).imageUrl,
+        valueTon: (r as Reward).valueTon ?? null,
+        label: (r as Reward).label,
+      }));
+      if (isPack && mapped.length >= 1) {
+        setPackRewards(mapped);
+        setWon(mapped[0]);
+        setSpinning(false);
+        setBusy(false);
+        hapticNotify("success");
+        const fb = res.balances;
+        onBalances?.(fb);
+        setCases((prev) => prev.map((x) => x.costType === "ton" ? { ...x, have: fb.ton, canOpen: fb.ton >= x.costValue } : x));
+        setSelected((s) => s && s.id === c.id ? { ...s, have: fb.ton, canOpen: fb.ton >= s.costValue } : s);
+        return;
+      }
+      const raw = allRaw[0] ?? (res as { reward?: Reward }).reward ?? { type: "tonyx", amount: 0 };
       const reward: Reward = {
         type: raw.type,
         amount: raw.amount,
@@ -366,6 +387,7 @@ export default function CasesGame({
             if (spinning) return;
             setSelected(null);
             setWon(null);
+            setPackRewards(null);
             setStrip([]);
             setLightOn(false);
           }}
@@ -412,7 +434,23 @@ export default function CasesGame({
           </div>
         )}
 
-        {(spinning || won) && strip.length > 0 && (
+        {packRewards && packRewards.length > 0 && (
+          <div style={{ margin: "16px 0", display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ textAlign: "center", fontWeight: 800, fontSize: 14, color: "#FDE68A", marginBottom: 4 }}>
+              {lang === "en" ? "Your 3 rewards" : "Твои 3 награды"}
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+              {packRewards.map((r, i) => (
+                <div key={i} style={{ background: "rgba(30,41,59,0.8)", borderRadius: 14, padding: "10px 6px", textAlign: "center", border: "1px solid rgba(255,255,255,0.08)" }}>
+                  <img src={rewardImage(r)} alt="" style={{ width: 56, height: 56, objectFit: "contain", margin: "0 auto" }} onError={(e) => { (e.target as HTMLImageElement).src = TON_IMG; }} />
+                  <div style={{ marginTop: 6, fontSize: 11, fontWeight: 700, color: "#F1F5F9" }}>{rewardLabel(r, lang)}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {(spinning || won) && !packRewards && strip.length > 0 && (
           <div ref={stripRef} className={`cx-strip ${lightOn ? "cx-strip-lit" : ""} ${spinning ? "cx-strip-spinning" : ""} ${won ? "cx-strip-done" : ""}`}>
             <div className={`cx-pointer cx-pointer-top ${lightOn ? "cx-pointer-on" : ""}`} />
             <div className={`cx-pointer cx-pointer-bot ${lightOn ? "cx-pointer-on" : ""}`} />
@@ -448,7 +486,7 @@ export default function CasesGame({
           </div>
         )}
 
-        {won && (
+        {won && !packRewards && (
           <div className={`cx-win cx-win-${stripRarity(won)}`}>
             <div className="cx-win-glow" />
             <img src={rewardImage(won)} alt="" className={`cx-win-img ${imgClass(won)}`} />

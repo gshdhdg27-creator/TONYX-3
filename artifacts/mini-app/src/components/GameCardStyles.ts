@@ -30,6 +30,51 @@ export const CSS = `
   0%, 100% { transform: scale(1.05); }
   50% { transform: scale(1.12); }
 }
+
+/* Mines: diamond ↔ bomb swap (matches reference video) */
+@keyframes minesGem {
+  0%, 18% {
+    transform: translate(-8%, -12%) scale(1.15);
+    opacity: 1;
+    z-index: 3;
+  }
+  32%, 68% {
+    transform: translate(-28%, 28%) scale(0.72);
+    opacity: 0.92;
+    z-index: 2;
+  }
+  82%, 100% {
+    transform: translate(-8%, -12%) scale(1.15);
+    opacity: 1;
+    z-index: 3;
+  }
+}
+@keyframes minesBomb {
+  0%, 18% {
+    transform: translate(18%, 22%) scale(0.78);
+    opacity: 0.95;
+    z-index: 2;
+  }
+  32%, 68% {
+    transform: translate(0%, -6%) scale(1.22);
+    opacity: 1;
+    z-index: 3;
+  }
+  82%, 100% {
+    transform: translate(18%, 22%) scale(0.78);
+    opacity: 0.95;
+    z-index: 2;
+  }
+}
+@keyframes minesFuse {
+  0%, 100% { opacity: 0.85; transform: scale(1); box-shadow: 0 0 6px 2px #fbbf24; }
+  50% { opacity: 1; transform: scale(1.35); box-shadow: 0 0 12px 4px #f59e0b; }
+}
+@keyframes minesSpark {
+  0%, 100% { opacity: 0.35; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
 .gc {
   --r: 22px;
   position: relative; display: block; width: 100%; aspect-ratio: 1;
@@ -111,6 +156,77 @@ export const CSS = `
   margin: auto; left: 0; right: 0; top: 0; bottom: 0; object-fit: contain;
   animation: float 2.5s ease-in-out infinite; filter: drop-shadow(0 14px 22px rgba(0,0,0,0.5));
 }
+
+/* —— Mines scene —— */
+.gc-art.mines {
+  background: radial-gradient(ellipse 80% 70% at 50% 42%, #1e3a8a 0%, #1e40af 35%, #1d4ed8 70%, #172554 100%);
+}
+.gc-mines-bg {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(circle at 30% 30%, rgba(96,165,250,0.25), transparent 45%),
+    radial-gradient(circle at 70% 55%, rgba(37,99,235,0.35), transparent 50%);
+  pointer-events: none;
+}
+.gc-mines-stage {
+  position: absolute;
+  left: 50%; top: 42%;
+  width: 72%; height: 58%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gc-mines-gem,
+.gc-mines-bomb {
+  position: absolute;
+  left: 50%; top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 10px 18px rgba(0,0,0,0.45));
+}
+.gc-mines-gem {
+  animation: minesGem 4.2s ease-in-out infinite;
+}
+.gc-mines-bomb {
+  animation: minesBomb 4.2s ease-in-out infinite;
+}
+.gc-mines-gem-body {
+  font-size: 52px;
+  line-height: 1;
+  display: block;
+}
+.gc-mines-bomb-body {
+  font-size: 56px;
+  line-height: 1;
+  display: block;
+}
+.gc-mines-fuse {
+  position: absolute;
+  right: 8%;
+  top: 12%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fbbf24;
+  animation: minesFuse 0.9s ease-in-out infinite;
+  pointer-events: none;
+}
+.gc-mines-spark {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.85);
+  box-shadow: 0 0 8px rgba(147,197,253,0.9);
+  animation: minesSpark 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+.gc-mines-spark.s1 { left: 18%; top: 22%; animation-delay: 0s; }
+.gc-mines-spark.s2 { right: 16%; top: 28%; width: 5px; height: 5px; animation-delay: 0.7s; }
+.gc-mines-spark.s3 { left: 28%; bottom: 36%; width: 4px; height: 4px; animation-delay: 1.3s; }
+
 .gc-shade {
   position: absolute; inset: 1.5px; border-radius: calc(var(--r) - 1.5px); z-index: 3; pointer-events: none;
   background: radial-gradient(ellipse 90% 50% at 50% 0%, rgba(255,255,255,0.1), transparent 50%),

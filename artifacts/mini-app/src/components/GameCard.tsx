@@ -1,5 +1,6 @@
 /**
  * GameCard — PvP-first: Arena dual fighters, Spin wheel+hero
+ * Mines: bomb + diamond animation (no NEW / no online on card usage)
  */
 import type { ReactNode } from "react";
 import { useLang } from "@/lib/LanguageContext";
@@ -67,6 +68,27 @@ function SpinArt() {
   );
 }
 
+/** Mines card art: bomb + diamond, swap animation like reference video */
+function MinesArt() {
+  return (
+    <div className="gc-art mines">
+      <div className="gc-mines-bg" />
+      <div className="gc-mines-spark s1" />
+      <div className="gc-mines-spark s2" />
+      <div className="gc-mines-spark s3" />
+      <div className="gc-mines-stage">
+        <div className="gc-mines-gem" aria-hidden>
+          <span className="gc-mines-gem-body">💎</span>
+        </div>
+        <div className="gc-mines-bomb" aria-hidden>
+          <span className="gc-mines-bomb-body">💣</span>
+          <span className="gc-mines-fuse" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function DefaultArt({ scene }: { scene: string }) {
   const src = COVER[scene] ?? COVER.generic;
   const isRocket = scene === "crash";
@@ -108,22 +130,39 @@ export function GameCard({
       <style>{CSS}</style>
       <div className="gc-rim" />
       <div className="gc-fill" style={{ background: gradient }} />
-      {scene === "arena" ? <ArenaArt /> : scene === "spin" ? <SpinArt /> : <DefaultArt scene={scene} />}
+      {scene === "arena" ? (
+        <ArenaArt />
+      ) : scene === "spin" ? (
+        <SpinArt />
+      ) : scene === "mines" ? (
+        <MinesArt />
+      ) : (
+        <DefaultArt scene={scene} />
+      )}
       <div className="gc-shade" />
       <div className="gc-sweep" />
       <div className="gc-top">
         {badge ? (
-          <span className="gc-badge" style={{ background: badgeColor }}>{badge}</span>
+          <span className="gc-badge" style={{ background: badgeColor }}>
+            {badge}
+          </span>
         ) : (
           <span />
         )}
         {online != null ? (
-          <span className="gc-online"><i />{online}</span>
+          <span className="gc-online">
+            <i />
+            {online}
+          </span>
         ) : null}
       </div>
       <div className="gc-glass">
         <div className="gc-name">{name}</div>
-        {maxBet != null ? <div className="gc-max">{lang === "en" ? "max" : "макс"} {maxBet}</div> : null}
+        {maxBet != null ? (
+          <div className="gc-max">
+            {lang === "en" ? "max" : "макс"} {maxBet}
+          </div>
+        ) : null}
       </div>
     </button>
   );

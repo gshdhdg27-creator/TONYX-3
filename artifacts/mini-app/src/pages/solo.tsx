@@ -128,14 +128,13 @@ export default function SoloPage() {
           enterDelay={80}
           onClick={() => setTab("plinko")}
         />
+        {/* Mines: blue card, bomb+diamond art, без НОВИНКА / без онлайн */}
         <GameCard
           scene="mines"
           name="Mines"
-          online={12}
           maxBet="10 TON"
-          gradient="linear-gradient(145deg, #064e3b 0%, #059669 55%, #34d399 100%)"
-          accent="rgba(52,211,153,0.4)"
-          badge="NEW"
+          gradient="linear-gradient(160deg, #1e3a8a 0%, #1d4ed8 45%, #2563eb 75%, #1e40af 100%)"
+          accent="rgba(59,130,246,0.55)"
           enterDelay={100}
           onClick={() => setTab("mines")}
         />

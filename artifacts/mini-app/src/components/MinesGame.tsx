@@ -28,7 +28,7 @@ const MIN_BET = 1;
 const GRID = 5;
 const LS_KEY = (tid: string) => `mines_active_${tid}`;
 const DOG_STATIC = "/mines/dog-static.png";
-const DOG_VIDEO = "/mines/dog-dance.mp4";
+const DOG_GIF = "/mines/dog-dance.gif";
 
 function formatTon(v: number): string {
   const x = Math.round(v * 1000) / 1000;
@@ -69,89 +69,34 @@ function multSteps(safeOpened: number, mines: number, count = 7): number[] {
   return out.length ? out : [1];
 }
 
-/** Plays the real dog video once (black keyed out on canvas), then shows static. */
+/** On playKey > 0 shows the dance GIF once, then switches to static photo. */
 function DogCell({ playKey }: { playKey: number }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [playing, setPlaying] = useState(false);
+  const [showGif, setShowGif] = useState(playKey > 0);
   const lastKey = useRef(0);
-  const raf = useRef<number>(0);
-
-  const drawFrame = () => {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas || video.readyState < 2) return;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return;
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(video, 0, 0, w, h);
-    try {
-      const frame = ctx.getImageData(0, 0, w, h);
-      const d = frame.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const mx = Math.max(d[i], d[i + 1], d[i + 2]);
-        if (mx < 28) d[i + 3] = 0;
-        else if (mx < 55) d[i + 3] = Math.round(((mx - 28) / 27) * 255);
-      }
-      ctx.putImageData(frame, 0, 0);
-    } catch {
-      /* tainted canvas fallback — leave as-is */
-    }
-  };
+  const timer = useRef<number>(0);
 
   useEffect(() => {
-    if (!playing) return;
-    const video = videoRef.current;
-    if (!video) return;
-    const tick = () => {
-      if (!video || video.paused || video.ended) return;
-      drawFrame();
-      raf.current = requestAnimationFrame(tick);
-    };
-    raf.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf.current);
-  }, [playing]);
-
-  useEffect(() => {
-    if (playKey <= 0 || playKey === lastKey.current) return;
+    if (playKey <= 0) return;
+    if (playKey === lastKey.current && lastKey.current !== 0) return;
     lastKey.current = playKey;
-    const video = videoRef.current;
-    if (!video) return;
-    setPlaying(true);
-    const start = () => {
-      video.currentTime = 0;
-      const p = video.play();
-      if (p && typeof p.catch === "function") p.catch(() => setPlaying(false));
-    };
-    if (video.readyState >= 2) start();
-    else video.addEventListener("canplay", start, { once: true });
+    setShowGif(true);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setShowGif(false), 2700);
+    return () => window.clearTimeout(timer.current);
   }, [playKey]);
 
-  const onEnded = () => {
-    cancelAnimationFrame(raf.current);
-    setPlaying(false);
-  };
-
-  return (
-    <div className="mn-dog-wrap">
-      <video
-        ref={videoRef}
-        src={DOG_VIDEO}
-        muted
-        playsInline
-        preload="auto"
-        onEnded={onEnded}
-        style={{ display: "none" }}
+  if (showGif) {
+    return (
+      <img
+        key={playKey}
+        src={`${DOG_GIF}?k=${playKey}`}
+        alt=""
+        draggable={false}
+        className="mn-dog"
       />
-      {playing ? (
-        <canvas ref={canvasRef} width={200} height={180} className="mn-dog" />
-      ) : (
-        <img src={DOG_STATIC} alt="" draggable={false} className="mn-dog" />
-      )}
-    </div>
-  );
+    );
+  }
+  return <img src={DOG_STATIC} alt="" draggable={false} className="mn-dog" />;
 }
 
 function MineIcon({ size = 28 }: { size?: number }) {
